@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>מגמת צמיחה • The Israeli Bourse</title>
   
   <!-- PWA Meta Tags -->
@@ -26,7 +26,9 @@
   <!-- Inter + JetBrains Mono - Modern & Clean -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://www.gstatic.com">
+  <link rel="preconnect" href="https://firestore.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <!-- Firebase SDK (loaded first - critical) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
@@ -39,7 +41,7 @@
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js" defer></script>
   
   <!-- Chart.js for beautiful charts -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
   
   <style>
     /* ===== CLEAN FUTURISM - LIGHT & DARK MODE ===== */
@@ -7472,7 +7474,7 @@
   </style>
 <style id="premium-polish-layer">
 html { touch-action: manipulation; }
-/* Pinch-zoom is allowed now; 16px inputs on touch devices stop iOS from auto-zooming on focus */
+/* 16px inputs on touch devices stop iOS from auto-zooming on focus */
 @media (pointer: coarse) {
   input, select, textarea { font-size: 16px !important; }
 }
@@ -7651,8 +7653,8 @@ img { transition: opacity 0.3s ease; }
 <script>
 setTimeout(() => {
   const splash = document.getElementById('splash-screen');
-  if (splash) { splash.style.opacity = '0'; setTimeout(() => splash.remove(), 500); }
-}, 1800);
+  if (splash) { splash.style.opacity = '0'; setTimeout(() => splash.remove(), 300); }
+}, 600);
 </script>
 
 <!-- TOAST CONTAINER -->
@@ -7696,6 +7698,7 @@ setTimeout(() => {
     <div id="login-form">
       <input type="text" class="login-input" id="login-username" placeholder="שם משתמש" onkeypress="if(event.key==='Enter') document.getElementById('login-password').focus()">
       <input type="password" class="login-input" id="login-password" placeholder="סיסמה" onkeypress="if(event.key==='Enter') handleLogin()">
+      <label class="login-remember"><input type="checkbox" id="login-remember" checked> זכור אותי במכשיר הזה</label>
       <button class="login-btn" onclick="handleLogin()">התחבר</button>
       <button class="login-btn secondary" onclick="showRegister()">חשבון חדש</button>
     </div>
@@ -8906,6 +8909,13 @@ async function handleLogin() {
   }
   
   try {
+    // "Remember me" off: the session ends when the app/tab is closed
+    const remember = document.getElementById('login-remember');
+    try {
+      await auth.setPersistence(remember && !remember.checked
+        ? firebase.auth.Auth.Persistence.SESSION
+        : firebase.auth.Auth.Persistence.LOCAL);
+    } catch (e) { console.warn('setPersistence:', e); }
     // התחברות עם Firebase Authentication
     const userCredential = await auth.signInWithEmailAndPassword(email, password);
     // onAuthStateChanged יטפל בהצגת האפליקציה
@@ -9003,11 +9013,13 @@ async function handleRegister() {
   }
 }
 
-function handleLogout() {
-  // שמור ונתק ברקע, אל תחכה
-  try { saveUserData(); } catch(e) {}
-  try { auth.signOut(); } catch(e) {}
-  // מיד — עבור לדף מחדש
+async function handleLogout() {
+  // Wait for the save and the sign-out to finish before reloading.
+  // Reloading right away could cut signOut() short, and Firebase would
+  // then sign the user straight back in on the next load.
+  const within = (promise, ms) => Promise.race([promise, new Promise(r => setTimeout(r, ms))]);
+  try { await within(Promise.resolve(saveUserData()), 2500); } catch (e) {}
+  try { await within(auth.signOut(), 4000); } catch (e) {}
   window.location.href = window.location.pathname + '?logout=' + Date.now();
 }
 
@@ -9086,8 +9098,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // Firebase יטפל בהתחברות דרך onAuthStateChanged
   setInterval(fetchData, REFRESH_INTERVAL);
 
-  // Zoom: pinch-zoom is allowed (accessibility). Double-tap zoom is disabled
-  // via CSS touch-action: manipulation, which does not swallow quick taps.
+  // Zoom is locked: when the page is zoomed, iOS detaches fixed elements
+  // (the bottom nav) from the screen edge. Pinch is blocked here; double-tap
+  // zoom is disabled by CSS touch-action: manipulation, which unlike a
+  // touchend preventDefault does not swallow quick taps.
+  document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
 
   // הסתר splash screen אחרי 1.8 שניות
   setTimeout(() => {
@@ -9101,7 +9117,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
       try { showDisclaimerOnFirstLaunch(); } catch(e) { console.warn('Disclaimer check:', e); }
     }, 600);
-  }, 1800);
+  }, 600);
 });
 
 // ===== TOAST NOTIFICATIONS =====
@@ -9507,6 +9523,7 @@ async function fetchData() {
         // עדכן את מערך החברות
         companies.length = 0;
         companies.push(...parsed);
+        try { mergeHistoricalCache(); } catch (e) {}
 
         // עדכן נתוני שווקים עולמיים מאותו CSV
         try { parseGlobalDataFromCSV(text); } catch(e) { console.log('Global data parse:', e); }
@@ -11166,9 +11183,105 @@ function openNews(companyName) {
   window.open(`https://news.google.com/search?q=${searchQuery}&hl=iw&gl=IL`, '_blank');
 }
 
+// ===== Week / month / quarter / year changes =====
+// The sheet may leave these columns empty, so they are also computed from the
+// price samples stored in Firestore, then from Yahoo, and cached for 6 hours.
+// The cache is merged back after every sheet refresh (which rebuilds companies).
+const HIST_CACHE_KEY = 'hist_changes_v1';
+const HIST_TTL = 6 * 60 * 60 * 1000;
+function _histLoad() { try { return JSON.parse(localStorage.getItem(HIST_CACHE_KEY) || '{}'); } catch (e) { return {}; } }
+function _histSave(c) { try { localStorage.setItem(HIST_CACHE_KEY, JSON.stringify(c)); } catch (e) {} }
+const PERIOD_KEYS = ['weekChange', 'monthChange', 'quarterChange', 'yearChange'];
+
+function mergeHistoricalCache(list) {
+  const cache = _histLoad();
+  (list || companies).forEach(c => {
+    const h = cache[c.id];
+    if (!h) return;
+    PERIOD_KEYS.forEach(k => { if ((c[k] === null || c[k] === undefined) && h[k] !== null && h[k] !== undefined) c[k] = h[k]; });
+  });
+}
+
+function periodBoxesHTML(c) {
+  return [
+    { label: 'יום', val: c.changePercent },
+    { label: 'שבוע', val: c.weekChange != null ? c.weekChange * 100 : null },
+    { label: 'חודש', val: c.monthChange != null ? c.monthChange * 100 : null },
+    { label: '3 חודשים', val: c.quarterChange != null ? c.quarterChange * 100 : null },
+    { label: 'שנה', val: c.yearChange != null ? c.yearChange * 100 : null },
+  ].map(p => {
+    const hasData = p.val !== null && p.val !== undefined && !isNaN(p.val);
+    const isUp = hasData && p.val >= 0;
+    const color = !hasData ? 'var(--text-tertiary)' : (isUp ? 'var(--success)' : 'var(--danger)');
+    const display = hasData ? (isUp ? '+' : '') + p.val.toFixed(1) + '%' : '—';
+    return `<div style="flex:1;background:var(--bg-base);padding:8px 4px;border-radius:12px;text-align:center">
+      <div style="font-size:10px;color:var(--text-tertiary);font-weight:500;margin-bottom:3px">${p.label}</div>
+      <div style="font-size:13px;font-weight:600;color:${color}">${display}</div>
+    </div>`;
+  }).join('');
+}
+
+// Change since the first stored sample at or after (now - days); null when the
+// oldest sample is too far from that date to be meaningful
+async function _firestorePeriodChange(stockId, days, currentPrice) {
+  if (!db || !currentPrice) return null;
+  const target = Date.now() - days * 864e5;
+  try {
+    const snap = await db.collection('price_history')
+      .where('stockId', '==', stockId)
+      .where('timestamp', '>', target)
+      .orderBy('timestamp', 'asc')
+      .limit(1)
+      .get();
+    if (snap.empty) return null;
+    const d = snap.docs[0].data();
+    const slack = Math.max(1, days * 0.15) * 864e5;  // accept a sample within 15% of the period
+    if (!d.price || d.timestamp - target > slack) return null;
+    return (currentPrice - d.price) / d.price;
+  } catch (e) {
+    console.warn('period change from Firestore:', e.message);
+    return null;
+  }
+}
+
+const _histInFlight = {};
+async function ensureHistoricalChanges(stockId) {
+  const c = companies.find(x => x.id === stockId);
+  if (!c || _histInFlight[stockId]) return;
+  if (PERIOD_KEYS.every(k => c[k] !== null && c[k] !== undefined)) return;
+  const cache = _histLoad();
+  if (cache[stockId] && Date.now() - cache[stockId].at < HIST_TTL) { mergeHistoricalCache([c]); refreshPeriodBoxes(stockId); return; }
+  _histInFlight[stockId] = true;
+  try {
+    const result = {};
+    const [w, m, q, y] = await Promise.all([7, 30, 91, 365].map(d => _firestorePeriodChange(stockId, d, c.price)));
+    Object.assign(result, { weekChange: w, monthChange: m, quarterChange: q, yearChange: y });
+    if (PERIOD_KEYS.some(k => result[k] === null) && typeof fetchYahooHistorical === 'function') {
+      try {
+        const yh = await fetchYahooHistorical(stockId);
+        if (yh) PERIOD_KEYS.forEach(k => { if (result[k] === null && yh[k] !== null && yh[k] !== undefined) result[k] = yh[k]; });
+      } catch (e) { /* proxies unavailable */ }
+    }
+    cache[stockId] = { ...result, at: Date.now() };
+    _histSave(cache);
+    mergeHistoricalCache([c]);
+    refreshPeriodBoxes(stockId);
+  } finally {
+    delete _histInFlight[stockId];
+  }
+}
+
+function refreshPeriodBoxes(stockId) {
+  if (!window.currentModalStock || window.currentModalStock.id !== stockId) return;
+  const box = document.getElementById('sp-periods');
+  const c = companies.find(x => x.id === stockId);
+  if (box && c) box.innerHTML = periodBoxesHTML(c);
+}
+
 function openModal(id) {
   const c = companies.find(x => x.id === id);
   if (!c) return;
+  setTimeout(() => { try { ensureHistoricalChanges(id); } catch (e) {} }, 300);
   
   window.currentModalStock = c;
   
@@ -11355,24 +11468,7 @@ function openModal(id) {
 
         <div class="sp-section">
           <div class="sp-section-title"><i data-lucide="pie-chart" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-left:4px"></i> ביצועים לפי תקופה</div>
-          <div style="display:flex;gap:6px;margin-bottom:12px">
-            ${[
-              { label: 'יום', val: c.changePercent },
-              { label: 'שבוע', val: c.weekChange !== null ? c.weekChange * 100 : null },
-              { label: 'חודש', val: c.monthChange !== null ? c.monthChange * 100 : null },
-              { label: '3 חודשים', val: c.quarterChange !== null ? c.quarterChange * 100 : null },
-              { label: 'שנה', val: c.yearChange !== null ? c.yearChange * 100 : null },
-            ].map(p => {
-              const hasData = p.val !== null && !isNaN(p.val);
-              const isUp = hasData && p.val >= 0;
-              const color = !hasData ? 'var(--text-tertiary)' : (isUp ? '#10b981' : '#ef4444');
-              const display = hasData ? (isUp ? '+' : '') + p.val.toFixed(1) + '%' : '—';
-              return `<div style="flex:1;background:var(--bg-base);padding:8px 4px;border-radius:4px;text-align:center">
-                <div style="font-size:9px;color:var(--text-tertiary);font-weight:600;margin-bottom:3px">${p.label}</div>
-                <div style="font-size:13px;font-weight:700;font-family:var(--font-mono);color:${color}">${display}</div>
-              </div>`;
-            }).join('')}
-          </div>
+          <div id="sp-periods" style="display:flex;gap:6px;margin-bottom:12px">${periodBoxesHTML(c)}</div>
           <div style="height:100px"><canvas id="sp-mini-chart"></canvas></div>
         </div>
 
@@ -17693,8 +17789,19 @@ function loadTVChart(stockId, rangeDays) {
 
 // שמירת מחירים היסטוריים ל-Firebase
 async function savePriceHistory() {
-  if (!db || !currentUser) return;
-  
+  if (!db || !currentUser || !companies.length) return;
+
+  // Every signed-in user used to write all stocks every 15 minutes. One fresh
+  // sample is enough for everyone: skip if someone saved in the last 14 min.
+  try {
+    const recent = await db.collection('price_history')
+      .where('stockId', '==', companies[0].id)
+      .where('timestamp', '>', Date.now() - 14 * 60 * 1000)
+      .limit(1)
+      .get();
+    if (!recent.empty) return;
+  } catch (e) { /* if the check fails, fall through and save */ }
+
   try {
     const timestamp = Date.now();
     const batch = [];
@@ -17769,8 +17876,8 @@ function startPriceHistoryCollection() {
     clearInterval(priceHistoryTimer);
   }
   
-  // שמור מחיר ראשון מיד
-  savePriceHistory();
+  // First sample once market data is in (the list starts as a placeholder)
+  setTimeout(() => savePriceHistory(), 20000);
   
   // שמור כל 15 דקות (לא כל 10 שניות — חיסכון קריטי ב-Firebase)
   priceHistoryTimer = setInterval(() => {
@@ -22441,7 +22548,13 @@ function renderGlossary() {
 
 // ===== TRANSACTIONS HISTORY =====
 function openTransactionsHistory() {
-  renderTransactions();
+  try {
+    renderTransactions();
+  } catch (e) {
+    console.error('renderTransactions failed:', e);
+    const body = document.getElementById('tx-body');
+    if (body) body.innerHTML = '<div class="tx-empty">לא הצלחנו להציג חלק מהעסקאות. נסה לרענן את הדף.</div>';
+  }
   document.getElementById('tx-overlay').classList.add('open');
 }
 
@@ -22510,19 +22623,39 @@ function renderTransactions() {
     </div>
   `;
   
+  const fmt0 = n => (Number(n) || 0).toLocaleString('he-IL', {maximumFractionDigits: 0});
   const itemsHtml = sorted.map(tx => {
+    const date = new Date(tx.date);
+    const dateOk = !isNaN(date.getTime());
+    const dateStr = dateOk ? date.toLocaleDateString('he-IL', { day: 'numeric', month: 'short' }) : '';
+    const timeStr = dateOk ? date.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : '';
+
+    // Monthly budget deposits have no stock, quantity or price
+    if (tx.type !== 'buy' && tx.type !== 'sell') {
+      const amount = Number(tx.amount ?? tx.total) || 0;
+      return `
+      <div class="tx-item" data-tx-type="${escapeAttr(tx.type || 'other')}">
+        <div class="tx-icon deposit">${icon('wallet', 18)}</div>
+        <div class="tx-info">
+          <div class="tx-name">${escapeHtml(tx.note || (tx.type === 'deposit' ? 'הפקדה' : 'פעולה'))}</div>
+          <div class="tx-details">${tx.type === 'deposit' ? 'הפקדה' : escapeHtml(tx.type || '')}${dateStr ? ' · ' + dateStr + ' ' + timeStr : ''}</div>
+        </div>
+        <div class="tx-amount"><div class="tx-total sell">+₪${fmt0(amount)}</div></div>
+      </div>`;
+    }
+
     const isBuy = tx.type === 'buy';
     const txIcon = isBuy ? icon('arrow-down-left', 18) : icon('arrow-up-right', 18);
     const typeText = isBuy ? 'קנייה' : 'מכירה';
-    const date = new Date(tx.date);
-    const dateStr = date.toLocaleDateString('he-IL', { day: 'numeric', month: 'short' });
-    const timeStr = date.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+    const price = Number(tx.price) || 0;
+    const qty = Number(tx.quantity) || 0;
+    const total = Number(tx.total) || price * qty;
     
     let profitHtml = '';
     if (!isBuy && tx.profit !== null && tx.profit !== undefined) {
       const pSign = tx.profit >= 0 ? '+' : '';
       const pColor = tx.profit >= 0 ? 'var(--success)' : 'var(--danger)';
-      const investedAmount = tx.total - tx.profit;
+      const investedAmount = total - tx.profit;
       const pPct = investedAmount > 0 ? (tx.profit / investedAmount) * 100 : 0;
       profitHtml = `<div class="tx-profit" style="color:${pColor}">${pSign}₪${Math.abs(tx.profit).toLocaleString('he-IL', {maximumFractionDigits: 0})} (${pSign}${pPct.toFixed(1)}%)</div>`;
       if (tx.tax && tx.tax > 0) {
@@ -22534,11 +22667,11 @@ function renderTransactions() {
       <div class="tx-item" data-tx-type="${tx.type}">
         <div class="tx-icon ${tx.type}">${txIcon}</div>
         <div class="tx-info">
-          <div class="tx-name">${tx.stockName || tx.stockId}</div>
-          <div class="tx-details">${typeText} · ${tx.quantity} מניות · ₪${tx.price.toFixed(2)} · ${dateStr} ${timeStr}</div>
+          <div class="tx-name">${escapeHtml(tx.stockName || tx.stockId || '')}</div>
+          <div class="tx-details">${typeText} · ${qty} מניות · ₪${price.toFixed(2)}${dateStr ? ' · ' + dateStr + ' ' + timeStr : ''}</div>
         </div>
         <div class="tx-amount">
-          <div class="tx-total ${tx.type}">${isBuy ? '-' : '+'}₪${tx.total.toLocaleString('he-IL', {maximumFractionDigits: 0})}</div>
+          <div class="tx-total ${tx.type}">${isBuy ? '-' : '+'}₪${fmt0(total)}</div>
           ${profitHtml}
           ${!isBuy ? `<button onclick="event.stopPropagation();shareTradeFromTx('${tx.id}')" class="tx-share-btn">${icon('share-2', 12)} שתף</button>` : ''}
         </div>
@@ -28561,6 +28694,14 @@ console.log('[dashboard-holdings] summary card loaded');
       ).join('');
       bar.hidden = false;
     });
+    // Some pages show two containers at once (e.g. budget inside the main
+    // view): keep only the first bar that is actually on screen
+    let shown = false;
+    document.querySelectorAll('.section-tabs:not([hidden])').forEach(bar => {
+      if (bar.offsetParent === null) return;
+      if (shown) bar.hidden = true;
+      shown = true;
+    });
   }
 
   function syncNavForPage(page) {
@@ -28767,13 +28908,13 @@ body {
 
 /* ---------- Bottom nav ---------- */
 .bottom-nav {
-  background: var(--bg-glass);
-  -webkit-backdrop-filter: saturate(1.6) blur(18px);
-  backdrop-filter: saturate(1.6) blur(18px);
+  /* Solid, no backdrop blur: iOS Safari lets a fixed element with
+     backdrop-filter drift during momentum scrolling */
+  background: var(--bg-elevated);
   border-top: 1px solid var(--border);
-  box-shadow: none;
+  box-shadow: 0 -1px 12px rgba(16, 32, 27, 0.05);
 }
-[data-theme="dark"] .bottom-nav { background: var(--bg-glass); border-top-color: var(--border); }
+[data-theme="dark"] .bottom-nav { background: var(--bg-elevated); border-top-color: var(--border); }
 .bottom-nav-item { font-weight: 500; }
 .bottom-nav-item.active { color: var(--accent); font-weight: 600; }
 .bottom-nav-item.active::after { display: none; }
@@ -28796,6 +28937,8 @@ body {
 .login-btn { border-radius: 14px; background: var(--b-mint); color: #0a2621; }
 .login-btn:hover { box-shadow: 0 8px 24px rgba(110, 240, 190, 0.25); }
 .login-btn.secondary { background: transparent; color: rgba(255, 255, 255, 0.7); }
+.login-remember { display: flex; align-items: center; gap: 8px; margin: 2px 2px 12px; font-size: 13px; color: rgba(255, 255, 255, 0.7); cursor: pointer; }
+.login-remember input { width: 18px; height: 18px; accent-color: var(--b-mint); margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .b-act, .b-hero-ranges button { transition: none; }
@@ -28965,9 +29108,7 @@ body:has(#community-view[style*="display: block"]) .main { display: none; }
 
 /* Tabs: segmented pill bar */
 .community-tabs {
-  background: var(--bg-glass);
-  -webkit-backdrop-filter: saturate(1.6) blur(18px);
-  backdrop-filter: saturate(1.6) blur(18px);
+  background: var(--bg-base);
   border-bottom: 0;
   padding: 10px 12px;
   padding-top: max(10px, env(safe-area-inset-top, 0px));
@@ -29015,6 +29156,12 @@ body:has(#community-view[style*="display: block"]) .main { display: none; }
 [data-theme="dark"] .compose-publish { background: var(--accent); color: #0a2621; }
 .compose-publish:disabled { background: var(--accent-soft); color: var(--text-tertiary); }
 .compose-textarea:focus { box-shadow: none; }
+.budget-sticky-summary { background: linear-gradient(160deg, var(--b-hero-1) 0%, var(--b-hero-2) 100%); border-radius: 20px; box-shadow: var(--shadow-md); }
+.budget-income-section { background: linear-gradient(160deg, var(--b-hero-1) 0%, var(--accent) 140%) !important; }
+.budget-income-input { border-radius: 14px; }
+.budget-section { border-radius: 18px; border-color: transparent; box-shadow: var(--shadow-sm); }
+[data-theme="dark"] .budget-section { border-color: var(--border); }
+.tx-icon.deposit { background: var(--accent-soft); color: var(--accent); }
 
 /* ============================================================
    DESIGN B — step 5: profile, settings and popups
