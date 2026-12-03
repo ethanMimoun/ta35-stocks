@@ -19754,7 +19754,7 @@ function drawRoute(route) {
   if (!svg || !route.offsetHeight) return;
   const h = route.offsetHeight, w = 28, cx = 14;
   let vals = [];
-  try { vals = (_pvSeries() || []).map(p => p[1]); } catch (e) {}
+  if (route.id !== 'ln-route') { try { vals = (_pvSeries() || []).map(p => p[1]); } catch (e) {} }
   if (vals.length < 2) vals = [0, 0];
   const n = 40, min = Math.min(...vals), max = Math.max(...vals);
   const pts = [];
@@ -19767,7 +19767,8 @@ function drawRoute(route) {
   const xAt = y => pts.reduce((a, b) => Math.abs(b[1] - y) < Math.abs(a[1] - y) ? b : a)[0];
   const dots = [...route.querySelectorAll('.ba-station')].filter(st => st.offsetHeight).map(st => {
     const y = st.offsetTop + 14;
-    return `<circle cx="${xAt(y).toFixed(1)}" cy="${y}" r="6" class="ba-dot"/>`;
+    const cls = st.classList.contains('is-done') ? ' done' : st.classList.contains('is-now') ? ' now' : st.classList.contains('is-locked') ? ' locked' : '';
+    return `<circle cx="${xAt(y).toFixed(1)}" cy="${y}" r="${cls === ' now' ? 8 : 6}" class="ba-dot${cls}"/>`;
   }).join('');
   const up = vals[vals.length - 1] >= vals[0];
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
@@ -19816,50 +19817,62 @@ function goToLearn() {
   history.pushState({ page: 'learn' }, '', '#learn');
 }
 
+// The learning path: lessons in order, with Trader Academy levels as practice
+// stops between them, then the challenges. Done stops are filled, the first
+// stop not done is "now".
+function learningPath() {
+  const done = new Set(JSON.parse(localStorage.getItem('completed_lessons_' + currentUser) || '[]'));
+  const tgs = (typeof tgUserStats !== 'undefined' && tgUserStats) ? tgUserStats : null;
+  const lvl = k => (tgs && tgs.completedLevels && tgs.completedLevels[k]) || null;
+  const req = typeof TG_UNLOCK_REQUIREMENTS !== 'undefined' ? TG_UNLOCK_REQUIREMENTS : {};
+  const lesson = i => {
+    const L = LESSONS[i]; if (!L) return null;
+    return { kind: 'שיעור ' + (i + 1), title: L.title, meta: L.duration || '', done: done.has(L.id), action: `goToLessons(); setTimeout(() => startLesson(${i}), 60)` };
+  };
+  const academy = k => {
+    const info = req[k] || {}; const d = lvl(k);
+    const open = typeof tgIsUnlocked === 'function' ? tgIsUnlocked(k) : k === 'easy';
+    return { kind: 'תרגול · Trader Academy', title: 'רמה ' + String(info.name || k).replace(/^\S+\s/, ''), meta: open ? (info.desc || '') : (info.unlockMsg || 'ייפתח בהמשך'),
+      done: !!(d && d.completed), locked: !open, action: open ? `goToSimulator(); setTimeout(() => { try { tgStart('${k}'); } catch (e) {} }, 120)` : '' };
+  };
+  const path = [lesson(0), lesson(1), academy('easy'), lesson(2), lesson(3), academy('medium'), lesson(4), lesson(5), academy('hard')].filter(Boolean);
+  for (let i = 6; i < LESSONS.length; i++) path.push(lesson(i));
+  const prog = getChallengeProgress();
+  path.push({ kind: 'אתגרים', title: `${prog.completed} מתוך ${prog.total} אתגרים`, meta: 'משימות קטנות בתיק ובשוק', done: prog.completed >= prog.total, action: 'goToChallenges()' });
+  const now = path.find(p => !p.done && !p.locked);
+  if (now) now.now = true;
+  return path;
+}
+
 function renderFunctions() {
   const c = document.getElementById('functions-content');
   if (!c) return;
-  const progress = getChallengeProgress();
-  const completedLessons = JSON.parse(localStorage.getItem('completed_lessons_' + currentUser) || '[]');
-  const done = completedLessons.length + progress.completed;
-  const total = LESSONS.length + progress.total;
-  const pct = total > 0 ? Math.round(done / total * 100) : 0;
-  const step = getNextLearningStep();
-
-  const items = [
-    { ic: 'gamepad-2', title: 'Trader Academy', desc: '15 תרחישי השקעה, 3 רמות קושי', action: 'goToSimulator()' },
-    { ic: 'book-open', title: 'שיעורים', desc: `${completedLessons.length} מתוך ${LESSONS.length} הושלמו`, action: 'goToLessons()', pct: Math.round(completedLessons.length / Math.max(1, LESSONS.length) * 100) },
-    { ic: 'target', title: 'אתגרים', desc: `${progress.completed} מתוך ${progress.total} הושלמו`, action: 'goToChallenges()', pct: Math.round(progress.completed / Math.max(1, progress.total) * 100) },
-    { ic: 'book-marked', title: 'מילון מושגים', desc: '26 מושגים פיננסיים', action: 'openGlossary()' },
-  ];
-
+  if (typeof tgUserStats !== 'undefined' && !tgUserStats && typeof tgLoadUserStats === 'function' && !window._tgStatsLoading) {
+    window._tgStatsLoading = true;
+    tgLoadUserStats().then(() => { window._tgStatsLoading = false; if (document.body.dataset.page === 'learn') renderFunctions(); }).catch(() => { window._tgStatsLoading = false; });
+  }
+  const path = learningPath();
+  const doneCount = path.filter(p => p.done).length;
   c.innerHTML = `
-    <div class="learn-progress">
-      <div class="learn-progress-top"><span>ההתקדמות שלך</span><b>${pct}%</b></div>
-      <span class="learn-bar big"><i style="width:${pct}%"></i></span>
-      <div class="learn-progress-stats">
-        <div><b>${completedLessons.length}/${LESSONS.length}</b><span>שיעורים</span></div>
-        <div><b>${progress.completed}/${progress.total}</b><span>אתגרים</span></div>
+    <section class="ln" aria-label="מסלול הלימוד">
+      <div class="td-value ln-head">
+        <div class="td-label">המסלול שלך</div>
+        <div class="td-big">${doneCount}<small> מתוך ${path.length}</small></div>
+        <span class="learn-bar"><i style="width:${Math.round(doneCount / path.length * 100)}%"></i></span>
       </div>
-    </div>
-
-    <button type="button" class="home-learn" onclick="${step.action}">
-      <span class="home-learn-ic">${icon(step.icon, 20)}</span>
-      <span class="home-learn-txt"><b>${step.title}</b><small>${escapeHtml(step.sub)}</small></span>
-      <span class="home-learn-cta">${step.cta} ‹</span>
-    </button>
-
-    <div class="learn-grid">
-      ${items.map(it => `
-        <button type="button" class="learn-tile" onclick="${it.action}">
-          <span class="learn-tile-ic">${icon(it.ic, 22)}</span>
-          <b>${it.title}</b>
-          <small>${it.desc}</small>
-          ${it.pct != null ? `<span class="learn-bar"><i style="width:${it.pct}%"></i></span>` : ''}
-        </button>`).join('')}
-    </div>
-  `;
-  if (window.lucide && lucide.createIcons) lucide.createIcons();
+      <div class="ba-route ln-route" id="ln-route">
+        <svg class="ba-route-line" aria-hidden="true"></svg>
+        ${path.map(p => `
+          <div class="ba-station td-st ln-st${p.done ? ' is-done' : ''}${p.now ? ' is-now' : ''}${p.locked ? ' is-locked' : ''}">
+            <span class="td-when">${escapeHtml(p.kind)}${p.meta ? ' · ' + escapeHtml(p.meta) : ''}</span>
+            <b>${escapeHtml(p.title)}</b>
+            ${p.now ? '<span class="td-text">זו התחנה הבאה שלך.</span>' : ''}
+            ${p.action && !p.locked ? `<button type="button" class="td-cta" onclick="${p.action}">${p.done ? 'לחזור על זה' : p.now ? 'להתחיל' : 'לפתוח'}</button>` : ''}
+          </div>`).join('')}
+      </div>
+      <button type="button" class="ln-glossary" onclick="openGlossary()"><b>מילון מושגים</b><span>26 מושגים, מ"מניה" ועד "מכפיל רווח"</span></button>
+    </section>`;
+  requestAnimationFrame(() => drawRoute(document.getElementById('ln-route')));
 }
 
 // ===== MARKET PAGE =====
@@ -29898,6 +29911,27 @@ body[data-page="portfolio"] .holdings-summary { display: none !important; }
 .pf-tools button { font-weight: 500; color: var(--ba-ink-2); }
 .pf-tools button.dn { color: var(--ba-down); }
 #pf-real-slot { margin-top: 18px; }
+
+/* ============================================================
+   "לימוד" screen (layout המסלול)
+   ============================================================ */
+.ln { display: flex; flex-direction: column; }
+.ln-head { border-bottom: 1px solid var(--ba-rule); }
+.ln-head .td-big small { font-size: 0.38em; font-weight: 300; color: var(--ba-ink-2); }
+.ln-head .learn-bar { max-width: 260px; height: 4px; margin-top: 10px; }
+.ln-route { margin-top: 16px; padding-inline-start: 44px; }
+.ln-st b { font-size: 19px; }
+.ln-st.is-done b { color: var(--ba-ink-2); font-weight: 500; }
+.ln-st.is-now b { font-size: 22px; }
+.ln-st.is-now .td-text { color: var(--ba-up); font-weight: 500; }
+.ln-st.is-locked { opacity: 0.55; }
+.ba-dot.done { fill: var(--ba-up); }
+.ba-dot.now { stroke-width: 3.2; }
+.ba-dot.locked { stroke-dasharray: 2 2.5; }
+.ln-glossary { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 4px; padding: 14px 0; border: 0;
+  border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); background: none; font: inherit; color: var(--ba-ink); text-align: right; cursor: pointer; }
+.ln-glossary b { font-family: var(--ba-serif); font-size: 18px; }
+.ln-glossary span { font-size: 13.5px; color: var(--ba-ink-2); }
 </style>
 
 </body>
