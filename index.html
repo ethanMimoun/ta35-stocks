@@ -7942,99 +7942,34 @@ setTimeout(() => {
     <!-- Dashboard View -->
   <div id="dashboard-view" class="dashboard">
 
-    <!-- Educational App Banner -->
-    <div class="edu-banner" onclick="showDisclaimerAgain()">
-      <span class="edu-banner-icon">📚</span>
-      <span class="edu-banner-text"><b>אפליקציה חינוכית</b> · נתונים אינדיקטיביים בלבד · אינה ייעוץ השקעות</span>
-      <span class="edu-banner-arrow">›</span>
-    </div>
-
-    <!-- Global Market Ticker -->
-    <div id="market-ticker" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;margin-bottom:8px;overflow:hidden">
-      <div id="market-status-bar" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;border-bottom:1px solid var(--border);background:var(--bg-base)"></div>
-      <div id="market-ticker-inner" style="display:flex;overflow-x:auto;gap:0;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none">
-        <style>#market-ticker-inner::-webkit-scrollbar{display:none}</style>
+    <!-- ===== היום (layout "המסלול") ===== -->
+    <section class="td" aria-label="היום">
+      <div class="td-date">
+        <span id="td-date-text"></span>
+        <span class="td-market" id="market-status-bar"></span>
       </div>
-    </div>
 
-    <!-- Hero Card (design B): portfolio value + chart -->
-    <div class="b-hero" id="dashboard-hero">
-      <div class="b-hero-top">
-        <div id="dashboard-avatar-img" class="b-hero-avatar">👋</div>
-        <div class="b-hero-greet">
-          <span>שלום, <span id="dashboard-user-name">משתמש</span></span>
-          <small>תיק דמה · כסף וירטואלי</small>
+      <div class="td-value">
+        <canvas class="ba-guilloche" id="ba-guilloche" aria-hidden="true"></canvas>
+        <div class="td-label">שווי התיק</div>
+        <div class="td-big" id="dashboard-portfolio-value">₪0</div>
+        <div class="td-delta" id="dashboard-today-change">—</div>
+        <div class="td-meta">
+          <span class="ba-serial" id="ba-serial"></span>
+          <span><b id="dashboard-cash">₪0</b> מזומן · <b id="dashboard-portfolio-count">0</b> מניות</span>
         </div>
       </div>
-      <canvas class="ba-guilloche" id="ba-guilloche" aria-hidden="true"></canvas>
-      <div class="b-hero-label">שווי התיק</div>
-      <div class="b-hero-value" id="dashboard-portfolio-value">₪0</div>
-      <div class="b-hero-pill" id="dashboard-today-change">—</div>
-      <div class="ba-serial" id="ba-serial"></div>
-      <div class="b-hero-chart">
-        <svg id="dashboard-portfolio-chart" viewBox="0 0 300 84" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <div class="b-hero-chart-note" id="dashboard-chart-note"></div>
+
+      <div class="ba-route td-route" id="home-route">
+        <svg class="ba-route-line" aria-hidden="true"></svg>
+        <div id="td-stations"></div>
       </div>
-      <div class="b-hero-ranges" id="dashboard-chart-ranges" role="tablist" aria-label="טווח הגרף">
-        <button type="button" data-range="1">יום</button>
-        <button type="button" data-range="7">שבוע</button>
-        <button type="button" data-range="30">חודש</button>
-        <button type="button" data-range="all" class="on">הכל</button>
-      </div>
-      <button type="button" class="b-hero-link" onclick="goToPortfolio()">לתיק המלא ‹</button>
-      <div class="b-hero-stats">
-        <div><span>מזומן</span><b id="dashboard-cash">₪0</b></div>
-        <div><span>בתיק</span><b id="dashboard-portfolio-count">0</b></div>
-        <div><span>במעקב</span><b id="dashboard-watchlist-count">0</b></div>
-      </div>
-    </div>
 
-    <!-- Real Holdings Summary (loaded async, dashboard view) -->
-    <div id="dashboard-real-holdings-summary"></div>
-
-    <!-- Stations along the trend line (layout BA) -->
-    <div class="ba-route" id="home-route">
-      <svg class="ba-route-line" aria-hidden="true"></svg>
-      <div class="ba-station" id="home-learn-card"></div>
-      <div class="ba-station" id="home-watch-station"></div>
-      <div class="ba-station" id="home-comp-station"></div>
-    </div>
-
-    <!-- Dashboard Search Bar -->
-    <div onclick="goToAllStocks();setTimeout(()=>{const s=document.getElementById('stocks-inline-search');if(s){s.focus()}},300)" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:10px 14px;margin-bottom:8px;display:flex;align-items:center;gap:8px;cursor:pointer">
-      <i data-lucide="search" style="width:15px;height:15px;color:var(--text-tertiary);flex-shrink:0"></i>
-      <span style="font-size:13px;color:var(--text-tertiary)">חפש מניה לפי שם או טיקר...</span>
-    </div>
-
-    <!-- Daily Tip -->
-    <div id="daily-tip" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:12px;margin-bottom:8px;border-left:3px solid #f59e0b"></div>
-
-    <!-- Cocktailisimo Sponsor Card (elegant glassmorphism) -->
-    <a href="https://ethanmimoun.github.io/cocktailisimo/" target="_blank" rel="noopener" id="ctl-sponsor-card" class="ctl-sponsor-card">
-      <div class="ctl-sponsor-card-inner">
-        <div class="ctl-sponsor-card-icon">
-          <span style="font-size:22px">🍸</span>
-        </div>
-        <div class="ctl-sponsor-card-text">
-          <div class="ctl-sponsor-card-eyebrow">SPONSOR</div>
-          <div class="ctl-sponsor-card-title">Cocktailisimo</div>
-          <div class="ctl-sponsor-card-desc">קוקטיילים פרטיים בהרצליה · פרגן לעצמך</div>
-        </div>
-        <div class="ctl-sponsor-card-arrow">→</div>
-      </div>
-    </a>
-
-    <!-- Watchlists Section -->
-    <div id="dashboard-watchlists-section" style="margin-bottom:8px">
-      <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:6px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <div style="font-size:12px;font-weight:700;color:var(--text-primary)"><i data-lucide="star" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-left:4px"></i> הרשימות שלי</div>
-          <button onclick="goToWatchlist()" style="background:none;border:none;color:var(--accent);font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">ניהול →</button>
-        </div>
-        <div id="dashboard-watchlists-body"><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div></div>
-      </div>
-    </div>
-
+      <a href="https://ethanmimoun.github.io/cocktailisimo/" target="_blank" rel="noopener" id="ctl-sponsor-card" class="td-sponsor">
+        <span>בחסות</span> Cocktailisimo · קוקטיילים פרטיים בהרצליה
+      </a>
+      <p class="td-legal" onclick="showDisclaimerAgain()">אפליקציה חינוכית. הנתונים אינדיקטיביים ואינם ייעוץ השקעות.</p>
+    </section>
     <div style="height:70px"></div>
   </div>
 
@@ -15004,7 +14939,7 @@ function renderDashboard() {
   });
   
   const portfolioValueEl = document.getElementById('dashboard-portfolio-value');
-  if (portfolioValueEl) animateValue(portfolioValueEl, lastPortfolioValue, Math.round(portfolioValue), 600, '₪', '');
+  if (portfolioValueEl) animateValue(portfolioValueEl, lastPortfolioValue, Math.round(portfolioValue), 600, '', '\u00a0₪');
   lastPortfolioValue = Math.round(portfolioValue);
   
   // Portfolio count and cash
@@ -15024,7 +14959,6 @@ function renderDashboard() {
     todayChangeEl.classList.toggle('dn', !up);
   }
   try { recordPortfolioSnapshot(portfolioValue); renderPortfolioChart(); } catch (e) { console.warn('portfolio chart:', e); }
-  try { renderHomeLearnCard(); } catch (e) { console.warn('learn card:', e); }
   try { renderHomeStations(); } catch (e) { console.warn('home stations:', e); }
   try {
     const sn = document.getElementById('ba-serial');
@@ -19627,39 +19561,77 @@ function renderHomeLearnCard() {
   if (window.lucide && lucide.createIcons) lucide.createIcons();
 }
 
-// ===== Home stations on the trend line (layout BA) =====
+// ===== "היום": the stations along the line, chosen from what is going on =====
+function todayStations() {
+  const out = [];
+  const fmt = n => '₪' + Math.round(n).toLocaleString('he-IL');
+
+  // 1. The holding that moved the most today (1% or more)
+  const moves = (portfolio || []).map(h => ({ h, c: companies.find(x => x.id === h.id) }))
+    .filter(x => x.c && Math.abs(x.c.changePercent) >= 1)
+    .sort((a, b) => Math.abs(b.c.changePercent) - Math.abs(a.c.changePercent));
+  if (moves.length) {
+    const { h, c } = moves[0];
+    const up = c.changePercent >= 0;
+    out.push({ when: 'עכשיו', title: `${c.hebrewName || c.name} ${up ? 'עלתה' : 'ירדה'} ${Math.abs(c.changePercent).toFixed(1)}%`,
+      text: `יש לך ${h.quantity} מניות, שוות ${fmt(c.price * h.quantity)}.`, cta: 'לפתוח', action: `openModal('${escapeAttr(c.id)}')`, tone: up ? 'up' : 'dn' });
+  }
+
+  // 2. Next learning step
+  try {
+    const step = getNextLearningStep();
+    out.push({ when: 'היום', title: step.title, text: step.sub, cta: step.cta, action: step.action, pct: step.pct });
+  } catch (e) {}
+
+  // 3. First challenge not done yet
+  try {
+    const next = CHALLENGES.find(ch => { try { return !ch.check(); } catch (e) { return false; } });
+    const prog = getChallengeProgress();
+    if (next) out.push({ when: 'אתגר', title: next.title, text: `${next.desc}. ${prog.completed} מתוך ${prog.total} אתגרים הושלמו.`, cta: 'לאתגרים', action: 'goToChallenges()' });
+  } catch (e) {}
+
+  // 4. Competition: rank and the gap to the next place
+  const r = window._homeRank;
+  out.push(r ? {
+    when: 'עונה 2', title: `מקום ${r.rank} מתוך ${r.total} בתחרות`,
+    text: r.rank > 1 ? `חסרים לך ${r.gap.toFixed(1)}% כדי לעבור את ${escapeHtml(r.nextName)}.` : 'אתה בראש הטבלה. שמור על המקום.',
+    cta: 'לדירוג', action: 'goToCompetition()'
+  } : { when: 'עונה 2', title: 'זירת התחרות', text: 'כולם מתחילים מ-0%. הדירוג לפי השינוי בתיק מתחילת העונה.', cta: 'לדירוג', action: 'goToCompetition()' });
+
+  // 5. Daily tip
+  try { const t = getDailyTip(); out.push({ when: 'טיפ', title: 'טיפ היום', text: t.tip }); } catch (e) {}
+  return out;
+}
+
 function renderHomeStations() {
-  const watch = document.getElementById('home-watch-station');
-  if (watch) {
-    const ids = (favorites || []).slice(0, 4);
-    const items = ids.map(id => companies.find(c => c.id === id)).filter(Boolean);
-    watch.innerHTML = items.length ? `
-      <button type="button" class="ba-st" onclick="goToWatchlist()">
-        <b>במעקב</b>
-        <span>${items.map(c => `${escapeHtml(c.hebrewName || c.name)} <em class="${c.changePercent >= 0 ? 'up' : 'dn'}">${c.changePercent >= 0 ? '+' : '−'}${Math.abs(c.changePercent).toFixed(1)}%</em>`).join(', ')}</span>
-      </button>` : `
-      <button type="button" class="ba-st" onclick="goToAllStocks()">
-        <b>במעקב</b><span>עוד אין מניות במעקב. סמן כוכב ליד מניה כדי לעקוב אחריה.</span>
-      </button>`;
+  const box = document.getElementById('td-stations');
+  if (!box) return;
+  box.innerHTML = todayStations().map(st => `
+    <div class="ba-station td-st${st.tone ? ' ' + st.tone : ''}">
+      <span class="td-when">${st.when}</span>
+      <b>${st.title}</b>
+      <span class="td-text">${st.text || ''}</span>
+      ${st.pct != null ? `<span class="learn-bar"><i style="width:${st.pct}%"></i></span>` : ''}
+      ${st.action ? `<button type="button" class="td-cta" onclick="${st.action}">${st.cta || 'לפתוח'}</button>` : ''}
+    </div>`).join('');
+
+  if (!window._homeRankLoading && !window._homeRank && db && currentUser) {
+    window._homeRankLoading = true;
+    db.collection(LEADERBOARD).orderBy('returnPercent', 'desc').limit(200).get().then(snap => {
+      const list = []; snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+      const i = list.findIndex(e => e.id === currentUser);
+      if (i >= 0) {
+        const prev = list[i - 1];
+        window._homeRank = { rank: i + 1, total: list.length, ret: list[i].returnPercent || 0,
+          gap: prev ? (prev.returnPercent || 0) - (list[i].returnPercent || 0) : 0, nextName: prev ? (prev.displayName || 'משקיע') : '' };
+        renderHomeStations();
+      }
+    }).catch(() => {}).finally(() => { window._homeRankLoading = false; });
   }
-  const comp = document.getElementById('home-comp-station');
-  if (comp) {
-    const me = window._homeRank;
-    comp.innerHTML = `
-      <button type="button" class="ba-st" onclick="goToCompetition()">
-        <b>זירת התחרות</b>
-        <span>${me ? `מקום <em>${me.rank}</em> מתוך ${me.total} · ${me.ret >= 0 ? '+' : '−'}${Math.abs(me.ret).toFixed(1)}% מתחילת העונה` : 'עונה 2 פתוחה. כולם מתחילים מ-0%.'}</span>
-      </button>`;
-    if (!window._homeRankLoading && !me && db && currentUser) {
-      window._homeRankLoading = true;
-      db.collection(LEADERBOARD).orderBy('returnPercent', 'desc').limit(200).get().then(snap => {
-        const list = []; snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-        const i = list.findIndex(e => e.id === currentUser);
-        if (i >= 0) { window._homeRank = { rank: i + 1, total: list.length, ret: list[i].returnPercent || 0 }; renderHomeStations(); }
-      }).catch(() => {}).finally(() => { window._homeRankLoading = false; });
-    }
-  }
-  drawHomeRoute();
+  const dt = document.getElementById('td-date-text');
+  if (dt) dt.textContent = new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
+  try { updateMarketStatus(); } catch (e) {}
+  requestAnimationFrame(drawHomeRoute);
 }
 
 // The rail is the portfolio's own value history, drawn top to bottom
@@ -23288,7 +23260,7 @@ document.addEventListener('keydown', e => {
 <nav class="bottom-nav" id="bottom-nav">
   <button class="bottom-nav-item active" id="nav-home" onclick="goToDashboard()">
     <span class="bottom-nav-icon"><i data-lucide="home" style="width:20px;height:20px"></i></span>
-    <span class="bottom-nav-label">בית</span>
+    <span class="bottom-nav-label">היום</span>
   </button>
   <button class="bottom-nav-item" id="nav-market" onclick="goToMarket()">
     <span class="bottom-nav-icon"><i data-lucide="trending-up" style="width:20px;height:20px"></i></span>
@@ -29730,6 +29702,41 @@ button[style*="linear-gradient(135deg,#0ea5e9"], [style*="linear-gradient(135deg
 .ctl-sponsor-card { border-radius: 4px !important; }
 .comp-tp-bar { border-radius: 0; background: var(--ba-rule); } .comp-tp-bar i { border-radius: 0; background: var(--ba-ink); }
 @media (prefers-reduced-motion: reduce) { .ba-rail { transition: none; } }
+
+/* ============================================================
+   "היום" screen (layout המסלול)
+   ============================================================ */
+.td { display: flex; flex-direction: column; padding-top: 4px; }
+.td-date { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--ba-ink-2); padding-bottom: 8px; border-bottom: 1px solid var(--ba-rule); }
+.td-market { display: inline-flex; align-items: center; gap: 6px; }
+.td-value { position: relative; padding: 18px 0 16px; border-bottom: 1px solid var(--ba-rule); }
+.td-value > :not(canvas) { position: relative; }
+.td-value .ba-guilloche { left: -40px; top: 22px; width: 130px; height: 112px; }
+.td-label { font-size: 13px; color: var(--ba-ink-2); }
+.td-big::first-letter { }
+.td-big { font-weight: 200; font-size: clamp(48px, 15vw, 64px); line-height: 1.02; letter-spacing: -0.025em; color: var(--ba-ink); margin-top: 2px; }
+.td-delta { margin-top: 6px; font-size: 15px; font-weight: 500; color: var(--ba-up); background: none !important; padding: 0 !important; }
+.td-delta.dn { color: var(--ba-down); }
+.td-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--ba-ink-2); }
+.td-meta b { font-weight: 500; color: var(--ba-ink); }
+.td-meta .ba-serial { margin: 0; }
+
+.td-route { margin-top: 14px; padding-inline-start: 44px; }
+.td-st { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 22px; }
+.td-when { font-size: 12px; color: var(--ba-ink-2); }
+.td-st b { font-family: var(--ba-serif); font-size: 20px; font-weight: 700; color: var(--ba-ink); line-height: 1.25; }
+.td-st.up b { color: var(--ba-up); } .td-st.dn b { color: var(--ba-down); }
+.td-text { font-size: 14.5px; line-height: 1.55; color: var(--text-secondary); max-width: 46ch; }
+.td-st .learn-bar { max-width: 220px; margin-top: 6px; }
+.td-cta { align-self: flex-start; margin-top: 6px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ba-ink);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; cursor: pointer; }
+.td-cta:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 3px; }
+.td-route .ba-dot { r: 6; }
+
+.td-sponsor { display: block; margin-top: 8px; padding: 12px 0; border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule);
+  font-size: 13px; color: var(--ba-ink-2); text-decoration: none; }
+.td-sponsor span { font-size: 11px; letter-spacing: .08em; color: var(--ba-down); margin-inline-end: 8px; }
+.td-legal { margin: 12px 0 0; font-size: 12px; color: var(--ba-ink-2); cursor: pointer; }
 </style>
 
 </body>
