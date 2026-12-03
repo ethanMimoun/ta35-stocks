@@ -7,7 +7,7 @@
   
   <!-- PWA Meta Tags -->
   <meta name="description" content="מרכז המניות הישראליות - נתוני שוק, מעקב אישי ותיק דמה">
-  <meta name="theme-color" content="#0f3b33">
+  <meta name="theme-color" content="#e9efe8">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="מגמת צמיחה">
@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com">
   <link rel="preconnect" href="https://firestore.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@200;300;400;500;600;700&family=David+Libre:wght@500;700&display=swap" rel="stylesheet">
   <!-- Firebase SDK (loaded first - critical) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
@@ -7942,92 +7942,34 @@ setTimeout(() => {
     <!-- Dashboard View -->
   <div id="dashboard-view" class="dashboard">
 
-    <!-- Educational App Banner -->
-    <div class="edu-banner" onclick="showDisclaimerAgain()">
-      <span class="edu-banner-icon">📚</span>
-      <span class="edu-banner-text"><b>אפליקציה חינוכית</b> · נתונים אינדיקטיביים בלבד · אינה ייעוץ השקעות</span>
-      <span class="edu-banner-arrow">›</span>
-    </div>
-
-    <!-- Global Market Ticker -->
-    <div id="market-ticker" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;margin-bottom:8px;overflow:hidden">
-      <div id="market-status-bar" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;border-bottom:1px solid var(--border);background:var(--bg-base)"></div>
-      <div id="market-ticker-inner" style="display:flex;overflow-x:auto;gap:0;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none">
-        <style>#market-ticker-inner::-webkit-scrollbar{display:none}</style>
+    <!-- ===== היום (layout "המסלול") ===== -->
+    <section class="td" aria-label="היום">
+      <div class="td-date">
+        <span id="td-date-text"></span>
+        <span class="td-market" id="market-status-bar"></span>
       </div>
-    </div>
 
-    <!-- Hero Card (design B): portfolio value + chart -->
-    <div class="b-hero" id="dashboard-hero">
-      <div class="b-hero-top">
-        <div id="dashboard-avatar-img" class="b-hero-avatar">👋</div>
-        <div class="b-hero-greet">
-          <span>שלום, <span id="dashboard-user-name">משתמש</span></span>
-          <small>תיק דמה · כסף וירטואלי</small>
+      <div class="td-value">
+        <canvas class="ba-guilloche" id="ba-guilloche" aria-hidden="true"></canvas>
+        <div class="td-label">שווי התיק</div>
+        <div class="td-big" id="dashboard-portfolio-value">₪0</div>
+        <div class="td-delta" id="dashboard-today-change">—</div>
+        <div class="td-meta">
+          <span class="ba-serial" id="ba-serial"></span>
+          <span><b id="dashboard-cash">₪0</b> מזומן · <b id="dashboard-portfolio-count">0</b> מניות</span>
         </div>
       </div>
-      <div class="b-hero-label">שווי התיק</div>
-      <div class="b-hero-value" id="dashboard-portfolio-value">₪0</div>
-      <div class="b-hero-pill" id="dashboard-today-change">—</div>
-      <div class="b-hero-chart">
-        <svg id="dashboard-portfolio-chart" viewBox="0 0 300 84" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <div class="b-hero-chart-note" id="dashboard-chart-note"></div>
+
+      <div class="ba-route td-route" id="home-route">
+        <svg class="ba-route-line" aria-hidden="true"></svg>
+        <div id="td-stations"></div>
       </div>
-      <div class="b-hero-ranges" id="dashboard-chart-ranges" role="tablist" aria-label="טווח הגרף">
-        <button type="button" data-range="1">יום</button>
-        <button type="button" data-range="7">שבוע</button>
-        <button type="button" data-range="30">חודש</button>
-        <button type="button" data-range="all" class="on">הכל</button>
-      </div>
-      <button type="button" class="b-hero-link" onclick="goToPortfolio()">לתיק המלא ‹</button>
-      <div class="b-hero-stats">
-        <div><span>מזומן</span><b id="dashboard-cash">₪0</b></div>
-        <div><span>בתיק</span><b id="dashboard-portfolio-count">0</b></div>
-        <div><span>במעקב</span><b id="dashboard-watchlist-count">0</b></div>
-      </div>
-    </div>
 
-    <!-- Real Holdings Summary (loaded async, dashboard view) -->
-    <div id="dashboard-real-holdings-summary"></div>
-
-    <!-- Next learning step (filled by renderHomeLearnCard) -->
-    <div id="home-learn-card"></div>
-
-    <!-- Dashboard Search Bar -->
-    <div onclick="goToAllStocks();setTimeout(()=>{const s=document.getElementById('stocks-inline-search');if(s){s.focus()}},300)" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:10px 14px;margin-bottom:8px;display:flex;align-items:center;gap:8px;cursor:pointer">
-      <i data-lucide="search" style="width:15px;height:15px;color:var(--text-tertiary);flex-shrink:0"></i>
-      <span style="font-size:13px;color:var(--text-tertiary)">חפש מניה לפי שם או טיקר...</span>
-    </div>
-
-    <!-- Daily Tip -->
-    <div id="daily-tip" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:12px;margin-bottom:8px;border-left:3px solid #f59e0b"></div>
-
-    <!-- Cocktailisimo Sponsor Card (elegant glassmorphism) -->
-    <a href="https://ethanmimoun.github.io/cocktailisimo/" target="_blank" rel="noopener" id="ctl-sponsor-card" class="ctl-sponsor-card">
-      <div class="ctl-sponsor-card-inner">
-        <div class="ctl-sponsor-card-icon">
-          <span style="font-size:22px">🍸</span>
-        </div>
-        <div class="ctl-sponsor-card-text">
-          <div class="ctl-sponsor-card-eyebrow">SPONSOR</div>
-          <div class="ctl-sponsor-card-title">Cocktailisimo</div>
-          <div class="ctl-sponsor-card-desc">קוקטיילים פרטיים בהרצליה · פרגן לעצמך</div>
-        </div>
-        <div class="ctl-sponsor-card-arrow">→</div>
-      </div>
-    </a>
-
-    <!-- Watchlists Section -->
-    <div id="dashboard-watchlists-section" style="margin-bottom:8px">
-      <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:6px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <div style="font-size:12px;font-weight:700;color:var(--text-primary)"><i data-lucide="star" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-left:4px"></i> הרשימות שלי</div>
-          <button onclick="goToWatchlist()" style="background:none;border:none;color:var(--accent);font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">ניהול →</button>
-        </div>
-        <div id="dashboard-watchlists-body"><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div></div>
-      </div>
-    </div>
-
+      <a href="https://ethanmimoun.github.io/cocktailisimo/" target="_blank" rel="noopener" id="ctl-sponsor-card" class="td-sponsor">
+        <span>בחסות</span> Cocktailisimo · קוקטיילים פרטיים בהרצליה
+      </a>
+      <p class="td-legal" onclick="showDisclaimerAgain()">אפליקציה חינוכית. הנתונים אינדיקטיביים ואינם ייעוץ השקעות.</p>
+    </section>
     <div style="height:70px"></div>
   </div>
 
@@ -8047,6 +7989,16 @@ setTimeout(() => {
     </div>
   </div>
   <div class="section-tabs" id="section-tabs" role="tablist" hidden></div>
+  <section class="pf" id="pf-view" hidden aria-label="התיק"></section>
+  <section class="mk" id="mk-view" hidden aria-label="שוק">
+    <div class="mk-index" id="mk-index"></div>
+    <label class="mk-search"><span class="sr-only">חיפוש מניה</span>
+      <input type="search" id="mk-search" placeholder="חפש מניה לפי שם או טיקר" autocomplete="off" oninput="renderMarketRows()">
+    </label>
+    <div class="pf-tabs mk-tabs" id="mk-tabs" role="tablist"></div>
+    <div class="mk-sectors" id="mk-sectors" hidden></div>
+    <div class="mk-rows" id="mk-rows"></div>
+  </section>
 
   <!-- Search + Filter Card -->
   <div id="stocks-filter-card" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:10px 12px;margin-bottom:6px">
@@ -11368,24 +11320,19 @@ function openModal(id) {
     <div class="sp-hero ${up ? 'up' : 'down'}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
         <div class="sp-hero-badge">${c.id}</div>
-        <div style="font-size:11px;color:rgba(255,255,255,0.4)">${c.sector}</div>
+        <div class="sp-hero-sector">${c.sector}</div>
       </div>
       <div class="sp-hero-price">₪${c.price.toFixed(2)}</div>
       <div class="sp-hero-change" style="color:${color}">${sign}${c.change.toFixed(2)} (${sign}${c.changePercent.toFixed(2)}%)</div>
-      <div style="display:flex;justify-content:center;gap:20px;margin-top:12px;font-size:11px;color:rgba(255,255,255,0.45)">
-        <span>גבוה: ₪${(c.price * (1 + Math.abs(c.changePercent)/100 * 1.2)).toFixed(2)}</span>
-        <span>נמוך: ₪${(c.price * (1 - Math.abs(c.changePercent)/100 * 0.8)).toFixed(2)}</span>
-        <span>פתיחה: ₪${(c.price - c.change).toFixed(2)}</span>
-      </div>
     </div>
 
     <!-- Action bar - no duplicate "buy" button -->
     <div class="sp-actions">
       <button class="sp-action ${isFav ? 'active' : ''}" onclick="toggleFavorite('${id}'); setTimeout(()=>openModal('${id}'),100)">
-        ${isFav ? '⭐ במעקב' : '☆ עקוב'}
+        ${isFav ? '★ במעקב' : '☆ לעקוב'}
       </button>
-      <button class="sp-action" onclick="window.open('https://www.google.com/search?q=${encodeURIComponent(c.name + ' מניה חדשות')}','_blank')">📰 חדשות</button>
-      <button class="sp-action" onclick="compareSlots=[null,null];compareSlots[0]='${id}';openCompare()">⚖️ השווה</button>
+      <button class="sp-action" onclick="window.open('https://www.google.com/search?q=${encodeURIComponent(c.name + ' מניה חדשות')}','_blank')">חדשות</button>
+      <button class="sp-action" onclick="compareSlots=[null,null];compareSlots[0]='${id}';openCompare()">השוואה</button>
     </div>
 
     <!-- CHART - always visible, right after actions -->
@@ -11473,7 +11420,6 @@ function openModal(id) {
         <div class="sp-section">
           <div class="sp-section-title"><i data-lucide="pie-chart" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-left:4px"></i> ביצועים לפי תקופה</div>
           <div id="sp-periods" style="display:flex;gap:6px;margin-bottom:12px">${periodBoxesHTML(c)}</div>
-          <div style="height:100px"><canvas id="sp-mini-chart"></canvas></div>
         </div>
 
         ${c.description ? `
@@ -15002,7 +14948,7 @@ function renderDashboard() {
   });
   
   const portfolioValueEl = document.getElementById('dashboard-portfolio-value');
-  if (portfolioValueEl) animateValue(portfolioValueEl, lastPortfolioValue, Math.round(portfolioValue), 600, '₪', '');
+  if (portfolioValueEl) animateValue(portfolioValueEl, lastPortfolioValue, Math.round(portfolioValue), 600, '', '\u00a0₪');
   lastPortfolioValue = Math.round(portfolioValue);
   
   // Portfolio count and cash
@@ -15022,7 +14968,15 @@ function renderDashboard() {
     todayChangeEl.classList.toggle('dn', !up);
   }
   try { recordPortfolioSnapshot(portfolioValue); renderPortfolioChart(); } catch (e) { console.warn('portfolio chart:', e); }
-  try { renderHomeLearnCard(); } catch (e) { console.warn('learn card:', e); }
+  try { renderHomeStations(); } catch (e) { console.warn('home stations:', e); }
+  try {
+    const sn = document.getElementById('ba-serial');
+    if (sn && currentUser) {
+      let h = 0; for (const ch of currentUser) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      sn.textContent = 'ת"א ' + String(h % 1000000).padStart(6, '0');
+    }
+    drawGuilloche(document.getElementById('ba-guilloche'));
+  } catch (e) {}
   
   // Watchlists on dashboard - collapsible with rename
   const watchlistsBody = document.getElementById('dashboard-watchlists-body');
@@ -16366,7 +16320,7 @@ function goToPortfolio() {
   viewMode = 'stocks';
   switchView();
   const stats = calculatePortfolioStats();
-  showPageHeader('תיק הדמה', '💼', `שווי: ₪${stats.totalPortfolioWorth.toLocaleString('he-IL', {maximumFractionDigits: 0})} · ${portfolio.length} מניות`, 'orange');
+  showPageHeader('התיק', '💼', 'תיק דמה בכסף וירטואלי', 'orange');
   setSort('portfolio');
   updateBottomNav('nav-functions');
   history.pushState({ page: 'portfolio' }, '', '#portfolio');
@@ -19582,6 +19536,194 @@ function goToFunctions() {
   goToLearn();
 }
 
+// ===== "שוק" screen (layout המסלול): one quote board =====
+window._mkFilter = window._mkFilter || 'all';
+window._mkSector = window._mkSector || '';
+function setMkFilter(f) { window._mkFilter = f; if (f !== 'sectors') window._mkSector = ''; renderMarketView(); }
+function setMkSector(sec) { window._mkSector = window._mkSector === sec ? '' : sec; renderMarketView(); }
+
+function renderMarketView() {
+  const idx = document.getElementById('mk-index');
+  if (!idx) return;
+  const cap = companies.reduce((t, c) => t + (c.marketCap || 0), 0);
+  const avg = cap > 0 ? companies.reduce((t, c) => t + (c.changePercent || 0) * (c.marketCap || 0), 0) / cap : 0;
+  const ups = companies.filter(c => c.changePercent > 0).length, downs = companies.filter(c => c.changePercent < 0).length;
+  idx.innerHTML = `
+    <div><span class="td-label">מניות ת"א 35, ממוצע משוקלל</span>
+      <div class="mk-avg ${avg >= 0 ? 'up' : 'dn'}">${avg >= 0 ? '+' : '−'}${Math.abs(avg).toFixed(2)}%</div></div>
+    <div class="mk-breadth"><span><b class="up">${ups}</b> עולות</span><span><b class="dn">${downs}</b> יורדות</span></div>`;
+
+  const f = window._mkFilter;
+  const tabs = [['all', 'הכל'], ['fav', 'במעקב'], ['up', 'עולות'], ['down', 'יורדות'], ['sectors', 'ענפים']];
+  document.getElementById('mk-tabs').innerHTML = tabs.map(([k, l]) =>
+    `<button type="button" role="tab" aria-selected="${f === k}" class="${f === k ? 'on' : ''}" onclick="setMkFilter('${k}')">${l}${k === 'fav' ? ` <small>${favorites.length}</small>` : ''}</button>`).join('');
+
+  const secBox = document.getElementById('mk-sectors');
+  secBox.hidden = f !== 'sectors';
+  if (f === 'sectors') {
+    const secs = {};
+    companies.forEach(c => { const k = c.sector || 'כללי'; (secs[k] = secs[k] || []).push(c.changePercent || 0); });
+    secBox.innerHTML = Object.entries(secs).map(([k, arr]) => [k, arr.reduce((a, b) => a + b, 0) / arr.length, arr.length])
+      .sort((a, b) => b[1] - a[1]).map(([k, v, n]) =>
+        `<button type="button" class="${window._mkSector === k ? 'on' : ''}" onclick="setMkSector('${escapeAttr(k)}')">${escapeHtml(k)} <em class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%</em></button>`).join('');
+  }
+  renderMarketRows();
+}
+
+function renderMarketRows() {
+  const box = document.getElementById('mk-rows');
+  if (!box) return;
+  const q = (document.getElementById('mk-search') || {}).value?.trim().toLowerCase() || '';
+  const f = window._mkFilter;
+  let list = companies.slice();
+  if (q) list = list.filter(c => (c.hebrewName || c.name || '').toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
+  if (f === 'fav') list = list.filter(c => favorites.includes(c.id));
+  if (f === 'up') list = list.filter(c => c.changePercent > 0).sort((a, b) => b.changePercent - a.changePercent);
+  if (f === 'down') list = list.filter(c => c.changePercent < 0).sort((a, b) => a.changePercent - b.changePercent);
+  if (f === 'sectors' && window._mkSector) list = list.filter(c => c.sector === window._mkSector);
+  if (f === 'all' || f === 'fav' || f === 'sectors') list.sort((a, b) => (b.marketCap || 0) - (a.marketCap || 0));
+  const held = new Set((portfolio || []).map(h => h.id));
+  if (!list.length) {
+    box.innerHTML = `<p class="pf-empty">${f === 'fav' && !q ? 'עוד אין מניות במעקב. לחץ על הכוכב ליד מניה כדי לעקוב אחריה.' : 'לא נמצאו מניות.'}</p>`;
+    return;
+  }
+  box.innerHTML = list.map(c => {
+    const up = c.changePercent >= 0; const fav = favorites.includes(c.id);
+    return `<div class="mk-row">
+      <button type="button" class="mk-star${fav ? ' on' : ''}" aria-label="${fav ? 'הסר ממעקב' : 'הוסף למעקב'}" aria-pressed="${fav}" onclick="toggleFavorite('${escapeAttr(c.id)}', event)">${fav ? '★' : '☆'}</button>
+      <button type="button" class="mk-main" onclick="previousPage='market'; openModal('${escapeAttr(c.id)}')">
+        <span class="mk-name"><b>${escapeHtml(c.hebrewName || c.name)}</b><span>${escapeHtml(c.id)}${held.has(c.id) ? ' · בתיק שלך' : ''}</span></span>
+        <span class="mk-px">${c.price >= 100 ? Math.round(c.price).toLocaleString('he-IL') : c.price.toFixed(2)}</span>
+        <span class="mk-ch ${up ? 'up' : 'dn'}">${up ? '+' : '−'}${Math.abs(c.changePercent).toFixed(2)}%</span>
+      </button>
+    </div>`;
+  }).join('');
+}
+
+// Re-render the board on every price refresh without touching the search box
+(function hookRenderForMarket() {
+  const orig = window.render;
+  if (typeof orig !== 'function') return;
+  window.render = function () {
+    const r = orig.apply(this, arguments);
+    const pg = document.body.dataset.page;
+    if (pg === 'market' || pg === 'all' || pg === 'watchlist') { try { renderMarketView(); } catch (e) { console.warn('mk view:', e); } }
+    return r;
+  };
+})();
+
+// ===== "התיק" screen (layout המסלול) =====
+// History tab: the portfolio's value line with one station per trade.
+window._pfTab = window._pfTab || 'history';
+function setPfTab(tab) { window._pfTab = tab; renderPortfolioView(); }
+
+function _relDay(iso) {
+  const d = new Date(iso); if (isNaN(d)) return '';
+  const days = Math.floor((Date.now() - d.getTime()) / 864e5);
+  if (days <= 0) return 'היום';
+  if (days === 1) return 'אתמול';
+  if (days < 30) return `לפני ${days} ימים`;
+  return d.toLocaleDateString('he-IL', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function renderPortfolioView() {
+  const box = document.getElementById('pf-view');
+  if (!box || box.hidden) return;
+  const st = calculatePortfolioStats();
+  const fmt = n => Math.round(n || 0).toLocaleString('he-IL') + ' ₪';
+  const up = st.totalProfit >= 0;
+  const cashPct = st.totalPortfolioWorth > 0 ? Math.round(st.cash / st.totalPortfolioWorth * 100) : 100;
+  const tab = window._pfTab;
+
+  let body = '';
+  if (tab === 'history') {
+    const txs = [...(transactions || [])].filter(t => !isNaN(new Date(t.date))).sort((a, b) => new Date(b.date) - new Date(a.date));
+    const stations = [{ when: 'היום', title: `שווי ${fmt(st.totalPortfolioWorth)}`, text: `${up ? '+' : '−'}${fmt(Math.abs(st.totalProfit))} מאז שהתחלת` }];
+    txs.forEach(t => {
+      const name = escapeHtml(t.stockName || t.stockId || '');
+      if (t.type === 'buy') stations.push({ when: _relDay(t.date), title: `קנית ${t.quantity} ${name}`, text: `${fmt(t.total)} · ${(Number(t.price) || 0).toFixed(2)} ₪ למניה`, action: t.stockId ? `openModal('${escapeAttr(t.stockId)}')` : '' });
+      else if (t.type === 'sell') stations.push({ when: _relDay(t.date), title: `מכרת ${t.quantity} ${name}`,
+        text: t.profit != null ? `${t.profit >= 0 ? 'רווח' : 'הפסד'} של ${fmt(Math.abs(t.profit))}` : fmt(t.total), tone: t.profit != null ? (t.profit >= 0 ? 'up' : 'dn') : '', action: t.stockId ? `openModal('${escapeAttr(t.stockId)}')` : '' });
+      else stations.push({ when: _relDay(t.date), title: escapeHtml(t.note || 'הפקדה'), text: `+${fmt(t.amount ?? t.total)}` });
+    });
+    stations.push({ when: txs.length ? _relDay(txs[txs.length - 1].date) : 'בהתחלה', title: `התחלת עם ${fmt(initialCash || 30000)}`, text: txs.length ? '' : 'עוד אין עסקאות. קנה מניה ראשונה מלשונית השוק.' });
+    body = `
+      <div class="ba-route pf-route" id="pf-route">
+        <svg class="ba-route-line" aria-hidden="true"></svg>
+        ${stations.map(s => `
+          <div class="ba-station td-st${s.tone ? ' ' + s.tone : ''}">
+            <span class="td-when">${s.when}</span>
+            <b>${s.title}</b>
+            ${s.text ? `<span class="td-text">${s.text}</span>` : ''}
+            ${s.action ? `<button type="button" class="td-cta" onclick="${s.action}">למניה</button>` : ''}
+          </div>`).join('')}
+      </div>`;
+  } else if (tab === 'holdings') {
+    const rows = (portfolio || []).map(h => {
+      const c = companies.find(x => x.id === h.id);
+      const price = c ? c.price : h.buyPrice;
+      const pl = h.buyPrice > 0 ? (price - h.buyPrice) / h.buyPrice * 100 : 0;
+      return { id: h.id, name: (c && (c.hebrewName || c.name)) || h.name || h.id, qty: h.quantity, value: price * h.quantity, pl };
+    }).sort((a, b) => b.value - a.value);
+    body = rows.length ? `<div class="pf-rows">${rows.map(r => `
+      <div class="pf-row">
+        <button type="button" class="pf-name" onclick="openModal('${escapeAttr(r.id)}')"><b>${escapeHtml(r.name)}</b><span>${escapeHtml(r.id)} · ${r.qty} מניות</span></button>
+        <span class="pf-val">${fmt(r.value)}<em class="${r.pl >= 0 ? 'up' : 'dn'}">${r.pl >= 0 ? '+' : '−'}${Math.abs(r.pl).toFixed(1)}%</em></span>
+        <span class="pf-acts"><button type="button" onclick="openAddToPortfolio('${escapeAttr(r.id)}')">קנייה</button><button type="button" onclick="openSellPopup('${escapeAttr(r.id)}')">מכירה</button></span>
+      </div>`).join('')}</div>` : `<p class="pf-empty">התיק ריק. כל הכסף במזומן. <button type="button" class="td-cta" onclick="goToAllStocks()">לבחור מניה</button></p>`;
+    body += `<div id="pf-real-slot"></div>`;
+  } else {
+    const bySector = {};
+    (portfolio || []).forEach(h => { const c = companies.find(x => x.id === h.id); if (!c) return;
+      const k = SECTOR_MAP[h.id] || 'כללי'; bySector[k] = (bySector[k] || 0) + c.price * h.quantity; });
+    const total = st.totalPortfolioWorth || 1;
+    const parts = Object.entries(bySector).sort((a, b) => b[1] - a[1]);
+    parts.push(['מזומן', st.cash]);
+    const n = Object.keys(bySector).length;
+    body = `<p class="pf-note">${n === 0 ? 'אין עדיין מניות בתיק.' : n < 3 ? `התיק מפוזר על ${n === 1 ? 'ענף אחד' : 'שני ענפים'}. פיזור על 3 ענפים ומעלה מקטין את הסיכון.` : `התיק מפוזר על ${n} ענפים.`}</p>
+      <div class="pf-bars">${parts.map(([k, v]) => { const w = v / total * 100; return `
+        <div class="pf-bar"><span>${escapeHtml(k)}</span><span class="pf-track"><i style="width:${Math.max(1, w).toFixed(1)}%"></i></span><span>${w.toFixed(0)}%</span></div>`; }).join('')}</div>`;
+  }
+
+  box.innerHTML = `
+    <div class="td-value pf-value">
+      <div class="td-label">שווי התיק</div>
+      <div class="td-big">${Math.round(st.totalPortfolioWorth).toLocaleString('he-IL')}<small> ₪</small></div>
+      <div class="td-delta ${up ? '' : 'dn'}">${up ? '+' : '−'}${Math.abs(st.totalProfitPercent).toFixed(2)}% מאז שהתחלת</div>
+      <div class="td-meta"><span><b>${fmt(st.cash)}</b> מזומן (${cashPct}%)</span><span><b>${fmt(st.totalCurrentValue)}</b> במניות · <b>${(portfolio || []).length}</b> החזקות</span></div>
+    </div>
+    <div class="pf-tabs" role="tablist">
+      ${[['history', 'היסטוריה'], ['holdings', 'החזקות'], ['sectors', 'ענפים']].map(([k, l]) =>
+        `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" onclick="setPfTab('${k}')">${l}</button>`).join('')}
+    </div>
+    ${body}
+    <div class="pf-tools">
+      <button type="button" onclick="exportPortfolioPDF()">דוח לתיק</button>
+      <button type="button" onclick="openFriendSearch()">תיקים של חברים</button>
+      <button type="button" class="dn" onclick="resetPortfolio()">איפוס התיק</button>
+    </div>`;
+
+  // Real holdings keep their own loader; park its container in the holdings tab
+  const slot = document.getElementById('pf-real-slot');
+  const wrap = document.getElementById('portfolio-real-holdings-wrap');
+  if (wrap) {
+    if (slot) { slot.appendChild(wrap); wrap.hidden = false; }
+    else { wrap.hidden = true; }
+  }
+  if (tab === 'history') requestAnimationFrame(() => drawRoute(document.getElementById('pf-route')));
+}
+
+// Re-render the portfolio screen whenever the stock list re-renders (prices, trades)
+(function hookRenderForPortfolio() {
+  const orig = window.render;
+  if (typeof orig !== 'function') return;
+  window.render = function () {
+    const r = orig.apply(this, arguments);
+    if (document.body.dataset.page === 'portfolio') { try { renderPortfolioView(); } catch (e) { console.warn('pf view:', e); } }
+    return r;
+  };
+})();
+
 // ===== LEARN HUB (the "לימוד" tab; replaces the old "כלים" drawer) =====
 // The next thing worth doing, used by the learn hub and the home card
 function getNextLearningStep() {
@@ -19616,6 +19758,131 @@ function renderHomeLearnCard() {
   if (window.lucide && lucide.createIcons) lucide.createIcons();
 }
 
+// ===== "היום": the stations along the line, chosen from what is going on =====
+function todayStations() {
+  const out = [];
+  const fmt = n => '₪' + Math.round(n).toLocaleString('he-IL');
+
+  // 1. The holding that moved the most today (1% or more)
+  const moves = (portfolio || []).map(h => ({ h, c: companies.find(x => x.id === h.id) }))
+    .filter(x => x.c && Math.abs(x.c.changePercent) >= 1)
+    .sort((a, b) => Math.abs(b.c.changePercent) - Math.abs(a.c.changePercent));
+  if (moves.length) {
+    const { h, c } = moves[0];
+    const up = c.changePercent >= 0;
+    out.push({ when: 'עכשיו', title: `${c.hebrewName || c.name} ${up ? 'עלתה' : 'ירדה'} ${Math.abs(c.changePercent).toFixed(1)}%`,
+      text: `יש לך ${h.quantity} מניות, שוות ${fmt(c.price * h.quantity)}.`, cta: 'לפתוח', action: `openModal('${escapeAttr(c.id)}')`, tone: up ? 'up' : 'dn' });
+  }
+
+  // 2. Next learning step
+  try {
+    const step = getNextLearningStep();
+    out.push({ when: 'היום', title: step.title, text: step.sub, cta: step.cta, action: step.action, pct: step.pct });
+  } catch (e) {}
+
+  // 3. First challenge not done yet
+  try {
+    const next = CHALLENGES.find(ch => { try { return !ch.check(); } catch (e) { return false; } });
+    const prog = getChallengeProgress();
+    if (next) out.push({ when: 'אתגר', title: next.title, text: `${next.desc}. ${prog.completed} מתוך ${prog.total} אתגרים הושלמו.`, cta: 'לאתגרים', action: 'goToChallenges()' });
+  } catch (e) {}
+
+  // 4. Competition: rank and the gap to the next place
+  const r = window._homeRank;
+  out.push(r ? {
+    when: 'עונה 2', title: `מקום ${r.rank} מתוך ${r.total} בתחרות`,
+    text: r.rank > 1 ? `חסרים לך ${r.gap.toFixed(1)}% כדי לעבור את ${escapeHtml(r.nextName)}.` : 'אתה בראש הטבלה. שמור על המקום.',
+    cta: 'לדירוג', action: 'goToCompetition()'
+  } : { when: 'עונה 2', title: 'זירת התחרות', text: 'כולם מתחילים מ-0%. הדירוג לפי השינוי בתיק מתחילת העונה.', cta: 'לדירוג', action: 'goToCompetition()' });
+
+  // 5. Daily tip
+  try { const t = getDailyTip(); out.push({ when: 'טיפ', title: 'טיפ היום', text: t.tip }); } catch (e) {}
+  return out;
+}
+
+function renderHomeStations() {
+  const box = document.getElementById('td-stations');
+  if (!box) return;
+  box.innerHTML = todayStations().map(st => `
+    <div class="ba-station td-st${st.tone ? ' ' + st.tone : ''}">
+      <span class="td-when">${st.when}</span>
+      <b>${st.title}</b>
+      <span class="td-text">${st.text || ''}</span>
+      ${st.pct != null ? `<span class="learn-bar"><i style="width:${st.pct}%"></i></span>` : ''}
+      ${st.action ? `<button type="button" class="td-cta" onclick="${st.action}">${st.cta || 'לפתוח'}</button>` : ''}
+    </div>`).join('');
+
+  if (!window._homeRankLoading && !window._homeRank && db && currentUser) {
+    window._homeRankLoading = true;
+    db.collection(LEADERBOARD).orderBy('returnPercent', 'desc').limit(200).get().then(snap => {
+      const list = []; snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+      const i = list.findIndex(e => e.id === currentUser);
+      if (i >= 0) {
+        const prev = list[i - 1];
+        window._homeRank = { rank: i + 1, total: list.length, ret: list[i].returnPercent || 0,
+          gap: prev ? (prev.returnPercent || 0) - (list[i].returnPercent || 0) : 0, nextName: prev ? (prev.displayName || 'משקיע') : '' };
+        renderHomeStations();
+      }
+    }).catch(() => {}).finally(() => { window._homeRankLoading = false; });
+  }
+  const dt = document.getElementById('td-date-text');
+  if (dt) dt.textContent = new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
+  try { updateMarketStatus(); } catch (e) {}
+  requestAnimationFrame(drawHomeRoute);
+}
+
+// The rail is the portfolio's own value history, drawn top to bottom
+function drawHomeRoute() { drawRoute(document.getElementById('home-route')); }
+function drawRoute(route) {
+  const svg = route && route.querySelector('.ba-route-line');
+  if (!svg || !route.offsetHeight) return;
+  const h = route.offsetHeight, w = 28, cx = 14;
+  let vals = [];
+  if (route.id !== 'ln-route') { try { vals = (_pvSeries() || []).map(p => p[1]); } catch (e) {} }
+  if (vals.length < 2) vals = [0, 0];
+  const n = 40, min = Math.min(...vals), max = Math.max(...vals);
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const v = vals[Math.round(i / (n - 1) * (vals.length - 1))];
+    const x = max > min ? cx + ((v - min) / (max - min) - 0.5) * 16 : cx;
+    pts.push([x, 2 + (i / (n - 1)) * (h - 4)]);
+  }
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const xAt = y => pts.reduce((a, b) => Math.abs(b[1] - y) < Math.abs(a[1] - y) ? b : a)[0];
+  const dots = [...route.querySelectorAll('.ba-station')].filter(st => st.offsetHeight).map(st => {
+    const y = st.offsetTop + 14;
+    const cls = st.classList.contains('is-done') ? ' done' : st.classList.contains('is-now') ? ' now' : st.classList.contains('is-locked') ? ' locked' : '';
+    return `<circle cx="${xAt(y).toFixed(1)}" cy="${y}" r="${cls === ' now' ? 8 : 6}" class="ba-dot${cls}"/>`;
+  }).join('');
+  const up = vals[vals.length - 1] >= vals[0];
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = `<path d="${d}" class="ba-rail ${up ? '' : 'dn'}"/>${dots}`;
+  route.classList.toggle('dn', !up);
+}
+window.addEventListener('resize', () => { try { drawHomeRoute(); drawRoute(document.getElementById('pf-route')); } catch (e) {} });
+
+// Guilloche rosette behind the portfolio value, in the current ink color
+function drawGuilloche(canvas) {
+  if (!canvas || !canvas.getContext) return;
+  const r = canvas.getBoundingClientRect();
+  if (!r.width) return;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+  const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
+  ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--ba-ink').trim() || '#1d3b4f';
+  ctx.lineWidth = 0.45;
+  const cx = r.width / 2, cy = r.height / 2;
+  [[Math.min(cx, cy) - 4, 17, 17, 1], [Math.min(cx, cy) * 0.64, 11, 11, 0.6]].forEach(([R, rr, turns, a]) => {
+    ctx.globalAlpha = a; ctx.beginPath();
+    for (let t = 0; t <= Math.PI * 2 * turns; t += 0.02) {
+      const x = cx + (R - rr) * Math.cos(t) + rr * Math.cos(((R - rr) / rr) * t);
+      const y = cy + (R - rr) * Math.sin(t) - rr * Math.sin(((R - rr) / rr) * t);
+      t ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+  });
+}
+
 function goToLearn() {
   viewMode = 'stocks';
   switchView();
@@ -19634,50 +19901,62 @@ function goToLearn() {
   history.pushState({ page: 'learn' }, '', '#learn');
 }
 
+// The learning path: lessons in order, with Trader Academy levels as practice
+// stops between them, then the challenges. Done stops are filled, the first
+// stop not done is "now".
+function learningPath() {
+  const done = new Set(JSON.parse(localStorage.getItem('completed_lessons_' + currentUser) || '[]'));
+  const tgs = (typeof tgUserStats !== 'undefined' && tgUserStats) ? tgUserStats : null;
+  const lvl = k => (tgs && tgs.completedLevels && tgs.completedLevels[k]) || null;
+  const req = typeof TG_UNLOCK_REQUIREMENTS !== 'undefined' ? TG_UNLOCK_REQUIREMENTS : {};
+  const lesson = i => {
+    const L = LESSONS[i]; if (!L) return null;
+    return { kind: 'שיעור ' + (i + 1), title: L.title, meta: L.duration || '', done: done.has(L.id), action: `goToLessons(); setTimeout(() => startLesson(${i}), 60)` };
+  };
+  const academy = k => {
+    const info = req[k] || {}; const d = lvl(k);
+    const open = typeof tgIsUnlocked === 'function' ? tgIsUnlocked(k) : k === 'easy';
+    return { kind: 'תרגול · Trader Academy', title: 'רמה ' + String(info.name || k).replace(/^\S+\s/, ''), meta: open ? (info.desc || '') : (info.unlockMsg || 'ייפתח בהמשך'),
+      done: !!(d && d.completed), locked: !open, action: open ? `goToSimulator(); setTimeout(() => { try { tgStart('${k}'); } catch (e) {} }, 120)` : '' };
+  };
+  const path = [lesson(0), lesson(1), academy('easy'), lesson(2), lesson(3), academy('medium'), lesson(4), lesson(5), academy('hard')].filter(Boolean);
+  for (let i = 6; i < LESSONS.length; i++) path.push(lesson(i));
+  const prog = getChallengeProgress();
+  path.push({ kind: 'אתגרים', title: `${prog.completed} מתוך ${prog.total} אתגרים`, meta: 'משימות קטנות בתיק ובשוק', done: prog.completed >= prog.total, action: 'goToChallenges()' });
+  const now = path.find(p => !p.done && !p.locked);
+  if (now) now.now = true;
+  return path;
+}
+
 function renderFunctions() {
   const c = document.getElementById('functions-content');
   if (!c) return;
-  const progress = getChallengeProgress();
-  const completedLessons = JSON.parse(localStorage.getItem('completed_lessons_' + currentUser) || '[]');
-  const done = completedLessons.length + progress.completed;
-  const total = LESSONS.length + progress.total;
-  const pct = total > 0 ? Math.round(done / total * 100) : 0;
-  const step = getNextLearningStep();
-
-  const items = [
-    { ic: 'gamepad-2', title: 'Trader Academy', desc: '15 תרחישי השקעה, 3 רמות קושי', action: 'goToSimulator()' },
-    { ic: 'book-open', title: 'שיעורים', desc: `${completedLessons.length} מתוך ${LESSONS.length} הושלמו`, action: 'goToLessons()', pct: Math.round(completedLessons.length / Math.max(1, LESSONS.length) * 100) },
-    { ic: 'target', title: 'אתגרים', desc: `${progress.completed} מתוך ${progress.total} הושלמו`, action: 'goToChallenges()', pct: Math.round(progress.completed / Math.max(1, progress.total) * 100) },
-    { ic: 'book-marked', title: 'מילון מושגים', desc: '26 מושגים פיננסיים', action: 'openGlossary()' },
-  ];
-
+  if (typeof tgUserStats !== 'undefined' && !tgUserStats && typeof tgLoadUserStats === 'function' && !window._tgStatsLoading) {
+    window._tgStatsLoading = true;
+    tgLoadUserStats().then(() => { window._tgStatsLoading = false; if (document.body.dataset.page === 'learn') renderFunctions(); }).catch(() => { window._tgStatsLoading = false; });
+  }
+  const path = learningPath();
+  const doneCount = path.filter(p => p.done).length;
   c.innerHTML = `
-    <div class="learn-progress">
-      <div class="learn-progress-top"><span>ההתקדמות שלך</span><b>${pct}%</b></div>
-      <span class="learn-bar big"><i style="width:${pct}%"></i></span>
-      <div class="learn-progress-stats">
-        <div><b>${completedLessons.length}/${LESSONS.length}</b><span>שיעורים</span></div>
-        <div><b>${progress.completed}/${progress.total}</b><span>אתגרים</span></div>
+    <section class="ln" aria-label="מסלול הלימוד">
+      <div class="td-value ln-head">
+        <div class="td-label">המסלול שלך</div>
+        <div class="td-big">${doneCount}<small> מתוך ${path.length}</small></div>
+        <span class="learn-bar"><i style="width:${Math.round(doneCount / path.length * 100)}%"></i></span>
       </div>
-    </div>
-
-    <button type="button" class="home-learn" onclick="${step.action}">
-      <span class="home-learn-ic">${icon(step.icon, 20)}</span>
-      <span class="home-learn-txt"><b>${step.title}</b><small>${escapeHtml(step.sub)}</small></span>
-      <span class="home-learn-cta">${step.cta} ‹</span>
-    </button>
-
-    <div class="learn-grid">
-      ${items.map(it => `
-        <button type="button" class="learn-tile" onclick="${it.action}">
-          <span class="learn-tile-ic">${icon(it.ic, 22)}</span>
-          <b>${it.title}</b>
-          <small>${it.desc}</small>
-          ${it.pct != null ? `<span class="learn-bar"><i style="width:${it.pct}%"></i></span>` : ''}
-        </button>`).join('')}
-    </div>
-  `;
-  if (window.lucide && lucide.createIcons) lucide.createIcons();
+      <div class="ba-route ln-route" id="ln-route">
+        <svg class="ba-route-line" aria-hidden="true"></svg>
+        ${path.map(p => `
+          <div class="ba-station td-st ln-st${p.done ? ' is-done' : ''}${p.now ? ' is-now' : ''}${p.locked ? ' is-locked' : ''}">
+            <span class="td-when">${escapeHtml(p.kind)}${p.meta ? ' · ' + escapeHtml(p.meta) : ''}</span>
+            <b>${escapeHtml(p.title)}</b>
+            ${p.now ? '<span class="td-text">זו התחנה הבאה שלך.</span>' : ''}
+            ${p.action && !p.locked ? `<button type="button" class="td-cta" onclick="${p.action}">${p.done ? 'לחזור על זה' : p.now ? 'להתחיל' : 'לפתוח'}</button>` : ''}
+          </div>`).join('')}
+      </div>
+      <button type="button" class="ln-glossary" onclick="openGlossary()"><b>מילון מושגים</b><span>26 מושגים, מ"מניה" ועד "מכפיל רווח"</span></button>
+    </section>`;
+  requestAnimationFrame(() => drawRoute(document.getElementById('ln-route')));
 }
 
 // ===== MARKET PAGE =====
@@ -23191,7 +23470,7 @@ document.addEventListener('keydown', e => {
 <nav class="bottom-nav" id="bottom-nav">
   <button class="bottom-nav-item active" id="nav-home" onclick="goToDashboard()">
     <span class="bottom-nav-icon"><i data-lucide="home" style="width:20px;height:20px"></i></span>
-    <span class="bottom-nav-label">בית</span>
+    <span class="bottom-nav-label">היום</span>
   </button>
   <button class="bottom-nav-item" id="nav-market" onclick="goToMarket()">
     <span class="bottom-nav-icon"><i data-lucide="trending-up" style="width:20px;height:20px"></i></span>
@@ -25125,11 +25404,10 @@ if ('serviceWorker' in navigator) {
 <div id="community-view" style="display:none">
   <!-- Sub-tabs -->
   <div class="community-tabs">
-    <button class="community-tab active" id="ctab-foryou" onclick="setCommunityTab('foryou')">למענך</button>
+    <button class="community-tab" id="ctab-rank" onclick="setCommunityTab('rank')">דירוג</button>
+    <button class="community-tab" id="ctab-foryou" onclick="setCommunityTab('foryou')">פיד</button>
     <button class="community-tab" id="ctab-following" onclick="setCommunityTab('following')">עוקב</button>
-    <button class="community-tab" id="ctab-popular" onclick="setCommunityTab('popular')">פופולרי</button>
     <button class="community-tab" id="ctab-discover" onclick="setCommunityTab('discover')">גלה</button>
-    <button class="community-tab" id="ctab-competition" onclick="goToCompetition()">תחרות</button>
   </div>
 
   <!-- Content area (gets re-rendered per tab) -->
@@ -25146,7 +25424,7 @@ if ('serviceWorker' in navigator) {
 // STATE
 // ============================================================================
 window._socialState = {
-  currentTab: 'foryou',         // 'foryou' | 'following' | 'popular' | 'discover'
+  currentTab: 'rank',           // 'rank' | 'foryou' | 'following' | 'popular' | 'discover'
   feedPostsV2: [],
   followingIds: new Set(),
   followingLoaded: false,
@@ -25207,11 +25485,58 @@ function setCommunityTab(tab) {
   const content = document.getElementById('community-content');
   if (!content) return;
 
-  if (tab === 'discover') {
+  document.getElementById('community-view').dataset.tab = tab;
+  if (tab === 'rank') {
+    renderCommunityRanking();
+  } else if (tab === 'discover') {
     renderDiscoverPage();
   } else {
     renderCommunityFeed(tab);
   }
+}
+
+// ===== "קהילה" ranking tab (layout המסלול): season table first =====
+async function renderCommunityRanking() {
+  const content = document.getElementById('community-content');
+  if (!content) return;
+  content.innerHTML = '<p class="pf-empty">טוען את הדירוג...</p>';
+  let list = [];
+  try {
+    try { await saveMyPerformance(); } catch (e) {}
+    const snap = await db.collection(LEADERBOARD).orderBy('returnPercent', 'desc').limit(100).get();
+    snap.forEach(d => list.push({ id: d.id, userId: d.id, ...d.data() }));
+  } catch (e) {
+    content.innerHTML = `<p class="pf-empty">לא הצלחנו לטעון את הדירוג. ${e.code === 'permission-denied' ? 'צריך לפרסם את חוקי Firestore המעודכנים.' : 'נסה שוב בעוד רגע.'}</p>`;
+    return;
+  }
+  if (window._socialState.currentTab !== 'rank') return;
+  const total = list.length;
+  const me = list.findIndex(e => e.userId === currentUser);
+  const rows = list.map((e, i) => {
+    const r = e.returnPercent || 0, mine = e.userId === currentUser;
+    return `<button type="button" class="cm-row${mine ? ' me' : ''}" onclick="${mine ? 'goToPortfolio()' : `openUserProfile('${escapeAttr(e.userId)}')`}">
+      <span class="cm-n">${i + 1}</span>
+      <span class="cm-who"><b>${escapeHtml(e.displayName || 'משקיע')}${mine ? ' (אני)' : ''}</b><span>${Math.round(e.portfolioValue || 0).toLocaleString('he-IL')} ₪ · ${e.stockCount || 0} מניות</span></span>
+      <span class="cm-r ${r >= 0 ? 'up' : 'dn'}">${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}%</span>
+    </button>`;
+  }).join('');
+  let gap = '';
+  if (me > 0) {
+    const d = (list[me - 1].returnPercent || 0) - (list[me].returnPercent || 0);
+    gap = `<p class="cm-gap">חסרים לך <b>${d.toFixed(1)}%</b> כדי לעבור את ${escapeHtml(list[me - 1].displayName || 'משקיע')}.</p>`;
+  } else if (me === 0 && total > 1) gap = '<p class="cm-gap">אתה בראש הטבלה. שמור על המקום.</p>';
+  content.innerHTML = `
+    <section class="cm" aria-label="דירוג העונה">
+      <div class="td-value cm-head">
+        <div class="td-label">עונה 2 · ${total} משתתפים</div>
+        <div class="td-big">${me >= 0 ? me + 1 : '—'}<small> ${me >= 0 ? 'המקום שלך' : 'עוד לא בטבלה'}</small></div>
+        ${gap}
+        <p class="cm-rule">כולם התחילו את העונה מ-0%. הדירוג לפי השינוי בתיק מאז.</p>
+      </div>
+      <div class="cm-rows">${rows || '<p class="pf-empty">עוד אין משתתפים בעונה.</p>'}</div>
+      ${list.length ? '<h3 class="cm-h">התיקים של המובילים</h3><div class="comp-top-portfolios" id="comp-top-portfolios"></div>' : ''}
+    </section>`;
+  try { loadTopPortfolios(list.slice(0, 3)); } catch (e) {}
 }
 
 // ============================================================================
@@ -28745,11 +29070,11 @@ console.log('[dashboard-holdings] summary card loaded');
     profile: null, settings: null
   };
   const SECTIONS = {
-    market: [['market', 'סקירה', 'goToMarket()'], ['all', 'כל המניות', 'goToAllStocks()'], ['compare', 'השוואה', 'openCompare()']],
-    portfolio: [['portfolio', 'התיק', 'goToPortfolio()'], ['journal', 'יומן עסקאות', 'openTransactionsHistory()'], ['calc', 'מחשבון', 'goToCalculator()'], ['budget', 'תקציב', 'goToBudget()']],
+    market: [['market', 'שוק', 'goToMarket()'], ['compare', 'השוואה', 'openCompare()']],
+    portfolio: [['portfolio', 'התיק', 'goToPortfolio()'], ['calc', 'מחשבון', 'goToCalculator()'], ['budget', 'תקציב', 'goToBudget()']],
     community: [['community', 'פיד', 'goToCommunity()'], ['competition', 'זירת התחרות', 'goToCompetition()']]
   };
-  const PAGE_TO_SECTION = { market: 'market', all: 'market', compare: 'market', portfolio: 'portfolio', calc: 'portfolio', budget: 'portfolio', competition: 'community' };
+  const PAGE_TO_SECTION = { compare: 'market', portfolio: 'portfolio', calc: 'portfolio', budget: 'portfolio', competition: 'community' };
 
   function renderSectionTabs(page) {
     const group = PAGE_TO_SECTION[page];
@@ -28779,6 +29104,17 @@ console.log('[dashboard-holdings] summary card loaded');
       document.querySelectorAll('.bottom-nav-item').forEach(b => b.classList.toggle('active', b.id === tab));
     }
     renderSectionTabs(page);
+    document.body.dataset.page = page;
+    const mkv = document.getElementById('mk-view');
+    if (mkv) {
+      mkv.hidden = !(page === 'market' || page === 'all' || page === 'watchlist');
+      if (!mkv.hidden && typeof renderMarketView === 'function') renderMarketView();
+    }
+    const pfv = document.getElementById('pf-view');
+    if (pfv) {
+      pfv.hidden = page !== 'portfolio';
+      if (page === 'portfolio' && typeof renderPortfolioView === 'function') renderPortfolioView();
+    }
     const rh = document.getElementById('portfolio-real-holdings-wrap');
     if (rh) {
       rh.hidden = page !== 'portfolio';
@@ -28790,6 +29126,31 @@ console.log('[dashboard-holdings] summary card loaded');
     document.querySelectorAll('.community-tab').forEach(t => { if (t.id === 'ctab-competition') t.classList.toggle('active', page === 'competition'); });
   }
   window.syncNavForPage = syncNavForPage;
+
+  // "שוק", "כל המניות" and "במעקב" are one board now
+  function openMarketBoard(filter, page) {
+    viewMode = 'stocks';
+    switchView();
+    showPageHeader('שוק', '📊', 'כל מניות ת"א 35, במקום אחד', 'green');
+    ['market-view'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+    if (filter) window._mkFilter = filter;
+    previousPage = null;
+    if (typeof scrollToTop === 'function') scrollToTop();
+    history.pushState({ page }, '', '#' + page);
+  }
+  window.goToMarket = () => openMarketBoard(null, 'market');
+  window.goToAllStocks = () => { openMarketBoard('all', 'market'); setTimeout(() => { const s = document.getElementById('mk-search'); if (s) s.focus(); }, 60); };
+  window.goToWatchlist = () => openMarketBoard('fav', 'market');
+  window.goToCompetition = () => { window._socialState.currentTab = 'rank'; goToCommunity(); };
+  // Compare can be opened from any screen (stock page, market): switch to its view first
+  const originalCompare = window.openCompare;
+  if (typeof originalCompare === 'function') {
+    window.openCompare = function () {
+      viewMode = 'stocks';
+      switchView();
+      return originalCompare.apply(this, arguments);
+    };
+  }
 
   // Every screen change already calls history.pushState({ page }); hook it
   const originalPush = history.pushState.bind(history);
@@ -29415,6 +29776,435 @@ button[style*="linear-gradient(135deg,#0ea5e9"], button[style*="linear-gradient(
 .comp-you-card { background: var(--bg-elevated) !important; border: 1.5px solid var(--accent) !important; border-radius: 18px !important; box-shadow: var(--shadow-sm); }
 .comp-progress-fill { background: var(--accent) !important; }
 .comp-progress-track { background: var(--accent-soft) !important; border-radius: 99px; }
+</style>
+
+<style id="design-ba-layer">
+/* ============================================================
+   DESIGN BA — "קו המגמה בצבעי השטר"
+   Structure from the trend-line direction (no cards, one rail,
+   thin numerals), colours and type from Bank of Israel notes
+   (green-grey paper, deep blue ink, red serial, David for titles).
+   Loaded last; overrides design B through its tokens.
+   ============================================================ */
+:root {
+  --ba-paper: #e9efe8;
+  --ba-paper-2: #dfe7dd;
+  --ba-ink: #1d3b4f;
+  --ba-ink-2: #5a7282;
+  --ba-rule: rgba(29, 59, 79, 0.16);
+  --ba-up: #24744f;
+  --ba-down: #a8342b;
+  --ba-serif: 'David Libre', 'Frank Ruhl Libre', 'Times New Roman', serif;
+  --ba-sans: 'IBM Plex Sans Hebrew', 'Assistant', 'Heebo', system-ui, sans-serif;
+
+  /* design B / legacy tokens mapped onto the note palette */
+  --bg-base: var(--ba-paper);
+  --bg-elevated: var(--ba-paper);
+  --bg-glass: var(--ba-paper);
+  --text-primary: var(--ba-ink);
+  --text-secondary: #3d5868;
+  --text-tertiary: var(--ba-ink-2);
+  --accent: var(--ba-ink);
+  --accent-soft: rgba(29, 59, 79, 0.08);
+  --accent-glow: rgba(29, 59, 79, 0.18);
+  --success: var(--ba-up);
+  --danger: var(--ba-down);
+  --border: var(--ba-rule);
+  --border-strong: rgba(29, 59, 79, 0.28);
+  --font-sans: var(--ba-sans);
+  --font-mono: var(--ba-sans);
+  --shadow-sm: none; --shadow-md: none; --shadow-lg: 0 18px 40px rgba(15, 34, 48, 0.18);
+  --b-hero-1: var(--ba-ink); --b-hero-2: var(--ba-ink);
+  --b-on-hero: var(--ba-paper);
+  --b-mint: var(--ba-up);
+  --b-act-ic-bg: transparent;
+  --b-card-radius: 0px; --b-ctl-radius: 4px;
+}
+:root[data-theme="dark"] {
+  --ba-paper: #0f2230;
+  --ba-paper-2: #13293a;
+  --ba-ink: #e4ece6;
+  --ba-ink-2: #8fa6b3;
+  --ba-rule: rgba(228, 236, 230, 0.14);
+  --ba-up: #5cc495;
+  --ba-down: #f08b7f;
+  --text-secondary: #b7c7cf;
+  --accent-soft: rgba(228, 236, 230, 0.08);
+  --border-strong: rgba(228, 236, 230, 0.26);
+  --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+body { background: var(--ba-paper); color: var(--ba-ink); font-family: var(--ba-sans); font-variant-numeric: tabular-nums; }
+h1, h2, h3, .page-title, .sp-section-title, .tx-title, .comp-arena-title, .learn-tile b, .home-learn-txt b,
+.portfolio-item-name, .feed-post-v2-name, .comp-tp-who { font-family: var(--ba-serif); }
+
+/* ---- No cards: blocks sit on the paper, separated by rules ---- */
+.card, .sp-section, .portfolio-summary, .portfolio-compact, .screener-panel, .feed-post-v2, .learn-tile, .home-learn,
+.comp-tp-card, .comp-you-card, .notif-item, .tx-item, .budget-section,
+.main [style*="background:var(--bg-elevated)"][style*="border:1px solid var(--border)"],
+#market-ticker, #daily-tip {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--ba-rule) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.portfolio-stat, .tx-sum-tile, .sp-stats, .sp-section [style*="background:var(--bg-base)"] { background: transparent !important; border-radius: 0 !important; }
+.portfolio-stats { border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); gap: 0; }
+.portfolio-stat + .portfolio-stat { border-inline-start: 1px solid var(--ba-rule) !important; }
+
+/* ---- Header & page banners: ink on paper ---- */
+.header, [data-theme="dark"] .header { background: var(--ba-paper) !important; color: var(--ba-ink); border-bottom: 1px solid var(--ba-rule); box-shadow: none; }
+.header-brand { color: var(--ba-ink); font-family: var(--ba-serif); font-size: 19px; font-weight: 700; }
+.notif-bell-btn { color: var(--ba-ink) !important; background: transparent !important; border-color: var(--ba-rule) !important; }
+#status-bar { color: var(--ba-ink-2) !important; }
+.header-avatar { background: transparent; border: 1px solid var(--ba-rule); color: var(--ba-ink); }
+.page-banner,
+.page-banner.green, .page-banner.orange, .page-banner.purple, .page-banner.blue,
+[data-theme="dark"] .page-banner, [data-theme="dark"] .page-banner.green, [data-theme="dark"] .page-banner.orange,
+[data-theme="dark"] .page-banner.purple, [data-theme="dark"] .page-banner.blue, .comp-arena-banner,
+.main [style*="background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%)"] {
+  background: transparent !important; border-radius: 0 !important; border-bottom: 1px solid var(--ba-rule) !important; padding-inline: 0 !important;
+}
+.page-title, .comp-arena-title { color: var(--ba-ink) !important; font-size: 22px !important; font-weight: 700 !important; }
+.page-subtitle, .comp-arena-subtitle { color: var(--ba-ink-2) !important; }
+.page-banner-icon { display: none; }
+.page-back-btn { background: transparent !important; border: 1px solid var(--ba-rule) !important; color: var(--ba-ink) !important; }
+
+/* ---- Home hero: the note's denomination ---- */
+.b-hero { background: transparent !important; color: var(--ba-ink); box-shadow: none; border-radius: 0; padding: 6px 2px 14px; position: relative; overflow: visible; border-bottom: 1px solid var(--ba-rule); }
+.b-hero > :not(.ba-guilloche) { position: relative; }
+.ba-guilloche { position: absolute; left: -34px; top: 44px; width: 130px; height: 120px; opacity: 0.4; pointer-events: none; }
+.b-hero-top { margin-bottom: 4px; }
+.b-hero-avatar { background: transparent; border: 1px solid var(--ba-rule); }
+.b-hero-greet small, .b-hero-label { color: var(--ba-ink-2); opacity: 1; }
+.b-hero-value { font-weight: 200; font-size: 52px; letter-spacing: -0.02em; text-align: right; }
+.b-hero-pill { background: transparent; padding: 0; color: var(--ba-up); font-size: 14px; }
+.b-hero-pill.dn { background: transparent; color: var(--ba-down); }
+.ba-serial { font-size: 11px; letter-spacing: 0.16em; color: var(--ba-down); font-weight: 600; margin-top: 4px; min-height: 1em; }
+.b-chart-line, .b-chart-line.dn { stroke-width: 1.6; }
+.b-chart-line { stroke: var(--ba-up); } .b-chart-line.dn { stroke: var(--ba-down); }
+.b-chart-line.flat { stroke: var(--ba-rule); }
+.b-chart-stop1 { stop-color: var(--ba-up); stop-opacity: 0.1; } .b-chart-stop1.dn { stop-color: var(--ba-down); }
+.b-chart-stop2 { stop-color: var(--ba-up); }
+.b-chart-dot { fill: var(--ba-up); } .b-chart-dot.dn { fill: var(--ba-down); }
+.b-hero-ranges button { color: var(--ba-ink-2); opacity: 1; border-radius: 3px; }
+.b-hero-ranges button.on { background: var(--ba-ink); color: var(--ba-paper); }
+.b-hero-link { background: transparent; color: var(--ba-ink); padding: 0; text-decoration: underline; text-underline-offset: 4px; }
+.b-hero-stats { border-top-color: var(--ba-rule); }
+.b-hero-stats div + div { border-inline-start-color: var(--ba-rule); }
+.b-hero-stats span { color: var(--ba-ink-2); opacity: 1; }
+.b-hero-stats b { font-weight: 400; font-size: 17px; }
+
+/* ---- The route: stations hang off the portfolio's own line ---- */
+.ba-route { position: relative; padding-inline-start: 40px; margin: 6px 0 8px; }
+.ba-route-line { position: absolute; top: 0; bottom: 0; right: 0; width: 28px; height: 100%; overflow: visible; }
+.ba-rail { fill: none; stroke: var(--ba-up); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ba-rail.dn { stroke: var(--ba-down); }
+.ba-dot { fill: var(--ba-paper); stroke: var(--ba-up); stroke-width: 2.4; }
+.ba-route.dn .ba-dot { stroke: var(--ba-down); }
+.ba-station { padding: 4px 0 16px; }
+.ba-station:empty { display: none; }
+.ba-st, .ba-station .home-learn {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: right;
+  background: none !important; border: 0 !important; padding: 0 !important; margin: 0 !important; font: inherit; color: var(--ba-ink-2); cursor: pointer;
+}
+.ba-st b, .ba-station .home-learn-txt b { font-family: var(--ba-serif); font-size: 17px; color: var(--ba-ink); font-weight: 700; }
+.ba-st span { font-size: 13.5px; line-height: 1.5; }
+.ba-st em { font-style: normal; font-weight: 600; color: var(--ba-ink); }
+.ba-st em.up { color: var(--ba-up); } .ba-st em.dn { color: var(--ba-down); }
+.ba-station .home-learn { flex-direction: row; align-items: center; }
+.ba-station .home-learn-ic { display: none; }
+.ba-station .home-learn-txt small { white-space: normal; color: var(--ba-ink-2); font-size: 13.5px; }
+.ba-station .home-learn-cta { color: var(--ba-ink); text-decoration: underline; text-underline-offset: 4px; }
+.learn-bar { background: var(--ba-rule); border-radius: 0; height: 3px; }
+.learn-bar i { background: var(--ba-up); border-radius: 0; }
+
+/* ---- Controls: ink buttons, square-ish segmented tabs ---- */
+.section-tabs { background: transparent; box-shadow: none; border-radius: 0; padding: 0; gap: 0; border-bottom: 1px solid var(--ba-rule); }
+.section-tab { border-radius: 0; padding: 10px 12px; color: var(--ba-ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.section-tab.active, [data-theme="dark"] .section-tab.active { background: transparent; color: var(--ba-ink); border-bottom-color: var(--ba-ink); }
+.community-tabs { background: var(--ba-paper); border-bottom: 1px solid var(--ba-rule); padding: 0 8px; gap: 0; }
+.community-tab { border-radius: 0; border-bottom: 2px solid transparent; }
+.community-tab.active, [data-theme="dark"] .community-tab.active { background: transparent; color: var(--ba-ink); border-bottom-color: var(--ba-ink); }
+.sort-btn, .sector-tag { border-radius: 3px; background: transparent; border-color: var(--ba-rule); color: var(--ba-ink-2); }
+.sort-btn.active, .sector-tag.active, [data-theme="dark"] .sort-btn.active, [data-theme="dark"] .sector-tag.active { background: var(--ba-ink); border-color: var(--ba-ink); color: var(--ba-paper); }
+.sp-chart-tabs { background: transparent; border-radius: 0; padding: 0; }
+.sp-tab { border-radius: 3px; }
+.sp-tab.active, [data-theme="dark"] .sp-tab.active { background: var(--ba-ink); color: var(--ba-paper); }
+.simple-popup-btn.primary, .compose-publish, .up-follow-btn, .tg-btn.primary, .login-btn, .portfolio-sell-btn,
+[data-theme="dark"] .simple-popup-btn.primary, [data-theme="dark"] .compose-publish {
+  background: var(--ba-ink) !important; color: var(--ba-paper) !important; border-radius: 4px !important; box-shadow: none !important;
+}
+button[style*="linear-gradient(135deg,#0ea5e9"], [style*="linear-gradient(135deg,#0ea5e9"], [style*="linear-gradient(135deg, #0ea5e9"],
+.sp-ai-button, .main button[style*="linear-gradient(135deg,#10b981,#06b6d4)"] {
+  background: var(--ba-ink) !important; color: var(--ba-paper) !important; border-radius: 4px !important;
+}
+.b-act { background: transparent; border-radius: 0; box-shadow: none; }
+.b-act-ic, .learn-tile-ic, .home-learn-ic { background: transparent !important; color: var(--ba-ink) !important; }
+.portfolio-toolbar-btn { background: transparent; border: 1px solid var(--ba-rule); border-radius: 4px; }
+.portfolio-toolbar-btn svg { color: var(--ba-ink); }
+.card-change, .card-change.up, .card-change.down { background: transparent !important; border-radius: 0; }
+.feed-post-v2-stock-tag, .reaction-chip, .tx-share-btn, .chip { border-radius: 3px; }
+.community-fab { border-radius: 4px; background: var(--ba-ink); color: var(--ba-paper); box-shadow: var(--shadow-lg); }
+
+/* ---- Stock page: price set like the home value ---- */
+.sp-hero { background: transparent !important; color: var(--ba-ink); border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--ba-rule); padding: 10px 2px 16px; text-align: right; }
+.sp-hero-sector { font-size: 12px; color: var(--ba-ink-2); }
+.sp-hero-badge { background: transparent; color: var(--ba-down); letter-spacing: 0.16em; padding: 0; }
+.sp-hero-price { color: var(--ba-ink); font-weight: 200; font-size: 46px; }
+.sp-hero.up .sp-hero-change { color: var(--ba-up) !important; }
+.sp-hero.down .sp-hero-change { color: var(--ba-down) !important; }
+.sp-action { background: transparent; border: 1px solid var(--ba-rule) !important; border-radius: 4px; }
+.sp-action.active { background: var(--ba-ink); color: var(--ba-paper); }
+.learn-progress { background: transparent; color: var(--ba-ink); border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--ba-rule); padding-inline: 2px; }
+.learn-progress .learn-bar { background: var(--ba-rule); }
+.learn-progress-stats { border-top-color: var(--ba-rule); }
+.learn-progress-stats div + div { border-inline-start-color: var(--ba-rule); }
+.learn-progress-top b { font-weight: 200; font-size: 40px; }
+
+/* ---- Bottom nav: paper with a rule; the active tab gets a short line ---- */
+.bottom-nav, [data-theme="dark"] .bottom-nav { background: var(--ba-paper) !important; border-top: 1px solid var(--ba-rule) !important; box-shadow: none !important; }
+.bottom-nav-item { color: var(--ba-ink-2); }
+.bottom-nav-item.active { color: var(--ba-ink); }
+.bottom-nav-item.active .bottom-nav-icon { background: transparent; }
+.bottom-nav-item.active::after { display: block; top: 0; width: 20px; height: 2px; background: var(--ba-up); border-radius: 0; }
+
+/* ---- Popups and sheets sit on paper with an ink frame ---- */
+.modal, .simple-popup-box, .tx-box, .compose-modal, .user-profile-modal, .notif-panel, .glossary-box {
+  background: var(--ba-paper) !important; border: 1.5px solid var(--ba-ink) !important; border-radius: 6px !important; box-shadow: var(--shadow-lg) !important;
+}
+.compose-modal { border-radius: 6px 6px 0 0 !important; border-bottom: 0 !important; }
+.user-profile-hero { background: transparent !important; color: var(--ba-ink); border-bottom: 1px solid var(--ba-rule); }
+.user-profile-hero * { color: inherit; }
+
+/* ---- Login: the night note ---- */
+.login-screen { background: #0f2230; }
+.login-screen::before, .login-screen::after { display: none; }
+.login-box { background: transparent; border: 1.5px solid rgba(228, 236, 230, 0.4); border-radius: 6px; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
+.login-title { font-family: var(--ba-serif); color: #e4ece6; }
+.login-input { border-radius: 4px; background: transparent; border-color: rgba(228, 236, 230, 0.25); color: #e4ece6; }
+.login-btn { background: #e4ece6 !important; color: #0f2230 !important; }
+.login-btn.secondary { background: transparent !important; color: #e4ece6 !important; border: 1px solid rgba(228, 236, 230, 0.3) !important; }
+.login-remember input { accent-color: #5cc495; }
+
+/* ---- Odd ones out ---- */
+.edu-banner { background: transparent; border: 0; border-bottom: 1px solid var(--ba-rule); border-radius: 0; padding-inline: 0; }
+.ctl-sponsor-card { border-radius: 4px !important; }
+.comp-tp-bar { border-radius: 0; background: var(--ba-rule); } .comp-tp-bar i { border-radius: 0; background: var(--ba-ink); }
+@media (prefers-reduced-motion: reduce) { .ba-rail { transition: none; } }
+
+/* ============================================================
+   "היום" screen (layout המסלול)
+   ============================================================ */
+.td { display: flex; flex-direction: column; padding-top: 4px; }
+.td-date { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--ba-ink-2); padding-bottom: 8px; border-bottom: 1px solid var(--ba-rule); }
+.td-market { display: inline-flex; align-items: center; gap: 6px; }
+.td-value { position: relative; padding: 18px 0 16px; border-bottom: 1px solid var(--ba-rule); }
+.td-value > :not(canvas) { position: relative; }
+.td-value .ba-guilloche { left: -40px; top: 22px; width: 130px; height: 112px; }
+.td-label { font-size: 13px; color: var(--ba-ink-2); }
+.td-big::first-letter { }
+.td-big { font-weight: 200; font-size: clamp(48px, 15vw, 64px); line-height: 1.02; letter-spacing: -0.025em; color: var(--ba-ink); margin-top: 2px; }
+.td-delta { margin-top: 6px; font-size: 15px; font-weight: 500; color: var(--ba-up); background: none !important; padding: 0 !important; }
+.td-delta.dn { color: var(--ba-down); }
+.td-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--ba-ink-2); }
+.td-meta b { font-weight: 500; color: var(--ba-ink); }
+.td-meta .ba-serial { margin: 0; }
+
+.td-route { margin-top: 14px; padding-inline-start: 44px; }
+.td-st { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 22px; }
+.td-when { font-size: 12px; color: var(--ba-ink-2); }
+.td-st b { font-family: var(--ba-serif); font-size: 20px; font-weight: 700; color: var(--ba-ink); line-height: 1.25; }
+.td-st.up b { color: var(--ba-up); } .td-st.dn b { color: var(--ba-down); }
+.td-text { font-size: 14.5px; line-height: 1.55; color: var(--text-secondary); max-width: 46ch; }
+.td-st .learn-bar { max-width: 220px; margin-top: 6px; }
+.td-cta { align-self: flex-start; margin-top: 6px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ba-ink);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; cursor: pointer; }
+.td-cta:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 3px; }
+.td-route .ba-dot { r: 6; }
+
+.td-sponsor { display: block; margin-top: 8px; padding: 12px 0; border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule);
+  font-size: 13px; color: var(--ba-ink-2); text-decoration: none; }
+.td-sponsor span { font-size: 11px; letter-spacing: .08em; color: var(--ba-down); margin-inline-end: 8px; }
+.td-legal { margin: 12px 0 0; font-size: 12px; color: var(--ba-ink-2); cursor: pointer; }
+
+/* ============================================================
+   "התיק" screen (layout המסלול)
+   ============================================================ */
+/* the old portfolio blocks stay in the DOM for their logic but are not shown */
+body[data-page="portfolio"] #portfolio-summary-container,
+body[data-page="portfolio"] #cards-grid,
+body[data-page="portfolio"] #results-count,
+body[data-page="portfolio"] #stocks-filter-card,
+body[data-page="portfolio"] .holdings-summary { display: none !important; }
+.pf { display: flex; flex-direction: column; }
+.pf[hidden] { display: none; }
+.pf-value { border-bottom: 0; padding-bottom: 10px; }
+.pf-value .td-big small { font-size: 0.45em; font-weight: 300; }
+.pf-tabs { display: flex; border-bottom: 1px solid var(--ba-rule); margin-bottom: 14px; }
+.pf-tabs button { flex: 0 0 auto; padding: 10px 14px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ba-ink-2);
+  border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.pf-tabs button.on { color: var(--ba-ink); font-weight: 600; border-bottom-color: var(--ba-ink); }
+.pf-route { padding-inline-start: 44px; }
+.pf-rows { display: flex; flex-direction: column; }
+.pf-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name val" "acts acts"; gap: 6px 12px;
+  padding: 12px 0; border-bottom: 1px solid var(--ba-rule); }
+.pf-name { grid-area: name; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 0; border: 0; background: none; font: inherit; text-align: right; color: var(--ba-ink); cursor: pointer; min-width: 0; }
+.pf-name b { font-family: var(--ba-serif); font-size: 18px; font-weight: 700; }
+.pf-name span { font-size: 12px; color: var(--ba-ink-2); letter-spacing: 0.04em; }
+.pf-val { grid-area: val; display: flex; flex-direction: column; align-items: flex-end; font-weight: 300; font-size: 18px; }
+.pf-val em { font-style: normal; font-size: 13px; font-weight: 500; }
+.pf-val em.up, .pf-bar .up { color: var(--ba-up); } .pf-val em.dn { color: var(--ba-down); }
+.pf-acts { grid-area: acts; display: flex; gap: 16px; }
+.pf-acts button, .pf-tools button { padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ba-ink);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; cursor: pointer; }
+.pf-empty, .pf-note { font-size: 15px; color: var(--text-secondary); margin: 6px 0 14px; max-width: 52ch; }
+.pf-bars { display: flex; flex-direction: column; gap: 12px; }
+.pf-bar { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) 3em; gap: 12px; align-items: center; font-size: 14px; }
+.pf-bar span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-bar span:last-child { text-align: left; color: var(--ba-ink-2); }
+.pf-track { height: 8px; background: var(--ba-rule); }
+.pf-track i { display: block; height: 100%; background: var(--ba-ink); }
+.pf-tools { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--ba-rule); }
+.pf-tools button { font-weight: 500; color: var(--ba-ink-2); }
+.pf-tools button.dn { color: var(--ba-down); }
+#pf-real-slot { margin-top: 18px; }
+
+/* ============================================================
+   "לימוד" screen (layout המסלול)
+   ============================================================ */
+.ln { display: flex; flex-direction: column; }
+.ln-head { border-bottom: 1px solid var(--ba-rule); }
+.ln-head .td-big small { font-size: 0.38em; font-weight: 300; color: var(--ba-ink-2); }
+.ln-head .learn-bar { max-width: 260px; height: 4px; margin-top: 10px; }
+.ln-route { margin-top: 16px; padding-inline-start: 44px; }
+.ln-st b { font-size: 19px; }
+.ln-st.is-done b { color: var(--ba-ink-2); font-weight: 500; }
+.ln-st.is-now b { font-size: 22px; }
+.ln-st.is-now .td-text { color: var(--ba-up); font-weight: 500; }
+.ln-st.is-locked { opacity: 0.55; }
+.ba-dot.done { fill: var(--ba-up); }
+.ba-dot.now { stroke-width: 3.2; }
+.ba-dot.locked { stroke-dasharray: 2 2.5; }
+.ln-glossary { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 4px; padding: 14px 0; border: 0;
+  border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); background: none; font: inherit; color: var(--ba-ink); text-align: right; cursor: pointer; }
+.ln-glossary b { font-family: var(--ba-serif); font-size: 18px; }
+.ln-glossary span { font-size: 13.5px; color: var(--ba-ink-2); }
+
+/* ============================================================
+   "שוק" screen (layout המסלול): a quote board
+   ============================================================ */
+body[data-page="market"] #cards-grid, body[data-page="market"] #results-count, body[data-page="market"] #stocks-filter-card,
+body[data-page="market"] #portfolio-summary-container, body[data-page="market"] .sector-filter, body[data-page="market"] .screener-panel,
+body[data-page="market"] .holdings-summary, body[data-page="market"] #watchlist-selector-container { display: none !important; }
+.mk { display: flex; flex-direction: column; }
+.mk[hidden] { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.mk-index { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 14px 0 12px; border-bottom: 1px solid var(--ba-rule); }
+.mk-avg { font-weight: 200; font-size: 40px; line-height: 1.05; letter-spacing: -0.02em; }
+.mk-avg.up, .mk-ch.up, .mk-breadth .up, .mk-sectors em.up { color: var(--ba-up); }
+.mk-avg.dn, .mk-ch.dn, .mk-breadth .dn, .mk-sectors em.dn { color: var(--ba-down); }
+.mk-breadth { display: flex; flex-direction: column; align-items: flex-end; font-size: 13px; color: var(--ba-ink-2); }
+.mk-breadth b { font-weight: 500; font-size: 16px; }
+.mk-search { display: block; margin: 12px 0 2px; }
+.mk-search input { width: 100%; padding: 11px 12px; border: 1px solid var(--ba-rule); border-radius: 4px; background: transparent; color: var(--ba-ink); font: inherit; }
+.mk-search input::placeholder { color: var(--ba-ink-2); }
+.mk-tabs { margin-bottom: 0; overflow-x: auto; scrollbar-width: none; }
+.mk-tabs button small { font-size: 11px; color: var(--ba-ink-2); }
+.mk-sectors { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 12px 0; border-bottom: 1px solid var(--ba-rule); }
+.mk-sectors[hidden] { display: none; }
+.mk-sectors button { padding: 2px 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ba-ink-2); cursor: pointer; border-bottom: 1px solid transparent; }
+.mk-sectors button.on { color: var(--ba-ink); border-bottom-color: var(--ba-ink); }
+.mk-sectors em { font-style: normal; font-size: 12px; }
+.mk-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--ba-rule); }
+.mk-star { flex: 0 0 34px; border: 0; background: none; font-size: 18px; color: var(--ba-ink-2); cursor: pointer; padding: 0; }
+.mk-star.on { color: var(--ba-down); }
+.mk-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto 68px; gap: 12px; align-items: baseline;
+  padding: 12px 0; border: 0; background: none; font: inherit; color: var(--ba-ink); text-align: right; cursor: pointer; }
+.mk-name { display: flex; flex-direction: column; min-width: 0; }
+.mk-name b { font-family: var(--ba-serif); font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-name span { font-size: 11px; letter-spacing: 0.12em; color: var(--ba-down); }
+.mk-px { font-weight: 300; font-size: 17px; }
+.mk-ch { text-align: left; font-weight: 500; font-size: 14px; }
+.mk-main:focus-visible, .mk-star:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: -2px; }
+
+/* stock page: text-only actions and tabs */
+.sp-sticky-tab-icon { display: none !important; }
+.sp-sticky-tabs { background: var(--ba-paper) !important; border-top: 1px solid var(--ba-rule) !important; border-bottom: 1px solid var(--ba-rule) !important; box-shadow: none !important; }
+.sp-sticky-tab { color: var(--ba-ink-2) !important; font-size: 14px !important; }
+.sp-sticky-tab.active { color: var(--ba-ink) !important; box-shadow: inset 0 -2px 0 var(--ba-ink) !important; }
+.sp-actions { gap: 8px; }
+.sp-action { font-size: 14px; font-weight: 500; color: var(--ba-ink) !important; padding: 10px 6px; }
+.sp-action.active { color: var(--ba-paper) !important; }
+
+/* ============================================================
+   "קהילה" screen (layout המסלול)
+   ============================================================ */
+#community-view .community-tab { flex: 0 0 auto; padding: 12px 14px 10px; font-size: 14px; }
+#community-content { padding: 0 max(16px, env(safe-area-inset-left, 0px)) 24px; }
+.cm { display: flex; flex-direction: column; }
+.cm-head { border-bottom: 1px solid var(--ba-rule); }
+.cm-head .td-big small { font-size: 0.32em; font-weight: 400; color: var(--ba-ink-2); }
+.cm-gap { margin: 6px 0 0; font-size: 15px; color: var(--ba-ink); }
+.cm-gap b { font-weight: 600; color: var(--ba-up); }
+.cm-rule { margin: 6px 0 0; font-size: 13px; color: var(--ba-ink-2); }
+.cm-rows { display: flex; flex-direction: column; }
+.cm-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 12px 0; border: 0;
+  border-bottom: 1px solid var(--ba-rule); background: none; font: inherit; color: var(--ba-ink); text-align: right; cursor: pointer; }
+.cm-row.me { background: var(--accent-soft); margin-inline: -8px; padding-inline: 8px; }
+.cm-n { font-weight: 600; color: var(--ba-down); font-size: 15px; }
+.cm-who { display: flex; flex-direction: column; min-width: 0; }
+.cm-who b { font-family: var(--ba-serif); font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-who span { font-size: 12px; color: var(--ba-ink-2); }
+.cm-r { font-weight: 500; font-size: 16px; }
+.cm-r.up { color: var(--ba-up); } .cm-r.dn { color: var(--ba-down); }
+.cm-h { font-family: var(--ba-serif); font-size: 19px; margin: 22px 0 6px; }
+.comp-tp-head .comp-tp-medal { display: none; }
+#community-view[data-tab="rank"] .community-fab { display: none; }
+
+/* ============================================================
+   Secondary screens (layout המסלול, step 6)
+   ============================================================ */
+/* Profile hero: from a dark card to the page itself */
+#profile-content > div:first-child,
+[style*="linear-gradient(160deg,var(--b-hero-1) 0%,var(--b-hero-2) 100%);border-radius:24px"] {
+  background: transparent !important; color: var(--ba-ink) !important; box-shadow: none !important;
+  border-radius: 0 !important; border-bottom: 1px solid var(--ba-rule) !important; padding-inline: 2px !important;
+}
+#profile-content > div:first-child [style*="color:white"], #profile-content > div:first-child [style*="color: white"] { color: var(--ba-ink) !important; }
+#profile-content > div:first-child [style*="font-size:22px;font-weight:800"] { font-family: var(--ba-serif); font-size: 28px !important; }
+#profile-content > div:first-child button { background: transparent !important; border: 1px solid var(--ba-rule) !important; color: var(--ba-ink) !important; }
+#profile-content > div:first-child [style*="width:72px;height:72px"] { background: transparent !important; border: 1.5px solid var(--ba-ink) !important; box-shadow: none !important; border-radius: 50% !important; }
+
+/* Calculator header */
+.calc-hero { background: transparent !important; color: var(--ba-ink) !important; border-radius: 0 !important; box-shadow: none !important;
+  border-bottom: 1px solid var(--ba-rule) !important; text-align: right !important; padding: 12px 2px !important; }
+.calc-hero-title { font-family: var(--ba-serif); color: var(--ba-ink) !important; font-size: 22px !important; }
+.calc-hero-sub { color: var(--ba-ink-2) !important; }
+.calc-input, .calc-select, .tcalc-field select { border-radius: 4px !important; background: transparent !important; border-color: var(--ba-rule) !important; color: var(--ba-ink) !important; }
+
+/* Budget: summary and income on paper, ink text */
+.budget-sticky-summary { background: var(--ba-paper) !important; color: var(--ba-ink); border-radius: 0 !important; box-shadow: none !important;
+  border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); }
+.budget-sticky-label { color: var(--ba-ink-2) !important; }
+.budget-income-section { background: transparent !important; }
+.budget-income-section .budget-section-title, .budget-income-section .budget-section-icon { color: var(--ba-ink) !important; }
+.budget-income-input { color: var(--ba-ink) !important; background: transparent !important; border: 1px solid var(--ba-rule) !important; border-radius: 4px !important; font-weight: 300 !important; }
+.budget-income-input::placeholder { color: var(--ba-ink-2) !important; }
+.budget-currency { color: var(--ba-ink-2) !important; }
+.budget-sticky-value { color: var(--ba-ink) !important; font-weight: 400 !important; }
+.budget-sticky-value.positive { color: var(--ba-up) !important; }
+.budget-sticky-value.negative { color: var(--ba-down) !important; }
+.budget-field input, .budget-container input[type="number"] { background: transparent !important; border: 1px solid var(--ba-rule) !important; color: var(--ba-ink) !important; }
+.budget-section-header [class*="count"], .budget-section-badge { background: transparent !important; color: var(--ba-ink-2) !important; }
+.budget-field input, .budget-income-input:focus { border-radius: 4px !important; }
+
+/* Real holdings: plain section on paper */
+#profile-real-holdings-section [style*="linear-gradient(135deg,#10b981"], #profile-real-holdings-section [style*="linear-gradient(135deg, #10b981"] {
+  background: transparent !important; color: var(--ba-ink) !important; }
+#profile-real-holdings-section [style*="background:linear-gradient"] { background: transparent !important; }
 </style>
 
 </body>
