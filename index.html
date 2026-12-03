@@ -25404,11 +25404,10 @@ if ('serviceWorker' in navigator) {
 <div id="community-view" style="display:none">
   <!-- Sub-tabs -->
   <div class="community-tabs">
-    <button class="community-tab active" id="ctab-foryou" onclick="setCommunityTab('foryou')">למענך</button>
+    <button class="community-tab" id="ctab-rank" onclick="setCommunityTab('rank')">דירוג</button>
+    <button class="community-tab" id="ctab-foryou" onclick="setCommunityTab('foryou')">פיד</button>
     <button class="community-tab" id="ctab-following" onclick="setCommunityTab('following')">עוקב</button>
-    <button class="community-tab" id="ctab-popular" onclick="setCommunityTab('popular')">פופולרי</button>
     <button class="community-tab" id="ctab-discover" onclick="setCommunityTab('discover')">גלה</button>
-    <button class="community-tab" id="ctab-competition" onclick="goToCompetition()">תחרות</button>
   </div>
 
   <!-- Content area (gets re-rendered per tab) -->
@@ -25425,7 +25424,7 @@ if ('serviceWorker' in navigator) {
 // STATE
 // ============================================================================
 window._socialState = {
-  currentTab: 'foryou',         // 'foryou' | 'following' | 'popular' | 'discover'
+  currentTab: 'rank',           // 'rank' | 'foryou' | 'following' | 'popular' | 'discover'
   feedPostsV2: [],
   followingIds: new Set(),
   followingLoaded: false,
@@ -25486,11 +25485,58 @@ function setCommunityTab(tab) {
   const content = document.getElementById('community-content');
   if (!content) return;
 
-  if (tab === 'discover') {
+  document.getElementById('community-view').dataset.tab = tab;
+  if (tab === 'rank') {
+    renderCommunityRanking();
+  } else if (tab === 'discover') {
     renderDiscoverPage();
   } else {
     renderCommunityFeed(tab);
   }
+}
+
+// ===== "קהילה" ranking tab (layout המסלול): season table first =====
+async function renderCommunityRanking() {
+  const content = document.getElementById('community-content');
+  if (!content) return;
+  content.innerHTML = '<p class="pf-empty">טוען את הדירוג...</p>';
+  let list = [];
+  try {
+    try { await saveMyPerformance(); } catch (e) {}
+    const snap = await db.collection(LEADERBOARD).orderBy('returnPercent', 'desc').limit(100).get();
+    snap.forEach(d => list.push({ id: d.id, userId: d.id, ...d.data() }));
+  } catch (e) {
+    content.innerHTML = `<p class="pf-empty">לא הצלחנו לטעון את הדירוג. ${e.code === 'permission-denied' ? 'צריך לפרסם את חוקי Firestore המעודכנים.' : 'נסה שוב בעוד רגע.'}</p>`;
+    return;
+  }
+  if (window._socialState.currentTab !== 'rank') return;
+  const total = list.length;
+  const me = list.findIndex(e => e.userId === currentUser);
+  const rows = list.map((e, i) => {
+    const r = e.returnPercent || 0, mine = e.userId === currentUser;
+    return `<button type="button" class="cm-row${mine ? ' me' : ''}" onclick="${mine ? 'goToPortfolio()' : `openUserProfile('${escapeAttr(e.userId)}')`}">
+      <span class="cm-n">${i + 1}</span>
+      <span class="cm-who"><b>${escapeHtml(e.displayName || 'משקיע')}${mine ? ' (אני)' : ''}</b><span>${Math.round(e.portfolioValue || 0).toLocaleString('he-IL')} ₪ · ${e.stockCount || 0} מניות</span></span>
+      <span class="cm-r ${r >= 0 ? 'up' : 'dn'}">${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}%</span>
+    </button>`;
+  }).join('');
+  let gap = '';
+  if (me > 0) {
+    const d = (list[me - 1].returnPercent || 0) - (list[me].returnPercent || 0);
+    gap = `<p class="cm-gap">חסרים לך <b>${d.toFixed(1)}%</b> כדי לעבור את ${escapeHtml(list[me - 1].displayName || 'משקיע')}.</p>`;
+  } else if (me === 0 && total > 1) gap = '<p class="cm-gap">אתה בראש הטבלה. שמור על המקום.</p>';
+  content.innerHTML = `
+    <section class="cm" aria-label="דירוג העונה">
+      <div class="td-value cm-head">
+        <div class="td-label">עונה 2 · ${total} משתתפים</div>
+        <div class="td-big">${me >= 0 ? me + 1 : '—'}<small> ${me >= 0 ? 'המקום שלך' : 'עוד לא בטבלה'}</small></div>
+        ${gap}
+        <p class="cm-rule">כולם התחילו את העונה מ-0%. הדירוג לפי השינוי בתיק מאז.</p>
+      </div>
+      <div class="cm-rows">${rows || '<p class="pf-empty">עוד אין משתתפים בעונה.</p>'}</div>
+      ${list.length ? '<h3 class="cm-h">התיקים של המובילים</h3><div class="comp-top-portfolios" id="comp-top-portfolios"></div>' : ''}
+    </section>`;
+  try { loadTopPortfolios(list.slice(0, 3)); } catch (e) {}
 }
 
 // ============================================================================
@@ -29095,6 +29141,7 @@ console.log('[dashboard-holdings] summary card loaded');
   window.goToMarket = () => openMarketBoard(null, 'market');
   window.goToAllStocks = () => { openMarketBoard('all', 'market'); setTimeout(() => { const s = document.getElementById('mk-search'); if (s) s.focus(); }, 60); };
   window.goToWatchlist = () => openMarketBoard('fav', 'market');
+  window.goToCompetition = () => { window._socialState.currentTab = 'rank'; goToCommunity(); };
 
   // Every screen change already calls history.pushState({ page }); hook it
   const originalPush = history.pushState.bind(history);
@@ -30082,6 +30129,31 @@ body[data-page="market"] .holdings-summary, body[data-page="market"] #watchlist-
 .sp-actions { gap: 8px; }
 .sp-action { font-size: 14px; font-weight: 500; color: var(--ba-ink) !important; padding: 10px 6px; }
 .sp-action.active { color: var(--ba-paper) !important; }
+
+/* ============================================================
+   "קהילה" screen (layout המסלול)
+   ============================================================ */
+#community-view .community-tab { flex: 0 0 auto; padding: 12px 14px 10px; font-size: 14px; }
+#community-content { padding: 0 max(16px, env(safe-area-inset-left, 0px)) 24px; }
+.cm { display: flex; flex-direction: column; }
+.cm-head { border-bottom: 1px solid var(--ba-rule); }
+.cm-head .td-big small { font-size: 0.32em; font-weight: 400; color: var(--ba-ink-2); }
+.cm-gap { margin: 6px 0 0; font-size: 15px; color: var(--ba-ink); }
+.cm-gap b { font-weight: 600; color: var(--ba-up); }
+.cm-rule { margin: 6px 0 0; font-size: 13px; color: var(--ba-ink-2); }
+.cm-rows { display: flex; flex-direction: column; }
+.cm-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 12px 0; border: 0;
+  border-bottom: 1px solid var(--ba-rule); background: none; font: inherit; color: var(--ba-ink); text-align: right; cursor: pointer; }
+.cm-row.me { background: var(--accent-soft); margin-inline: -8px; padding-inline: 8px; }
+.cm-n { font-weight: 600; color: var(--ba-down); font-size: 15px; }
+.cm-who { display: flex; flex-direction: column; min-width: 0; }
+.cm-who b { font-family: var(--ba-serif); font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-who span { font-size: 12px; color: var(--ba-ink-2); }
+.cm-r { font-weight: 500; font-size: 16px; }
+.cm-r.up { color: var(--ba-up); } .cm-r.dn { color: var(--ba-down); }
+.cm-h { font-family: var(--ba-serif); font-size: 19px; margin: 22px 0 6px; }
+.comp-tp-head .comp-tp-medal { display: none; }
+#community-view[data-tab="rank"] .community-fab { display: none; }
 </style>
 
 </body>
