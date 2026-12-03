@@ -1,5 +1,5 @@
 // Bump this version whenever cached files change so clients pick up the new copy
-const CACHE_NAME = 'israelibourse-v2';
+const CACHE_NAME = 'israelibourse-v3';
 const urlsToCache = [
   './',
   './index.html',
@@ -32,36 +32,42 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
-// Fetch - network first, fallback to cache, fallback to index.html
+// Fetch - stale-while-revalidate for our own files:
+// answer from the cache right away (fast start), refresh the cache in the
+// background so the next open gets the latest version. First visit, or a
+// file that isn't cached yet, goes to the network.
 self.addEventListener('fetch', event => {
-  // Skip non-GET requests
   if (event.request.method !== 'GET') return;
 
-  // Only handle requests to our own site (works on the custom domain, github.io and localhost).
-  // Firebase, CDNs and data APIs always go straight to the network.
+  // Only our own site; Firebase, CDNs and data APIs go straight to the network
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Logging out reloads with ?logout=…; always serve that from the network
+  if (url.searchParams.has('logout')) return;
+
   event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        // Cache successful responses
-        if (response && response.status === 200) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-        }
-        return response;
-      })
-      .catch(() => {
-        // Network failed - try cache
-        return caches.match(event.request).then(cached => {
-          if (cached) return cached;
-          // For navigation requests (page loads), serve index.html
-          if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
+    caches.open(CACHE_NAME).then(async cache => {
+      // The app's start page may be requested as "/", "/index.html" or with a
+      // #hash/?query; store it under one key. Other pages (exit.html) keep theirs.
+      const isAppPage = event.request.mode === 'navigate' &&
+        (url.pathname.endsWith('/') || url.pathname.endsWith('/index.html'));
+      const key = isAppPage ? './index.html' : event.request;
+      const cached = await cache.match(key);
+      const network = fetch(event.request)
+        .then(response => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            cache.put(key, response.clone());
           }
-          return Response.error();
-        });
-      })
+          return response;
+        })
+        .catch(() => null);
+      if (cached) {
+        event.waitUntil(network);
+        return cached;
+      }
+      const fresh = await network;
+      return fresh || Response.error();
+    })
   );
 });
