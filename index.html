@@ -13084,10 +13084,13 @@ async function getAIExplanation(stockId) {
       body: JSON.stringify({ stock: stockPayload })
     });
 
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
 
     if (!response.ok || !data.explanation) {
-      const errMsg = data.error || 'שגיאה לא צפויה';
+      // The worker may pass Groq's error object through; show its message
+      const e = data && data.error;
+      const errMsg = (typeof e === 'string' ? e : (e && (e.message || e.code || e.type)) || (e ? JSON.stringify(e) : ''))
+        || ('HTTP ' + response.status);
       resultDiv.innerHTML = `<div class="sp-ai-response error">❌ לא הצלחתי להביא הסבר כרגע. (${escapeHtml(errMsg)})<br>נסה שוב בעוד רגע.</div>`;
       btn.disabled = false;
       btn.innerHTML = '<span>🔄</span><span>נסה שוב</span>';
