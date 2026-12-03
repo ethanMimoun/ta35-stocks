@@ -9547,6 +9547,10 @@ async function fetchData() {
 
         const now = new Date().toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
         window._lastUpdateTime = Date.now();
+        if (window._pendingPerfSave) {
+          window._pendingPerfSave = false;
+          try { initLeaderboardEntry(); } catch (e) {}
+        }
         let timeEl = document.getElementById('last-update-time');
         if (!timeEl) {
           timeEl = document.createElement('span');
@@ -9767,7 +9771,7 @@ async function renderDashboardLeaderboard() {
 
   try {
     await saveMyPerformance();
-    const snapshot = await db.collection('leaderboard').orderBy('returnPercent', 'desc').limit(10).get();
+    const snapshot = await db.collection(LEADERBOARD).orderBy('returnPercent', 'desc').limit(10).get();
     const entries = [];
     snapshot.forEach(doc => entries.push({ id: doc.id, ...doc.data() }));
 
@@ -11472,29 +11476,6 @@ function openModal(id) {
           <div style="height:100px"><canvas id="sp-mini-chart"></canvas></div>
         </div>
 
-        <div class="sp-section">
-          <div class="sp-section-title"><i data-lucide="activity" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-left:4px"></i> מדדים פיננסיים (משוער)</div>
-          <div class="sp-stats">
-            <div class="sp-stat">
-              <div class="sp-stat-label">P/E יחס מחיר/רווח</div>
-              <div class="sp-stat-val">${(10 + Math.random() * 30).toFixed(1)}</div>
-            </div>
-            <div class="sp-stat">
-              <div class="sp-stat-label">תשואת דיבידנד</div>
-              <div class="sp-stat-val">${(Math.random() * 4).toFixed(2)}%</div>
-            </div>
-            <div class="sp-stat">
-              <div class="sp-stat-label">ביטא (תנודתיות)</div>
-              <div class="sp-stat-val">${(0.5 + Math.random() * 1.2).toFixed(2)}</div>
-            </div>
-            <div class="sp-stat">
-              <div class="sp-stat-label">יחס מחזור יומי</div>
-              <div class="sp-stat-val">${(c.volume / (c.marketCap / c.price) * 100).toFixed(3)}%</div>
-            </div>
-          </div>
-          <div style="font-size:10px;color:var(--text-tertiary);margin-top:8px;text-align:center">* P/E ודיבידנד הם הערכות בלבד ולא נתוני אמת</div>
-        </div>
-
         ${c.description ? `
         <div class="sp-section">
           <div class="sp-section-title">📋 אודות החברה</div>
@@ -12727,7 +12708,7 @@ async function openUserProfile(userId) {
     // Load leaderboard entry (for current crown status)
     let leaderboardData = null;
     try {
-      const lbDoc = await db.collection('leaderboard').doc(userId).get();
+      const lbDoc = await db.collection(LEADERBOARD).doc(userId).get();
       if (lbDoc.exists) leaderboardData = lbDoc.data();
     } catch(e) { /* ignore */ }
 
@@ -15239,7 +15220,7 @@ async function loadLeaderboard() {
     await checkAndUpdateCrown();
 
     // Load all users sorted by RETURN PERCENT (fair competition - everyone starts at ₪30,000)
-    const snapshot = await db.collection('leaderboard')
+    const snapshot = await db.collection(LEADERBOARD)
       .orderBy('returnPercent', 'desc')
       .limit(50)
       .get();
@@ -15489,7 +15470,7 @@ async function loadCompetition() {
     await checkAndUpdateCrown();
 
     // Load all competitors
-    const snapshot = await db.collection('leaderboard')
+    const snapshot = await db.collection(LEADERBOARD)
       .orderBy('returnPercent', 'desc')
       .limit(100)
       .get();
@@ -15498,12 +15479,12 @@ async function loadCompetition() {
       content.innerHTML = `
         <div class="comp-arena-banner">
           <div class="comp-arena-title">🏆 זירת התחרות</div>
-          <div class="comp-arena-subtitle">אין עדיין משתתפים</div>
+          <div class="comp-arena-subtitle">עונה 2 · עוד אין משתתפים</div>
         </div>
         <div class="comp-empty">
-          <div class="comp-empty-icon">🏆</div>
-          <div class="comp-empty-title">עדיין אין תחרות</div>
-          <div class="comp-empty-sub">היה הראשון להיכנס - תתחיל לקנות מניות<br>ותהיה אוטומטית ראשון בטבלה!</div>
+          <div class="comp-empty-icon">🏁</div>
+          <div class="comp-empty-title">עונה חדשה התחילה</div>
+          <div class="comp-empty-sub">כולם מתחילים מ-0%, לא משנה עם כמה כסף התחלת.<br>הדירוג לפי אחוז השינוי בתיק מתחילת העונה.</div>
         </div>
       `;
       return;
@@ -15684,7 +15665,7 @@ function renderCompetition() {
       <div class="comp-arena-title">🏆 זירת התחרות</div>
       <div class="comp-arena-subtitle">
         <span class="comp-live-badge"><span class="comp-live-dot"></span>LIVE</span>
-        &nbsp; ${total} משקיעים · מדורגים לפי % תשואה
+        &nbsp; עונה 2 · ${total} משקיעים · מדורגים לפי % תשואה מתחילת העונה
       </div>
     </div>
 
@@ -16057,24 +16038,48 @@ document.addEventListener('click', function(e) {
   }
 });
 
+// ===== COMPETITION SEASONS =====
+// Each season has its own leaderboard collection. A player's return is measured
+// from their portfolio value when they first appear in the season, so everyone
+// starts at 0% whatever their starting cash was (older accounts got ₪250,000).
+// The previous season stays untouched in the old collection.
+const SEASON_ID = 'season2';
+const LEADERBOARD = 'leaderboard_s2';
+
 // Save current user's performance to leaderboard (auto-registration)
 async function saveMyPerformance() {
   if (!currentUser || !db) return;
+  // Until live prices arrive the list holds stale placeholder prices; a season
+  // baseline taken from them would skew the player's return for the whole season
+  if (!window._lastUpdateTime) { window._pendingPerfSave = true; return; }
 
   const stats = calculatePortfolioStats();
   const profile = getCurrentUserProfile();
+  const worth = stats.totalPortfolioWorth;
+  const ref = db.collection(LEADERBOARD).doc(currentUser);
 
   try {
-    await db.collection('leaderboard').doc(currentUser).set({
+    let start = null;
+    try {
+      const mine = await ref.get();
+      if (mine.exists && mine.data().seasonStartValue > 0) start = mine.data().seasonStartValue;
+    } catch (e) { /* first save of the season */ }
+
+    const entry = {
       userId: currentUser,
       displayName: profile.name || userName || 'משקיע',
       userAvatar: profile.avatar || '',
       userProfilePic: profile.profilePic || '',
-      portfolioValue: stats.totalPortfolioWorth,
-      returnPercent: stats.totalProfitPercent,
+      portfolioValue: worth,
+      returnPercent: start ? ((worth - start) / start) * 100 : 0,
       stockCount: portfolio.length,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    };
+    if (!start) {
+      entry.seasonStartValue = worth;
+      entry.seasonStartedAt = firebase.firestore.FieldValue.serverTimestamp();
+    }
+    await ref.set(entry, { merge: true });
   } catch(e) {
     console.warn('saveMyPerformance failed:', e);
   }
@@ -16097,7 +16102,7 @@ async function checkAndUpdateCrown() {
 
   try {
     // Get top 1 entry (sorted by RETURN PERCENT - the competitive metric)
-    const snapshot = await db.collection('leaderboard')
+    const snapshot = await db.collection(LEADERBOARD)
       .orderBy('returnPercent', 'desc')
       .limit(1)
       .get();
@@ -16108,7 +16113,7 @@ async function checkAndUpdateCrown() {
     const topUserId = topDoc.id;
 
     // Get current crown holder state (who was #1 last time we checked)
-    const stateDoc = await db.collection('leaderboard_state').doc('current').get();
+    const stateDoc = await db.collection('leaderboard_state').doc(SEASON_ID).get();
     const state = stateDoc.exists ? stateDoc.data() : {};
 
     const now = new Date();
@@ -16121,7 +16126,7 @@ async function checkAndUpdateCrown() {
         const newDays = (state.crownDays || 0) + 1;
 
         // Update state
-        await db.collection('leaderboard_state').doc('current').set({
+        await db.collection('leaderboard_state').doc(SEASON_ID).set({
           topUserId,
           topDisplayName: topData.displayName,
           crownDays: newDays,
@@ -16130,7 +16135,7 @@ async function checkAndUpdateCrown() {
         }, { merge: true });
 
         // Update the user's record
-        await db.collection('leaderboard').doc(topUserId).update({
+        await db.collection(LEADERBOARD).doc(topUserId).update({
           crownDays: newDays,
           currentMedal: getMedalLevel(newDays)
         });
@@ -16155,7 +16160,7 @@ async function checkAndUpdateCrown() {
 
         // Clear their current crown
         try {
-          await db.collection('leaderboard').doc(state.topUserId).update({
+          await db.collection(LEADERBOARD).doc(state.topUserId).update({
             crownDays: 0,
             currentMedal: null,
             lastMedal: historyData.medalEarned,
@@ -16180,7 +16185,7 @@ async function checkAndUpdateCrown() {
       }
 
       // New #1 starts with 1 day
-      await db.collection('leaderboard_state').doc('current').set({
+      await db.collection('leaderboard_state').doc(SEASON_ID).set({
         topUserId,
         topDisplayName: topData.displayName,
         crownDays: 1,
@@ -16188,7 +16193,7 @@ async function checkAndUpdateCrown() {
         lastCheckDate: today
       });
 
-      await db.collection('leaderboard').doc(topUserId).update({
+      await db.collection(LEADERBOARD).doc(topUserId).update({
         crownDays: 1,
         currentMedal: getMedalLevel(1)
       });
@@ -19784,7 +19789,7 @@ async function loadMarketLeaderboard() {
   
   try {
     await saveMyPerformance();
-    const snapshot = await db.collection('leaderboard').orderBy('returnPercent', 'desc').limit(5).get();
+    const snapshot = await db.collection(LEADERBOARD).orderBy('returnPercent', 'desc').limit(5).get();
     const entries = [];
     snapshot.forEach(doc => entries.push({ id: doc.id, ...doc.data() }));
     
@@ -19881,7 +19886,7 @@ async function loadMyFollowCounts() {
 async function loadMyLeaderboardPosition() {
   if (!db || !currentUser) return;
   try {
-    const lbDoc = await db.collection('leaderboard').doc(currentUser).get();
+    const lbDoc = await db.collection(LEADERBOARD).doc(currentUser).get();
     if (lbDoc.exists) {
       window._myLeaderboardCache = lbDoc.data();
     }
@@ -20914,7 +20919,7 @@ async function renderProfile() {
     // Get leaderboard rank
     let myRank = null;
     try {
-      const lbSnap = await db.collection('leaderboard').get();
+      const lbSnap = await db.collection(LEADERBOARD).get();
       const allUsers = [];
       lbSnap.forEach(doc => allUsers.push({ id: doc.id, ...doc.data() }));
       allUsers.sort((a, b) => (b.returnPercent || 0) - (a.returnPercent || 0));
@@ -26363,8 +26368,8 @@ async function loadTopInvestors() {
   const target = document.getElementById('discover-top-investors');
   if (!target) return;
   try {
-    const snap = await db.collection('leaderboard')
-      .orderBy('returnPct', 'desc')
+    const snap = await db.collection(LEADERBOARD)
+      .orderBy('returnPercent', 'desc')
       .limit(10)
       .get();
     const investors = [];
@@ -26442,7 +26447,7 @@ async function loadSuggestedInvestors() {
 }
 
 function renderInvestorCard(inv, source) {
-  const change = inv.returnPct !== undefined ? inv.returnPct : 0;
+  const change = inv.returnPercent !== undefined ? inv.returnPercent : (inv.returnPct !== undefined ? inv.returnPct : 0);
   const sign = change >= 0 ? '+' : '';
   const changeClass = change >= 0 ? 'positive' : 'negative';
   const isFollowing = window._socialState.followingIds.has(inv.userId || inv.id);
@@ -26530,7 +26535,7 @@ async function doDiscoverSearch() {
     // Use cached all-users if recent, else fetch top 100 by leaderboard
     let users = window._socialState.cachedAllUsers;
     if (!users || (Date.now() - window._socialState.cachedAllUsersAt) > 60000) {
-      const snap = await db.collection('leaderboard').limit(200).get();
+      const snap = await db.collection(LEADERBOARD).limit(200).get();
       users = [];
       snap.forEach(d => users.push({ id: d.id, ...d.data() }));
       window._socialState.cachedAllUsers = users;

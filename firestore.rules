@@ -69,10 +69,22 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------- leaderboard
+    // Season 1 board stays readable as history; season 2 onward is live.
     match /leaderboard/{uid} {
       allow read: if signedIn();
       allow create: if isUser(uid);
       allow update: if isUser(uid)
+        || (signedIn() && onlyChanges(['crownDays', 'currentMedal', 'lastMedal', 'lastDaysHeld']));
+      allow delete: if isUser(uid);
+    }
+    match /leaderboard_s2/{uid} {
+      allow read: if signedIn();
+      allow create: if isUser(uid);
+      // Others may only move the crown. The owner may not move their own
+      // season starting point once it is set.
+      allow update: if (isUser(uid)
+          && (!('seasonStartValue' in resource.data)
+              || request.resource.data.seasonStartValue == resource.data.seasonStartValue))
         || (signedIn() && onlyChanges(['crownDays', 'currentMedal', 'lastMedal', 'lastDaysHeld']));
       allow delete: if isUser(uid);
     }

@@ -55,6 +55,14 @@ await t('lb other returnPercent', no(A.doc('leaderboard/bob').update({returnPerc
 await t('lb_state set', ok(A.doc('leaderboard_state/current').set({topUserId:'bob', topDisplayName:'b', crownDays:1, crownStartDate:'d', lastCheckDate:'d'})));
 await t('lb_state merge', ok(A.doc('leaderboard_state/current').set({topUserId:'bob', crownDays:2, lastCheckDate:'e'},{merge:true})));
 await t('lb_state junk', no(A.doc('leaderboard_state/current').set({evil:1},{merge:true})));
+// season 2 leaderboard
+await t('s2 own create', ok(A.doc('leaderboard_s2/alice').set({userId:'alice', returnPercent:0, seasonStartValue:30000})));
+await t('s2 own update', ok(A.doc('leaderboard_s2/alice').set({returnPercent:4.2, portfolioValue:31260},{merge:true})));
+await t('s2 move own start', no(A.doc('leaderboard_s2/alice').set({seasonStartValue:1},{merge:true})));
+await t('s2 other writes', no(B.doc('leaderboard_s2/alice').set({returnPercent:999},{merge:true})));
+await t('s2 crown by other', ok(B.doc('leaderboard_s2/alice').update({crownDays:1})));
+await t('s2 query', ok(B.collection('leaderboard_s2').orderBy('returnPercent','desc').limit(10).get()));
+await t('state season2', ok(A.doc('leaderboard_state/season2').set({topUserId:'alice', crownDays:1, crownStartDate:'d', lastCheckDate:'d', topDisplayName:'a'})));
 // posts
 await t('post create', ok(A.collection('stock_posts').add({userId:'alice', content:'a', likes:[], likeCount:0})));
 await t('post spoof', no(A.collection('stock_posts').add({userId:'bob', content:'a'})));
