@@ -15596,8 +15596,8 @@ function renderCompetition() {
   let youCard = '';
   if (me) {
     const meAvatar = me.userProfilePic
-      ? `<img src="${me.userProfilePic}" alt="">`
-      : (me.userAvatar || '👤');
+      ? `<img src="${escapeAttr(me.userProfilePic)}" alt="">`
+      : escapeHtml(me.userAvatar || '👤');
     const sign = me.returnPercent >= 0 ? '+' : '';
     const returnClass = me.returnPercent >= 0 ? 'positive' : 'negative';
 
@@ -15606,7 +15606,7 @@ function renderCompetition() {
       progressSection = `
         <div class="comp-progress-wrap">
           <div class="comp-progress-label">
-            <span>🎯 עוד <b>${progressInfo.gap}%</b> ואתה עובר את <b>${progressInfo.nextName}</b></span>
+            <span>🎯 עוד <b>${progressInfo.gap}%</b> ואתה עובר את <b>${escapeHtml(progressInfo.nextName)}</b></span>
             <span>#${myRank - 1} →</span>
           </div>
           <div class="comp-progress-track">
@@ -15628,7 +15628,7 @@ function renderCompetition() {
           <div class="comp-you-rank">#${myRank}</div>
           <div class="comp-you-avatar">${meAvatar}</div>
           <div class="comp-you-info">
-            <div class="comp-you-name">${me.displayName || 'אתה'}</div>
+            <div class="comp-you-name">${escapeHtml(me.displayName || 'אתה')}</div>
             <div class="comp-you-stats">₪${(me.portfolioValue || 0).toLocaleString('he-IL', {maximumFractionDigits: 0})} · ${me.stockCount || 0} מניות</div>
           </div>
           <div class="comp-you-return ${returnClass}">${sign}${me.returnPercent.toFixed(1)}%</div>
@@ -15695,6 +15695,10 @@ function renderCompetition() {
       ${slotHTML(third, 3)}
     </div>
 
+    <!-- Top 3 portfolios (filled by loadTopPortfolios) -->
+    ${first ? `<div class="comp-list-header"><span>💼 התיקים של המובילים</span></div>
+    <div class="comp-top-portfolios" id="comp-top-portfolios">${[first, second, third].filter(Boolean).map(() => '<div class="comp-tp-card skeleton" style="min-height:150px"></div>').join('')}</div>` : ''}
+
     <!-- You card -->
     ${youCard}
 
@@ -15711,6 +15715,62 @@ function renderCompetition() {
   `;
 
   setTimeout(() => { try { initIcons(); } catch(e) {} }, 50);
+  try { loadTopPortfolios([first, second, third].filter(Boolean)); } catch (e) { console.warn('top portfolios:', e); }
+}
+
+// Holdings of the top 3 players, read from their user documents
+async function loadTopPortfolios(top) {
+  const box = document.getElementById('comp-top-portfolios');
+  if (!box || !db || !top.length) return;
+  const medals = ['🥇', '🥈', '🥉'];
+  const fmt = n => '₪' + Math.round(n || 0).toLocaleString('he-IL');
+
+  const cards = await Promise.all(top.map(async (entry, i) => {
+    let data = {};
+    try {
+      const doc = await db.collection('users').doc(entry.userId).get();
+      if (doc.exists) data = doc.data() || {};
+    } catch (e) { /* show the card without holdings */ }
+
+    const holdings = (data.portfolio || []).map(h => {
+      const c = companies.find(x => x.id === h.id);
+      const price = c ? c.price : (h.buyPrice || 0);
+      const value = price * (h.quantity || 0);
+      const pl = h.buyPrice > 0 ? ((price - h.buyPrice) / h.buyPrice) * 100 : 0;
+      return { name: (c && (c.hebrewName || c.name)) || h.name || h.id, value, pl };
+    }).filter(h => h.value > 0).sort((a, b) => b.value - a.value);
+
+    const cash = typeof data.cash === 'number' ? data.cash : 0;
+    const total = holdings.reduce((t, h) => t + h.value, 0) + cash;
+    const shown = holdings.slice(0, 5);
+    const more = holdings.length - shown.length;
+    const ret = entry.returnPercent || 0;
+    const isMe = entry.userId === currentUser;
+
+    const rows = shown.length ? shown.map(h => {
+      const w = total > 0 ? (h.value / total) * 100 : 0;
+      return `<div class="comp-tp-row">
+        <span class="comp-tp-name">${escapeHtml(h.name)}</span>
+        <span class="comp-tp-bar"><i style="width:${Math.max(3, w).toFixed(0)}%"></i></span>
+        <span class="comp-tp-w">${w.toFixed(0)}%</span>
+        <span class="comp-tp-pl ${h.pl >= 0 ? 'up' : 'dn'}">${h.pl >= 0 ? '+' : ''}${h.pl.toFixed(1)}%</span>
+      </div>`;
+    }).join('') : '<div class="comp-tp-empty">אין מניות בתיק כרגע</div>';
+
+    return `<button type="button" class="comp-tp-card" ${isMe ? 'onclick="goToPortfolio()"' : `onclick="openUserProfile('${escapeAttr(entry.userId)}')"`}>
+      <div class="comp-tp-head">
+        <span class="comp-tp-medal">${medals[i]}</span>
+        <span class="comp-tp-who">${escapeHtml(entry.displayName || 'משקיע')}${isMe ? ' (אני)' : ''}</span>
+        <span class="comp-tp-ret ${ret >= 0 ? 'up' : 'dn'}">${ret >= 0 ? '+' : ''}${ret.toFixed(1)}%</span>
+      </div>
+      <div class="comp-tp-sub">${fmt(total)} · ${holdings.length} מניות · ${total > 0 ? Math.round(cash / total * 100) : 0}% מזומן</div>
+      <div class="comp-tp-rows">${rows}</div>
+      ${more > 0 ? `<div class="comp-tp-more">ועוד ${more} מניות</div>` : ''}
+    </button>`;
+  }));
+
+  const live = document.getElementById('comp-top-portfolios');
+  if (live) live.innerHTML = cards.join('');
 }
 
 // ============================================================
@@ -29328,6 +29388,33 @@ button[style*="linear-gradient(135deg,#0ea5e9"], button[style*="linear-gradient(
 }
 .community-fab:active { transform: scale(0.94); }
 .community-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Competition: top-3 portfolios */
+.comp-top-portfolios { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.comp-tp-card {
+  display: flex; flex-direction: column; gap: 8px; text-align: right; min-width: 0;
+  background: var(--bg-elevated); border: 0; border-radius: 18px; padding: 14px;
+  box-shadow: var(--shadow-sm); font: inherit; color: var(--text-primary); cursor: pointer;
+}
+[data-theme="dark"] .comp-tp-card { border: 1px solid var(--border); }
+.comp-tp-head { display: flex; align-items: center; gap: 8px; }
+.comp-tp-medal { font-size: 20px; }
+.comp-tp-who { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comp-tp-ret { font-weight: 600; font-size: 14px; }
+.comp-tp-ret.up, .comp-tp-pl.up { color: var(--success); }
+.comp-tp-ret.dn, .comp-tp-pl.dn { color: var(--danger); }
+.comp-tp-sub { font-size: 12px; color: var(--text-tertiary); }
+.comp-tp-rows { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 8px; }
+.comp-tp-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 34px 52px; align-items: center; gap: 8px; font-size: 12px; }
+.comp-tp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comp-tp-bar { height: 6px; border-radius: 99px; background: var(--accent-soft); overflow: hidden; }
+.comp-tp-bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.comp-tp-w { color: var(--text-secondary); text-align: left; }
+.comp-tp-pl { text-align: left; font-weight: 500; }
+.comp-tp-empty, .comp-tp-more { font-size: 12px; color: var(--text-tertiary); }
+.comp-you-card { background: var(--bg-elevated) !important; border: 1.5px solid var(--accent) !important; border-radius: 18px !important; box-shadow: var(--shadow-sm); }
+.comp-progress-fill { background: var(--accent) !important; }
+.comp-progress-track { background: var(--accent-soft) !important; border-radius: 99px; }
 </style>
 
 </body>
