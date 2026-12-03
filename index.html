@@ -29142,6 +29142,15 @@ console.log('[dashboard-holdings] summary card loaded');
   window.goToAllStocks = () => { openMarketBoard('all', 'market'); setTimeout(() => { const s = document.getElementById('mk-search'); if (s) s.focus(); }, 60); };
   window.goToWatchlist = () => openMarketBoard('fav', 'market');
   window.goToCompetition = () => { window._socialState.currentTab = 'rank'; goToCommunity(); };
+  // Compare can be opened from any screen (stock page, market): switch to its view first
+  const originalCompare = window.openCompare;
+  if (typeof originalCompare === 'function') {
+    window.openCompare = function () {
+      viewMode = 'stocks';
+      switchView();
+      return originalCompare.apply(this, arguments);
+    };
+  }
 
   // Every screen change already calls history.pushState({ page }); hook it
   const originalPush = history.pushState.bind(history);
@@ -30154,6 +30163,48 @@ body[data-page="market"] .holdings-summary, body[data-page="market"] #watchlist-
 .cm-h { font-family: var(--ba-serif); font-size: 19px; margin: 22px 0 6px; }
 .comp-tp-head .comp-tp-medal { display: none; }
 #community-view[data-tab="rank"] .community-fab { display: none; }
+
+/* ============================================================
+   Secondary screens (layout המסלול, step 6)
+   ============================================================ */
+/* Profile hero: from a dark card to the page itself */
+#profile-content > div:first-child,
+[style*="linear-gradient(160deg,var(--b-hero-1) 0%,var(--b-hero-2) 100%);border-radius:24px"] {
+  background: transparent !important; color: var(--ba-ink) !important; box-shadow: none !important;
+  border-radius: 0 !important; border-bottom: 1px solid var(--ba-rule) !important; padding-inline: 2px !important;
+}
+#profile-content > div:first-child [style*="color:white"], #profile-content > div:first-child [style*="color: white"] { color: var(--ba-ink) !important; }
+#profile-content > div:first-child [style*="font-size:22px;font-weight:800"] { font-family: var(--ba-serif); font-size: 28px !important; }
+#profile-content > div:first-child button { background: transparent !important; border: 1px solid var(--ba-rule) !important; color: var(--ba-ink) !important; }
+#profile-content > div:first-child [style*="width:72px;height:72px"] { background: transparent !important; border: 1.5px solid var(--ba-ink) !important; box-shadow: none !important; border-radius: 50% !important; }
+
+/* Calculator header */
+.calc-hero { background: transparent !important; color: var(--ba-ink) !important; border-radius: 0 !important; box-shadow: none !important;
+  border-bottom: 1px solid var(--ba-rule) !important; text-align: right !important; padding: 12px 2px !important; }
+.calc-hero-title { font-family: var(--ba-serif); color: var(--ba-ink) !important; font-size: 22px !important; }
+.calc-hero-sub { color: var(--ba-ink-2) !important; }
+.calc-input, .calc-select, .tcalc-field select { border-radius: 4px !important; background: transparent !important; border-color: var(--ba-rule) !important; color: var(--ba-ink) !important; }
+
+/* Budget: summary and income on paper, ink text */
+.budget-sticky-summary { background: var(--ba-paper) !important; color: var(--ba-ink); border-radius: 0 !important; box-shadow: none !important;
+  border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); }
+.budget-sticky-label { color: var(--ba-ink-2) !important; }
+.budget-income-section { background: transparent !important; }
+.budget-income-section .budget-section-title, .budget-income-section .budget-section-icon { color: var(--ba-ink) !important; }
+.budget-income-input { color: var(--ba-ink) !important; background: transparent !important; border: 1px solid var(--ba-rule) !important; border-radius: 4px !important; font-weight: 300 !important; }
+.budget-income-input::placeholder { color: var(--ba-ink-2) !important; }
+.budget-currency { color: var(--ba-ink-2) !important; }
+.budget-sticky-value { color: var(--ba-ink) !important; font-weight: 400 !important; }
+.budget-sticky-value.positive { color: var(--ba-up) !important; }
+.budget-sticky-value.negative { color: var(--ba-down) !important; }
+.budget-field input, .budget-container input[type="number"] { background: transparent !important; border: 1px solid var(--ba-rule) !important; color: var(--ba-ink) !important; }
+.budget-section-header [class*="count"], .budget-section-badge { background: transparent !important; color: var(--ba-ink-2) !important; }
+.budget-field input, .budget-income-input:focus { border-radius: 4px !important; }
+
+/* Real holdings: plain section on paper */
+#profile-real-holdings-section [style*="linear-gradient(135deg,#10b981"], #profile-real-holdings-section [style*="linear-gradient(135deg, #10b981"] {
+  background: transparent !important; color: var(--ba-ink) !important; }
+#profile-real-holdings-section [style*="background:linear-gradient"] { background: transparent !important; }
 </style>
 
 </body>
