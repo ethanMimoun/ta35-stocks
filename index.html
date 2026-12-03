@@ -7989,6 +7989,7 @@ setTimeout(() => {
     </div>
   </div>
   <div class="section-tabs" id="section-tabs" role="tablist" hidden></div>
+  <section class="pf" id="pf-view" hidden aria-label="התיק"></section>
 
   <!-- Search + Filter Card -->
   <div id="stocks-filter-card" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:10px 12px;margin-bottom:6px">
@@ -16311,7 +16312,7 @@ function goToPortfolio() {
   viewMode = 'stocks';
   switchView();
   const stats = calculatePortfolioStats();
-  showPageHeader('תיק הדמה', '💼', `שווי: ₪${stats.totalPortfolioWorth.toLocaleString('he-IL', {maximumFractionDigits: 0})} · ${portfolio.length} מניות`, 'orange');
+  showPageHeader('התיק', '💼', 'תיק דמה בכסף וירטואלי', 'orange');
   setSort('portfolio');
   updateBottomNav('nav-functions');
   history.pushState({ page: 'portfolio' }, '', '#portfolio');
@@ -19527,6 +19528,118 @@ function goToFunctions() {
   goToLearn();
 }
 
+// ===== "התיק" screen (layout המסלול) =====
+// History tab: the portfolio's value line with one station per trade.
+window._pfTab = window._pfTab || 'history';
+function setPfTab(tab) { window._pfTab = tab; renderPortfolioView(); }
+
+function _relDay(iso) {
+  const d = new Date(iso); if (isNaN(d)) return '';
+  const days = Math.floor((Date.now() - d.getTime()) / 864e5);
+  if (days <= 0) return 'היום';
+  if (days === 1) return 'אתמול';
+  if (days < 30) return `לפני ${days} ימים`;
+  return d.toLocaleDateString('he-IL', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function renderPortfolioView() {
+  const box = document.getElementById('pf-view');
+  if (!box || box.hidden) return;
+  const st = calculatePortfolioStats();
+  const fmt = n => Math.round(n || 0).toLocaleString('he-IL') + ' ₪';
+  const up = st.totalProfit >= 0;
+  const cashPct = st.totalPortfolioWorth > 0 ? Math.round(st.cash / st.totalPortfolioWorth * 100) : 100;
+  const tab = window._pfTab;
+
+  let body = '';
+  if (tab === 'history') {
+    const txs = [...(transactions || [])].filter(t => !isNaN(new Date(t.date))).sort((a, b) => new Date(b.date) - new Date(a.date));
+    const stations = [{ when: 'היום', title: `שווי ${fmt(st.totalPortfolioWorth)}`, text: `${up ? '+' : '−'}${fmt(Math.abs(st.totalProfit))} מאז שהתחלת` }];
+    txs.forEach(t => {
+      const name = escapeHtml(t.stockName || t.stockId || '');
+      if (t.type === 'buy') stations.push({ when: _relDay(t.date), title: `קנית ${t.quantity} ${name}`, text: `${fmt(t.total)} · ${(Number(t.price) || 0).toFixed(2)} ₪ למניה`, action: t.stockId ? `openModal('${escapeAttr(t.stockId)}')` : '' });
+      else if (t.type === 'sell') stations.push({ when: _relDay(t.date), title: `מכרת ${t.quantity} ${name}`,
+        text: t.profit != null ? `${t.profit >= 0 ? 'רווח' : 'הפסד'} של ${fmt(Math.abs(t.profit))}` : fmt(t.total), tone: t.profit != null ? (t.profit >= 0 ? 'up' : 'dn') : '', action: t.stockId ? `openModal('${escapeAttr(t.stockId)}')` : '' });
+      else stations.push({ when: _relDay(t.date), title: escapeHtml(t.note || 'הפקדה'), text: `+${fmt(t.amount ?? t.total)}` });
+    });
+    stations.push({ when: txs.length ? _relDay(txs[txs.length - 1].date) : 'בהתחלה', title: `התחלת עם ${fmt(initialCash || 30000)}`, text: txs.length ? '' : 'עוד אין עסקאות. קנה מניה ראשונה מלשונית השוק.' });
+    body = `
+      <div class="ba-route pf-route" id="pf-route">
+        <svg class="ba-route-line" aria-hidden="true"></svg>
+        ${stations.map(s => `
+          <div class="ba-station td-st${s.tone ? ' ' + s.tone : ''}">
+            <span class="td-when">${s.when}</span>
+            <b>${s.title}</b>
+            ${s.text ? `<span class="td-text">${s.text}</span>` : ''}
+            ${s.action ? `<button type="button" class="td-cta" onclick="${s.action}">למניה</button>` : ''}
+          </div>`).join('')}
+      </div>`;
+  } else if (tab === 'holdings') {
+    const rows = (portfolio || []).map(h => {
+      const c = companies.find(x => x.id === h.id);
+      const price = c ? c.price : h.buyPrice;
+      const pl = h.buyPrice > 0 ? (price - h.buyPrice) / h.buyPrice * 100 : 0;
+      return { id: h.id, name: (c && (c.hebrewName || c.name)) || h.name || h.id, qty: h.quantity, value: price * h.quantity, pl };
+    }).sort((a, b) => b.value - a.value);
+    body = rows.length ? `<div class="pf-rows">${rows.map(r => `
+      <div class="pf-row">
+        <button type="button" class="pf-name" onclick="openModal('${escapeAttr(r.id)}')"><b>${escapeHtml(r.name)}</b><span>${escapeHtml(r.id)} · ${r.qty} מניות</span></button>
+        <span class="pf-val">${fmt(r.value)}<em class="${r.pl >= 0 ? 'up' : 'dn'}">${r.pl >= 0 ? '+' : '−'}${Math.abs(r.pl).toFixed(1)}%</em></span>
+        <span class="pf-acts"><button type="button" onclick="openAddToPortfolio('${escapeAttr(r.id)}')">קנייה</button><button type="button" onclick="openSellPopup('${escapeAttr(r.id)}')">מכירה</button></span>
+      </div>`).join('')}</div>` : `<p class="pf-empty">התיק ריק. כל הכסף במזומן. <button type="button" class="td-cta" onclick="goToAllStocks()">לבחור מניה</button></p>`;
+    body += `<div id="pf-real-slot"></div>`;
+  } else {
+    const bySector = {};
+    (portfolio || []).forEach(h => { const c = companies.find(x => x.id === h.id); if (!c) return;
+      const k = SECTOR_MAP[h.id] || 'כללי'; bySector[k] = (bySector[k] || 0) + c.price * h.quantity; });
+    const total = st.totalPortfolioWorth || 1;
+    const parts = Object.entries(bySector).sort((a, b) => b[1] - a[1]);
+    parts.push(['מזומן', st.cash]);
+    const n = Object.keys(bySector).length;
+    body = `<p class="pf-note">${n === 0 ? 'אין עדיין מניות בתיק.' : n < 3 ? `התיק מפוזר על ${n === 1 ? 'ענף אחד' : 'שני ענפים'}. פיזור על 3 ענפים ומעלה מקטין את הסיכון.` : `התיק מפוזר על ${n} ענפים.`}</p>
+      <div class="pf-bars">${parts.map(([k, v]) => { const w = v / total * 100; return `
+        <div class="pf-bar"><span>${escapeHtml(k)}</span><span class="pf-track"><i style="width:${Math.max(1, w).toFixed(1)}%"></i></span><span>${w.toFixed(0)}%</span></div>`; }).join('')}</div>`;
+  }
+
+  box.innerHTML = `
+    <div class="td-value pf-value">
+      <div class="td-label">שווי התיק</div>
+      <div class="td-big">${Math.round(st.totalPortfolioWorth).toLocaleString('he-IL')}<small> ₪</small></div>
+      <div class="td-delta ${up ? '' : 'dn'}">${up ? '+' : '−'}${Math.abs(st.totalProfitPercent).toFixed(2)}% מאז שהתחלת</div>
+      <div class="td-meta"><span><b>${fmt(st.cash)}</b> מזומן (${cashPct}%)</span><span><b>${fmt(st.totalCurrentValue)}</b> במניות · <b>${(portfolio || []).length}</b> החזקות</span></div>
+    </div>
+    <div class="pf-tabs" role="tablist">
+      ${[['history', 'היסטוריה'], ['holdings', 'החזקות'], ['sectors', 'ענפים']].map(([k, l]) =>
+        `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" onclick="setPfTab('${k}')">${l}</button>`).join('')}
+    </div>
+    ${body}
+    <div class="pf-tools">
+      <button type="button" onclick="exportPortfolioPDF()">דוח לתיק</button>
+      <button type="button" onclick="openFriendSearch()">תיקים של חברים</button>
+      <button type="button" class="dn" onclick="resetPortfolio()">איפוס התיק</button>
+    </div>`;
+
+  // Real holdings keep their own loader; park its container in the holdings tab
+  const slot = document.getElementById('pf-real-slot');
+  const wrap = document.getElementById('portfolio-real-holdings-wrap');
+  if (wrap) {
+    if (slot) { slot.appendChild(wrap); wrap.hidden = false; }
+    else { wrap.hidden = true; }
+  }
+  if (tab === 'history') requestAnimationFrame(() => drawRoute(document.getElementById('pf-route')));
+}
+
+// Re-render the portfolio screen whenever the stock list re-renders (prices, trades)
+(function hookRenderForPortfolio() {
+  const orig = window.render;
+  if (typeof orig !== 'function') return;
+  window.render = function () {
+    const r = orig.apply(this, arguments);
+    if (document.body.dataset.page === 'portfolio') { try { renderPortfolioView(); } catch (e) { console.warn('pf view:', e); } }
+    return r;
+  };
+})();
+
 // ===== LEARN HUB (the "לימוד" tab; replaces the old "כלים" drawer) =====
 // The next thing worth doing, used by the learn hub and the home card
 function getNextLearningStep() {
@@ -19635,8 +19748,8 @@ function renderHomeStations() {
 }
 
 // The rail is the portfolio's own value history, drawn top to bottom
-function drawHomeRoute() {
-  const route = document.getElementById('home-route');
+function drawHomeRoute() { drawRoute(document.getElementById('home-route')); }
+function drawRoute(route) {
   const svg = route && route.querySelector('.ba-route-line');
   if (!svg || !route.offsetHeight) return;
   const h = route.offsetHeight, w = 28, cx = 14;
@@ -19661,7 +19774,7 @@ function drawHomeRoute() {
   svg.innerHTML = `<path d="${d}" class="ba-rail ${up ? '' : 'dn'}"/>${dots}`;
   route.classList.toggle('dn', !up);
 }
-window.addEventListener('resize', () => { try { drawHomeRoute(); } catch (e) {} });
+window.addEventListener('resize', () => { try { drawHomeRoute(); drawRoute(document.getElementById('pf-route')); } catch (e) {} });
 
 // Guilloche rosette behind the portfolio value, in the current ink color
 function drawGuilloche(canvas) {
@@ -28815,7 +28928,7 @@ console.log('[dashboard-holdings] summary card loaded');
   };
   const SECTIONS = {
     market: [['market', 'סקירה', 'goToMarket()'], ['all', 'כל המניות', 'goToAllStocks()'], ['compare', 'השוואה', 'openCompare()']],
-    portfolio: [['portfolio', 'התיק', 'goToPortfolio()'], ['journal', 'יומן עסקאות', 'openTransactionsHistory()'], ['calc', 'מחשבון', 'goToCalculator()'], ['budget', 'תקציב', 'goToBudget()']],
+    portfolio: [['portfolio', 'התיק', 'goToPortfolio()'], ['calc', 'מחשבון', 'goToCalculator()'], ['budget', 'תקציב', 'goToBudget()']],
     community: [['community', 'פיד', 'goToCommunity()'], ['competition', 'זירת התחרות', 'goToCompetition()']]
   };
   const PAGE_TO_SECTION = { market: 'market', all: 'market', compare: 'market', portfolio: 'portfolio', calc: 'portfolio', budget: 'portfolio', competition: 'community' };
@@ -28848,6 +28961,12 @@ console.log('[dashboard-holdings] summary card loaded');
       document.querySelectorAll('.bottom-nav-item').forEach(b => b.classList.toggle('active', b.id === tab));
     }
     renderSectionTabs(page);
+    document.body.dataset.page = page;
+    const pfv = document.getElementById('pf-view');
+    if (pfv) {
+      pfv.hidden = page !== 'portfolio';
+      if (page === 'portfolio' && typeof renderPortfolioView === 'function') renderPortfolioView();
+    }
     const rh = document.getElementById('portfolio-real-holdings-wrap');
     if (rh) {
       rh.hidden = page !== 'portfolio';
@@ -29737,6 +29856,48 @@ button[style*="linear-gradient(135deg,#0ea5e9"], [style*="linear-gradient(135deg
   font-size: 13px; color: var(--ba-ink-2); text-decoration: none; }
 .td-sponsor span { font-size: 11px; letter-spacing: .08em; color: var(--ba-down); margin-inline-end: 8px; }
 .td-legal { margin: 12px 0 0; font-size: 12px; color: var(--ba-ink-2); cursor: pointer; }
+
+/* ============================================================
+   "התיק" screen (layout המסלול)
+   ============================================================ */
+/* the old portfolio blocks stay in the DOM for their logic but are not shown */
+body[data-page="portfolio"] #portfolio-summary-container,
+body[data-page="portfolio"] #cards-grid,
+body[data-page="portfolio"] #results-count,
+body[data-page="portfolio"] #stocks-filter-card,
+body[data-page="portfolio"] .holdings-summary { display: none !important; }
+.pf { display: flex; flex-direction: column; }
+.pf[hidden] { display: none; }
+.pf-value { border-bottom: 0; padding-bottom: 10px; }
+.pf-value .td-big small { font-size: 0.45em; font-weight: 300; }
+.pf-tabs { display: flex; border-bottom: 1px solid var(--ba-rule); margin-bottom: 14px; }
+.pf-tabs button { flex: 0 0 auto; padding: 10px 14px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ba-ink-2);
+  border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.pf-tabs button.on { color: var(--ba-ink); font-weight: 600; border-bottom-color: var(--ba-ink); }
+.pf-route { padding-inline-start: 44px; }
+.pf-rows { display: flex; flex-direction: column; }
+.pf-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name val" "acts acts"; gap: 6px 12px;
+  padding: 12px 0; border-bottom: 1px solid var(--ba-rule); }
+.pf-name { grid-area: name; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 0; border: 0; background: none; font: inherit; text-align: right; color: var(--ba-ink); cursor: pointer; min-width: 0; }
+.pf-name b { font-family: var(--ba-serif); font-size: 18px; font-weight: 700; }
+.pf-name span { font-size: 12px; color: var(--ba-ink-2); letter-spacing: 0.04em; }
+.pf-val { grid-area: val; display: flex; flex-direction: column; align-items: flex-end; font-weight: 300; font-size: 18px; }
+.pf-val em { font-style: normal; font-size: 13px; font-weight: 500; }
+.pf-val em.up, .pf-bar .up { color: var(--ba-up); } .pf-val em.dn { color: var(--ba-down); }
+.pf-acts { grid-area: acts; display: flex; gap: 16px; }
+.pf-acts button, .pf-tools button { padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ba-ink);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; cursor: pointer; }
+.pf-empty, .pf-note { font-size: 15px; color: var(--text-secondary); margin: 6px 0 14px; max-width: 52ch; }
+.pf-bars { display: flex; flex-direction: column; gap: 12px; }
+.pf-bar { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) 3em; gap: 12px; align-items: center; font-size: 14px; }
+.pf-bar span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-bar span:last-child { text-align: left; color: var(--ba-ink-2); }
+.pf-track { height: 8px; background: var(--ba-rule); }
+.pf-track i { display: block; height: 100%; background: var(--ba-ink); }
+.pf-tools { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--ba-rule); }
+.pf-tools button { font-weight: 500; color: var(--ba-ink-2); }
+.pf-tools button.dn { color: var(--ba-down); }
+#pf-real-slot { margin-top: 18px; }
 </style>
 
 </body>
