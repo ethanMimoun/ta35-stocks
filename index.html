@@ -29827,6 +29827,7 @@ async function lmFinal() {
         L.lastDaily = lm.date;
         Object.keys(L.daily).sort().slice(0, -30).forEach(k => delete L.daily[k]);
         dailyNote = `🔥 ${L.streak} ${L.streak === 1 ? 'יום' : 'ימים'} ברצף. מחר יחכו לך 8 חודשים חדשים.`;
+        await lmSubmitDaily(lm.date, { diff, ret, idx, stars, squares: lm.log.map(l => (l.my >= l.ix ? 'w' : 'l')).join('') });
       } else {
         dailyNote = 'כבר שיחקת היום, אז התוצאה הזו לא נספרת. נשמרה התוצאה של המשחק הראשון.';
       }
@@ -29852,6 +29853,7 @@ async function lmFinal() {
       </div>
       <div class="lm-chartbox final"><canvas id="lm-canvas" aria-label="גרף כל המשחק: התיק מול המדד"></canvas><span class="lm-legend"><i class="me"></i>התיק <i class="ix"></i>המדד</span></div>
       ${dailyNote ? `<p class="lm-daily-note">${dailyNote}</p>` : ''}
+      ${lm.mode === 'daily' ? '<div class="lm-rankbox" id="lm-rankbox" aria-live="polite"></div>' : ''}
       <div class="lm-final-actions">
         <button type="button" class="lm-cta" onclick="lmShare()">${lmIcon('share')}<span>לשתף את התוצאה</span></button>
         <button type="button" class="lm-cta alt" onclick="lmStart('free')">${lmIcon('play')}<span>משחק חופשי חדש</span></button>
@@ -29880,6 +29882,7 @@ async function lmFinal() {
   };
   lmRaf = requestAnimationFrame(reveal);
   lmSound.play(diff > 0 ? 'win' : 'lose');
+  if (lm.mode === 'daily') lmFillRankbox(lm.date);
   if (diff > 0 && typeof confetti === 'function' && !lmReduced()) {
     setTimeout(() => { try { confetti({ particleCount: 110, spread: 75, origin: { y: 0.28 }, zIndex: 100001, colors: ['#45c08a', '#e8bd5e', '#eef3ee', '#4fa3e0'] }); } catch (e) {} }, 700);
   }
@@ -29890,6 +29893,100 @@ async function lmShare() {
   try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text); showToast('התוצאה הועתקה. אפשר להדביק לחברים', 'success'); }
   catch (e) { showToast('לא הצלחנו להעתיק את התוצאה', 'info'); }
+}
+
+// ---- the daily ranking: friends (people you follow) and everyone ----
+function lmScoresRef(date) { return db.collection('daily_lm').doc(date).collection('scores'); }
+async function lmSubmitDaily(date, r) {
+  if (typeof db === 'undefined' || !db || !currentUser) return;
+  const prof = typeof getCurrentUserProfile === 'function' ? getCurrentUserProfile() : { name: userName, avatar: '' };
+  const round1 = v => Math.round(v * 10) / 10;
+  try {
+    // Create only: the rules refuse a second result for the same day
+    await lmScoresRef(date).doc(currentUser).set({
+      userId: currentUser,
+      name: String(prof.name || userName || 'משקיע').slice(0, 40),
+      avatar: String(prof.avatar || '').slice(0, 16),
+      diff: Math.max(-99.9, Math.min(99.9, round1(r.diff))),
+      ret: Math.max(-99.9, Math.min(999, round1(r.ret))),
+      idx: Math.max(-99.9, Math.min(999, round1(r.idx))),
+      squares: r.squares, stars: r.stars,
+      at: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  } catch (e) { console.warn('daily score not saved:', e && e.message); }
+}
+// Scores from other players are shown as text only, never as markup
+function lmCleanScore(d) {
+  if (!d || typeof d.userId !== 'string') return null;
+  const n = v => (typeof v === 'number' && isFinite(v) ? v : 0);
+  return { userId: d.userId, name: String(d.name || 'משקיע').slice(0, 40), avatar: String(d.avatar || '👤').slice(0, 16),
+    diff: n(d.diff), ret: n(d.ret), idx: n(d.idx), squares: String(d.squares || '').replace(/[^wl]/g, '').slice(0, 8) };
+}
+async function lmLoadDaily(date) {
+  const out = { all: [], friends: [], me: null, following: 0, ok: true };
+  if (typeof db === 'undefined' || !db || !currentUser) { out.ok = false; return out; }
+  try {
+    const ref = lmScoresRef(date);
+    const [top, follow] = await Promise.all([
+      ref.orderBy('diff', 'desc').limit(20).get(),
+      db.collection('users').doc(currentUser).collection('following').get()
+    ]);
+    top.forEach(d => { const c = lmCleanScore(d.data()); if (c) out.all.push(c); });
+    const ids = follow.docs.map(d => d.id).filter(id => id !== currentUser).slice(0, 60);
+    out.following = ids.length;
+    const docs = await Promise.all([currentUser, ...ids].map(id => ref.doc(id).get().catch(() => null)));
+    docs.forEach(d => { const c = d && d.exists ? lmCleanScore(d.data()) : null; if (c) out.friends.push(c); });
+    out.me = out.friends.find(x => x.userId === currentUser) || null;
+    if (out.me && !out.all.some(x => x.userId === currentUser)) out.all.push(out.me);
+    const byDiff = (a, b) => b.diff - a.diff;
+    out.all.sort(byDiff); out.friends.sort(byDiff);
+  } catch (e) { console.warn('daily ranking:', e && e.message); out.ok = false; }
+  return out;
+}
+function lmRankRows(list, limit) {
+  return list.slice(0, limit).map((p, i) => {
+    const me = p.userId === currentUser;
+    const medal = ['🥇', '🥈', '🥉'][i];
+    return `
+      <li class="${me ? 'me' : ''}" data-uid="${escapeHtml(p.userId)}"${me ? '' : ' tabindex="0" role="button"'}>
+        <span class="ta-rank-n">${medal || i + 1}</span>
+        <span class="ta-rank-av" aria-hidden="true">${escapeHtml(p.avatar)}</span>
+        <span class="ta-rank-name">${escapeHtml(p.name)}${me ? ' <em>את/ה</em>' : ''}
+          <span class="ta-rank-sq" aria-hidden="true">${[...p.squares].map(c => `<i class="${c}"></i>`).join('')}</span></span>
+        <b class="${p.diff >= 0 ? 'up' : 'dn'}">${lmPct(p.diff)}</b>
+      </li>`;
+  }).join('');
+}
+// Open a player's profile from a ranking row (ids are never put into inline code)
+document.addEventListener('click', e => {
+  const li = e.target.closest && e.target.closest('.ta-rank li[data-uid]:not(.me)');
+  if (!li || typeof openUserProfile !== 'function') return;
+  if (lmEl('lm-stage')) lmExit();
+  openUserProfile(li.dataset.uid);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const li = e.target.closest && e.target.closest('.ta-rank li[data-uid]:not(.me)');
+  if (li) { e.preventDefault(); li.click(); }
+});
+
+// The box on the daily result: your place among friends and among everyone
+async function lmFillRankbox(date) {
+  const box = lmEl('lm-rankbox'); if (!box) return;
+  box.innerHTML = '<span class="lm-cap">טוען את הדירוג…</span>';
+  const r = await lmLoadDaily(date);
+  if (!box.isConnected) return;
+  if (!r.ok) { box.innerHTML = '<span class="lm-cap">אין חיבור לדירוג כרגע. התוצאה שלך נשמרה.</span>'; return; }
+  const place = (list) => list.findIndex(x => x.userId === currentUser) + 1;
+  const fp = place(r.friends), ap = place(r.all);
+  box.innerHTML = `
+    <div class="lm-rank-head">
+      ${r.friends.length > 1 ? `<div><span class="lm-cap">בין החברים</span><b>מקום ${fp}</b><small>מתוך ${r.friends.length} ששיחקו היום</small></div>` : ''}
+      ${ap ? `<div><span class="lm-cap">בין כל השחקנים</span><b>מקום ${ap}</b><small>${r.all.length >= 20 ? 'מבין העשרים הראשונים' : `מתוך ${r.all.length}`}</small></div>` : ''}
+    </div>
+    ${r.friends.length > 1
+      ? `<ol class="ta-rank dark">${lmRankRows(r.friends, 5)}</ol>`
+      : `<p class="lm-cap">${r.following ? 'אף אחד מהחברים שלך עוד לא שיחק היום. שלח/י להם את התוצאה ואתגר/י אותם.' : 'עוד אין לך חברים בדירוג. אפשר לעקוב אחרי שחקנים בלשונית קהילה.'}</p>`}`;
 }
 
 // ---- the Trader Academy hub ----
@@ -29966,6 +30063,17 @@ async function renderSimulatorMenu() {
         <div><b>${L.wins || 0}</b><span>ניצחונות על המדד</span></div>
         <div><b class="${(L.best || 0) >= 0 ? 'up' : 'dn'}">${lmPct(L.best || 0)}</b><span>השיא שלך</span></div>
       </div>` : ''}
+      <section class="ta-board" aria-label="הדירוג של היום">
+        <div class="ch-level">
+          <h3 class="ch-level-title">הדירוג של היום</h3>
+          <span class="ch-level-meta">מי ניצח את המדד בהכי הרבה במשחק היומי</span>
+        </div>
+        <div class="ta-board-tabs" role="tablist">
+          <button type="button" role="tab" id="ta-tab-friends" aria-selected="true" onclick="taBoardTab('friends')">חברים</button>
+          <button type="button" role="tab" id="ta-tab-all" aria-selected="false" onclick="taBoardTab('all')">כל השחקנים</button>
+        </div>
+        <div id="ta-board-body" aria-live="polite"><p class="ta-board-empty">טוען…</p></div>
+      </section>
       ${(L.plays || 0) < 3 ? `
       <ol class="ta-how">
         <li><b>קוראים את הכותרת</b>כל חודש מגיע עם אירוע: ריבית, מלחמה, שמועה.</li>
@@ -30005,6 +30113,44 @@ async function renderSimulatorMenu() {
     </section>`;
   requestAnimationFrame(() => { drawRoute(lmEl('ta-route')); taHero(); });
   taStartClock();
+  taLoadBoard();
+}
+
+// Hub ranking: loads once per render, the tabs only switch the list
+let taBoard = null, taBoardWhich = 'friends';
+async function taLoadBoard() {
+  taBoard = null;
+  const today = lmToday();
+  const r = await lmLoadDaily(today);
+  if (lmToday() !== today) return;
+  taBoard = r;
+  taRenderBoard();
+}
+function taBoardTab(which) {
+  taBoardWhich = which;
+  ['friends', 'all'].forEach(w => { const b = lmEl('ta-tab-' + w); if (b) b.setAttribute('aria-selected', String(w === which)); });
+  taRenderBoard();
+}
+function taRenderBoard() {
+  const el = lmEl('ta-board-body'); if (!el || !taBoard) return;
+  const played = !!taBoard.me;
+  if (!taBoard.ok) { el.innerHTML = '<p class="ta-board-empty">אין חיבור לדירוג כרגע.</p>'; return; }
+  if (taBoardWhich === 'friends') {
+    if (!taBoard.following) {
+      el.innerHTML = `<p class="ta-board-empty">כדי לראות את החברים כאן, צריך לעקוב אחריהם.</p><button type="button" class="td-cta" onclick="goToCommunity()">למצוא חברים בקהילה</button>`;
+      return;
+    }
+    const others = taBoard.friends.filter(x => x.userId !== currentUser).length;
+    if (!others) {
+      el.innerHTML = `<p class="ta-board-empty">אף אחד מ-${taBoard.following} החברים שלך עוד לא שיחק היום.${played ? ' שלח/י להם את התוצאה שלך.' : ''}</p>${played ? `<ol class="ta-rank">${lmRankRows(taBoard.friends, 1)}</ol>` : ''}`;
+      return;
+    }
+    el.innerHTML = `<ol class="ta-rank">${lmRankRows(taBoard.friends, 30)}</ol>${played ? '' : '<p class="ta-board-empty">שחק/י את המשחק היומי כדי להיכנס לדירוג.</p>'}`;
+  } else {
+    el.innerHTML = taBoard.all.length
+      ? `<ol class="ta-rank">${lmRankRows(taBoard.all, 20)}</ol>`
+      : '<p class="ta-board-empty">עוד אף אחד לא שיחק היום. אולי את/ה הראשון/ה?</p>';
+  }
 }
 
 // Live-looking market line behind the hero (decoration only)
@@ -31553,6 +31699,42 @@ html.lm-open .toast-container { z-index: 100002; } /* "copied" and other toasts 
 .tg2-unlock > span:last-child { font-size: 13.5px; line-height: 1.5; color: var(--g-text2); }
 .tg2-note { margin: 10px 0 0; font-size: 14px; text-align: right; color: var(--g-text2); }
 .tg2-note.good b { color: var(--g-up); } .tg2-note.bad b { color: var(--g-gold); }
+
+/* Daily ranking (hub: banknote style; result: dark) */
+.ta-board { margin-top: 6px; }
+.ta-board-tabs { display: flex; border-bottom: 1px solid var(--ba-rule); margin-top: 6px; }
+.ta-board-tabs button { flex: none; padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none;
+  font: inherit; font-size: 14px; color: var(--ba-ink-2); cursor: pointer; }
+.ta-board-tabs button[aria-selected="true"] { color: var(--ba-ink); border-bottom-color: var(--ba-ink); font-weight: 600; }
+.ta-board-empty { margin: 14px 0 6px; font-size: 14px; line-height: 1.55; color: var(--ba-ink-2); }
+.ta-rank { list-style: none; margin: 0; padding: 0; }
+.ta-rank li { display: grid; grid-template-columns: 30px 32px 1fr auto; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--ba-rule); }
+.ta-rank li[role="button"] { cursor: pointer; }
+.ta-rank li[role="button"]:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+.ta-rank li.me { background: rgb(36 116 79 / .08); }
+.ta-rank-n { font-size: 15px; font-weight: 700; color: var(--ba-ink-2); text-align: center; font-variant-numeric: tabular-nums; }
+.ta-rank-av { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--ba-paper-2); font-size: 17px; }
+.ta-rank-name { min-width: 0; font-size: 15px; font-weight: 600; color: var(--ba-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ta-rank-name em { font-style: normal; font-size: 12px; font-weight: 500; color: var(--ba-up); }
+.ta-rank-sq { display: flex; gap: 2px; margin-top: 4px; }
+.ta-rank-sq i { width: 9px; height: 9px; border-radius: 2px; }
+.ta-rank-sq i.w { background: var(--ba-up); } .ta-rank-sq i.l { background: var(--ba-down); }
+.ta-rank li > b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ta-rank li > b.up { color: var(--ba-up); } .ta-rank li > b.dn { color: var(--ba-down); }
+.ta-board .td-cta { margin-top: 4px; }
+.lm-rankbox { margin-top: 24px; text-align: right; }
+.lm-rank-head { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.lm-rank-head > div { padding: 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.045); border: 1px solid var(--g-line); }
+.lm-rank-head b { display: block; margin: 2px 0; font-family: var(--ba-serif); font-size: 26px; color: var(--g-text); }
+.lm-rank-head small { font-size: 12px; color: var(--g-text2); }
+.ta-rank.dark li { border-bottom-color: var(--g-line); }
+.ta-rank.dark li.me { background: rgb(69 192 138 / .1); }
+.ta-rank.dark .ta-rank-av { background: rgba(255, 255, 255, 0.07); }
+.ta-rank.dark .ta-rank-n { color: var(--g-text2); }
+.ta-rank.dark .ta-rank-name { color: var(--g-text); }
+.ta-rank.dark .ta-rank-name em { color: var(--g-up); }
+.ta-rank.dark .ta-rank-sq i.w { background: var(--g-up); } .ta-rank.dark .ta-rank-sq i.l { background: var(--g-dn); }
+.ta-rank.dark li > b.up { color: var(--g-up); } .ta-rank.dark li > b.dn { color: var(--g-dn); }
 
 @keyframes lm-stage-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
 @keyframes lm-shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-7px); } 40%, 60% { transform: translateX(7px); } }
