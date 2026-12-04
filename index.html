@@ -29294,40 +29294,20 @@ function taStartClock() {
   }
 })();
 </script>
-<style id="design-b-layer">
+<style id="design-ba-layer">
 /* ============================================================
-   DESIGN B — "Fintech" layer
-   Deep-green hero, soft white cards, mint accent, Rubik type.
-   Loaded last so it wins over older styles. Logic is untouched.
+   DESIGN BA — "קו המגמה בצבעי השטר"
+   Structure from the trend-line direction (no cards, one rail,
+   thin numerals), colours and type from Bank of Israel notes
+   (green-grey paper, deep blue ink, red serial, David for titles).
+   Loaded last. Starts with what it kept from design B.
    ============================================================ */
-:root {
-  --bg-base: #f3f5f4;
-  --bg-elevated: #ffffff;
-  --bg-glass: rgba(255, 255, 255, 0.78);
-  --text-primary: #10201b;
-  --text-secondary: #4d5f58;
-  --text-tertiary: #7f8f89;
-  --accent: #0f7a5c;
-  --accent-soft: rgba(15, 122, 92, 0.08);
-  --accent-glow: rgba(15, 122, 92, 0.18);
-  --success: #0f9d6b;
-  --danger: #e0474c;
-  --border: rgba(16, 32, 27, 0.07);
-  --border-strong: rgba(16, 32, 27, 0.13);
-  --font-sans: 'Rubik', 'Heebo', -apple-system, system-ui, sans-serif;
-  --font-mono: 'Rubik', 'Heebo', -apple-system, system-ui, sans-serif;
-  --shadow-sm: 0 1px 2px rgba(16, 32, 27, 0.06);
-  --shadow-md: 0 6px 18px rgba(16, 32, 27, 0.07);
-  --shadow-lg: 0 16px 40px rgba(16, 32, 27, 0.12);
-
-  --b-hero-1: #0f3b33;
-  --b-hero-2: #0a2621;
-  --b-mint: #6ef0be;
-  --b-on-hero: #eafff7;
-  --b-card-radius: 18px;
-  --b-ctl-radius: 12px;
-  --b-act-ic-bg: #e3f6ef;
-}
+/* ---- Inherited from design B ------------------------------------
+   The rules of the earlier "Fintech" layer that this layer still
+   builds on: dark-mode tokens, the page banner, pills, popups, posts
+   and more. They come first, so every rule below still wins.
+   Measured rule by rule: the rest of that layer had no effect.
+   ------------------------------------------------------------------ */
 :root[data-theme="dark"] {
   --bg-base: #0b1311;
   --bg-elevated: #14201c;
@@ -29350,92 +29330,13 @@ function taStartClock() {
   --b-act-ic-bg: rgba(63, 209, 161, 0.12);
   color-scheme: dark;
 }
-
-body {
-  font-family: var(--font-sans);
-  font-variant-numeric: tabular-nums;
-  background: var(--bg-base);
-  color: var(--text-primary);
-}
-
 /* ---------- Header ---------- */
-.header, [data-theme="dark"] .header {
-  background: var(--b-hero-1);
-  box-shadow: none;
-}
 .header-brand { font-weight: 600; letter-spacing: 0; }
 .notif-bell-btn { border-radius: 50% !important; }
-
 /* ---------- Hero card ---------- */
-.b-hero {
-  background: linear-gradient(160deg, var(--b-hero-1) 0%, var(--b-hero-2) 100%);
-  color: var(--b-on-hero);
-  border-radius: 24px;
-  padding: 18px 18px 16px;
-  margin-bottom: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  box-shadow: var(--shadow-md);
-}
-.b-hero-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.b-hero-avatar { font-size: 24px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.08); display: grid; place-items: center; overflow: hidden; flex-shrink: 0; }
-.b-hero-greet { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
-.b-hero-greet > span { font-size: 14px; font-weight: 500; }
-.b-hero-greet small { font-size: 11px; opacity: 0.6; }
-.b-hero-label { font-size: 12px; opacity: 0.65; }
-.b-hero-value { font-size: 36px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; direction: ltr; text-align: right; }
-.b-hero-pill {
-  align-self: flex-start;
-  margin-top: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 4px 10px;
-  border-radius: 99px;
-  background: rgba(110, 240, 190, 0.16);
-  color: var(--b-mint);
-}
-.b-hero-pill.dn { background: rgba(255, 120, 124, 0.16); color: #ff9a9d; }
-.b-hero-chart { position: relative; margin: 12px -4px 4px; }
-.b-hero-chart svg { display: block; width: 100%; height: 84px; overflow: visible; }
-.b-chart-line { fill: none; stroke: var(--b-mint); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.b-chart-line.dn { stroke: #ff9a9d; }
-.b-chart-line.flat { stroke: rgba(234, 255, 247, 0.25); stroke-dasharray: 4 5; }
-.b-chart-stop1 { stop-color: var(--b-mint); stop-opacity: 0.22; }
-.b-chart-stop1.dn { stop-color: #ff9a9d; }
-.b-chart-stop2 { stop-color: var(--b-mint); stop-opacity: 0; }
-.b-chart-dot { fill: var(--b-mint); }
-.b-chart-dot.dn { fill: #ff9a9d; }
-.b-hero-chart-note { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; opacity: 0.6; pointer-events: none; }
-.b-hero-chart-note:empty { display: none; }
-.b-hero-ranges { display: flex; gap: 4px; margin-top: 4px; }
-.b-hero-ranges button {
-  font: inherit; font-size: 11px; color: var(--b-on-hero); opacity: 0.7;
-  background: none; border: 0; padding: 4px 11px; border-radius: 99px; cursor: pointer;
-}
-.b-hero-ranges button.on { background: var(--b-mint); color: var(--b-hero-2); opacity: 1; font-weight: 600; }
 .b-hero-ranges button:focus-visible { outline: 2px solid var(--b-mint); outline-offset: 2px; }
-.b-hero-stats {
-  display: grid; grid-template-columns: repeat(3, 1fr);
-  margin-top: 12px; padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-.b-hero-stats div { display: flex; flex-direction: column; gap: 2px; text-align: center; }
-.b-hero-stats div + div { border-inline-start: 1px solid rgba(255, 255, 255, 0.08); }
-.b-hero-stats span { font-size: 11px; opacity: 0.6; }
-.b-hero-stats b { font-size: 15px; font-weight: 600; }
-
 /* ---------- Quick actions ---------- */
-.b-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-.b-act {
-  background: var(--bg-elevated); border: 0; border-radius: 16px;
-  padding: 12px 4px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px;
-  font: inherit; font-size: 11px; font-weight: 500; color: var(--text-primary);
-  box-shadow: var(--shadow-sm); cursor: pointer;
-}
-.b-act-ic { width: 36px; height: 36px; border-radius: 12px; background: var(--b-act-ic-bg); color: var(--accent); display: grid; place-items: center; font-style: normal; }
 .b-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
 /* ---------- Cards everywhere (inline-styled blocks + .card) ---------- */
 .main [style*="background:var(--bg-elevated)"][style*="border:1px solid var(--border)"][style*="border-radius:4px"],
 .main [style*="background:var(--bg-elevated)"][style*="border:1px solid var(--border)"][style*="border-radius:6px"],
@@ -29447,125 +29348,51 @@ body {
 }
 [data-theme="dark"] .main [style*="background:var(--bg-elevated)"][style*="border:1px solid var(--border)"],
 [data-theme="dark"] .card { border-color: var(--border) !important; }
-.main button[style*="border-radius:4px"],
-.main input[style*="border-radius:4px"],
-.main select[style*="border-radius:4px"] { border-radius: var(--b-ctl-radius) !important; }
-#market-ticker { border-radius: var(--b-card-radius) !important; border-color: transparent !important; box-shadow: var(--shadow-sm); }
 #daily-tip { border-left-width: 1px !important; border-left-color: transparent !important; }
-.edu-banner { border-radius: 14px; }
-.modal, .simple-popup-box { border-radius: 22px !important; }
 .skeleton { border-radius: 12px; }
-
 /* ---------- Bottom nav ---------- */
-.bottom-nav {
-  /* Solid, no backdrop blur: iOS Safari lets a fixed element with
-     backdrop-filter drift during momentum scrolling */
-  background: var(--bg-elevated);
-  border-top: 1px solid var(--border);
-  box-shadow: 0 -1px 12px rgba(16, 32, 27, 0.05);
-}
-[data-theme="dark"] .bottom-nav { background: var(--bg-elevated); border-top-color: var(--border); }
 .bottom-nav-item { font-weight: 500; }
 .bottom-nav-item.active { color: var(--accent); font-weight: 600; }
-.bottom-nav-item.active::after { display: none; }
 .bottom-nav-icon { padding: 0 14px; border-radius: 99px; transition: background 0.15s; }
-.bottom-nav-item.active .bottom-nav-icon { background: var(--accent-soft); }
-.bottom-nav-compose-fab {
-  background: linear-gradient(160deg, var(--b-hero-1) 0%, var(--accent) 100%);
-  border-radius: 16px;
-  box-shadow: 0 6px 16px rgba(15, 59, 51, 0.35);
-}
 .bottom-nav-compose:active .bottom-nav-compose-fab { box-shadow: 0 2px 8px rgba(15, 59, 51, 0.3); }
-
 /* ---------- Login ---------- */
-.login-screen { background: linear-gradient(170deg, var(--b-hero-1) 0%, #06140f 100%); }
 .login-screen::before { background: radial-gradient(ellipse, rgba(110, 240, 190, 0.10) 0%, transparent 60%); }
 .login-screen::after { background: radial-gradient(ellipse, rgba(63, 209, 161, 0.06) 0%, transparent 60%); }
-.login-box { border-radius: 24px; background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.08); }
-.login-input { border-radius: 14px; }
 .login-input:focus { border-color: rgba(110, 240, 190, 0.5); box-shadow: 0 0 0 3px rgba(110, 240, 190, 0.12); }
-.login-btn { border-radius: 14px; background: var(--b-mint); color: #0a2621; }
 .login-btn:hover { box-shadow: 0 8px 24px rgba(110, 240, 190, 0.25); }
-.login-btn.secondary { background: transparent; color: rgba(255, 255, 255, 0.7); }
 .login-remember { display: flex; align-items: center; gap: 8px; margin: 2px 2px 12px; font-size: 13px; color: rgba(255, 255, 255, 0.7); cursor: pointer; }
 .login-remember input { width: 18px; height: 18px; accent-color: var(--b-mint); margin: 0; }
-
 @media (prefers-reduced-motion: reduce) {
   .b-act, .b-hero-ranges button { transition: none; }
 }
-
-/* ============================================================
-   DESIGN B — step 2: market, all-stocks and stock page
-   ============================================================ */
 /* Page banner (top of inner pages) and arena banners: green hero */
-.page-banner,
-.page-banner.green, .page-banner.orange, .page-banner.purple, .page-banner.blue,
-[data-theme="dark"] .page-banner,
-[data-theme="dark"] .page-banner.green, [data-theme="dark"] .page-banner.orange,
-[data-theme="dark"] .page-banner.purple, [data-theme="dark"] .page-banner.blue,
-.comp-arena-banner,
-.main [style*="background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%)"] {
-  background: linear-gradient(160deg, var(--b-hero-1) 0%, var(--b-hero-2) 100%) !important;
-  border-radius: 20px !important;
-  border: 0 !important;
-}
 .page-banner-icon { color: var(--b-mint); }
-.page-title { color: var(--b-on-hero); font-weight: 600; font-size: 16px; }
-.page-subtitle { color: rgba(234, 255, 247, 0.6); }
 .page-back-btn { border-radius: 50%; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; background: rgba(255, 255, 255, 0.1); border-color: transparent; color: var(--b-on-hero); }
-.main [style*="background:#f59e0b;color:#0f172a"] { background: var(--b-mint) !important; color: var(--b-hero-2) !important; border-radius: 99px !important; }
-
 /* Filter + sector chips: pills */
 .sort-btn { border-radius: 99px; font-weight: 500; }
-.sort-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 [data-theme="dark"] .sort-btn { background: var(--bg-elevated); border-color: var(--border); color: var(--text-secondary); }
-[data-theme="dark"] .sort-btn.active { background: var(--accent); border-color: var(--accent); color: #0a2621; }
 .main .sort-btn[style*="139,92,246"], .main .sort-btn[style*="139, 92, 246"] { background: var(--accent-soft) !important; color: var(--accent) !important; border-color: transparent !important; }
 .sector-tag { border-radius: 99px; border-color: var(--border); }
 .sector-tag.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 [data-theme="dark"] .sector-tag.active { color: #0a2621; }
-
 /* Screener and stock cards */
-.screener-panel { border-radius: var(--b-card-radius); border-color: transparent; box-shadow: var(--shadow-sm); }
-[data-theme="dark"] .screener-panel { border-color: var(--border); }
-.screener-input, .screener-select { border-radius: var(--b-ctl-radius); }
 .screener-btn { border-radius: 99px; }
 .card-change { border-radius: 99px; }
 .card-change.up { color: var(--success); background: rgba(15, 157, 107, 0.1); }
 .card-change.down { color: var(--danger); background: rgba(224, 71, 76, 0.1); }
-
 /* Stock page hero */
-.sp-hero {
-  background: linear-gradient(160deg, var(--b-hero-1) 0%, var(--b-hero-2) 100%);
-  border-radius: 24px;
-  border-bottom: 0;
-  padding: 22px 18px;
-  box-shadow: var(--shadow-md);
-}
 .sp-hero-badge { background: rgba(255, 255, 255, 0.1); color: var(--b-on-hero); border-radius: 99px; padding: 3px 10px; letter-spacing: 0.04em; }
-.sp-hero-price { color: var(--b-on-hero); font-weight: 600; font-size: 38px; }
-.sp-hero.up .sp-hero-change { color: var(--b-mint) !important; }
-.sp-hero.down .sp-hero-change { color: #ff9a9d !important; }
-
 /* Action buttons under the hero */
-.sp-actions { gap: 8px; }
 .sp-action { border-radius: 14px; border-color: transparent; box-shadow: var(--shadow-sm); font-weight: 500; padding: 10px 8px; color: var(--text-secondary); }
-.sp-action.active { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
-[data-theme="dark"] .sp-action { border-color: var(--border); }
-
 /* Sections, stats, range tabs */
 .sp-section { border-radius: var(--b-card-radius); border-color: transparent; box-shadow: var(--shadow-sm); padding: 16px; margin-bottom: 10px; }
-[data-theme="dark"] .sp-section { border-color: var(--border); }
 .sp-section-title { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
-.sp-stats { border-radius: 14px; }
 .sp-stat-label { text-transform: none; letter-spacing: 0; font-size: 11px; font-weight: 500; }
 .sp-chart-tabs { border: 0; gap: 4px; background: var(--bg-base); border-radius: 99px; padding: 3px; }
 .sp-tab { border: 0 !important; border-radius: 99px; background: transparent; font-weight: 500; }
 .sp-tab.active { background: var(--b-hero-1); color: var(--b-on-hero); font-weight: 600; }
-[data-theme="dark"] .sp-tab.active { background: var(--accent); color: #0a2621; }
 .sp-tab:hover:not(.active) { background: transparent; color: var(--text-primary); }
 .sp-section [style*="background:var(--bg-base)"][style*="border-radius:4px"] { border-radius: 12px !important; }
-
 /* "Hold this stock for real?" card */
 .main [style*="rgba(16,185,129,0.08),rgba(6,182,212"] {
   background: var(--bg-elevated) !important;
@@ -29575,58 +29402,27 @@ body {
   background: var(--b-hero-1) !important; border-radius: 99px !important; box-shadow: none !important;
 }
 [data-theme="dark"] .main button[style*="linear-gradient(135deg,#10b981,#06b6d4)"] { background: var(--accent) !important; color: #0a2621 !important; }
-
 /* AI explanation card */
 .sp-ai-section { border-radius: var(--b-card-radius); border: 0; border-inline-start: 0; box-shadow: var(--shadow-sm); }
 [data-theme="dark"] .sp-ai-section { border: 1px solid var(--border); }
 .sp-ai-badge { background: var(--accent-soft); color: var(--accent); border-radius: 99px; }
-.sp-ai-button { background: linear-gradient(160deg, var(--b-hero-1) 0%, var(--accent) 100%); border-radius: 14px; box-shadow: none; }
 .sp-ai-response { border-radius: 14px; }
-
 /* Hide the search/filter card when all of its rows are hidden */
 #stocks-filter-card:not(:has(> div:not([style*="display:none"]):not([style*="display: none"]))) { display: none; }
-
-/* Sticky tabs on the stock page */
-.sp-sticky-tab.active { color: var(--accent); }
-
-/* ============================================================
-   DESIGN B — step 3: portfolio and trade journal
-   ============================================================ */
 /* Holdings list: one rounded card with soft dividers */
-.portfolio-compact { border: 0; border-radius: 20px; box-shadow: var(--shadow-sm); }
-[data-theme="dark"] .portfolio-compact { border: 1px solid var(--border); }
 .portfolio-item { border-bottom: 1px solid var(--border); }
 .portfolio-item-header { padding: 14px 18px; }
 .portfolio-item-name { font-weight: 600; }
 .portfolio-item-quantity-label { text-transform: none; font-weight: 500; }
 .portfolio-item-profit { font-weight: 600; }
 .portfolio-item-details { border-top-color: var(--border); }
-.portfolio-action-btn { border-radius: 99px; }
-.portfolio-sell-btn { background: var(--b-hero-1); }
 .portfolio-sell-btn:hover { background: var(--accent); }
-
-[data-theme="dark"] .glossary-box, [data-theme="dark"] .simple-popup-box { background: var(--bg-elevated); }
-
-/* ============================================================
-   DESIGN B — step 4: community, feed and composer
-   ============================================================ */
 /* The empty .main above the community view kept its bottom padding */
 body:has(#community-view[style*="display: block"]) .main { display: none; }
-
 /* Tabs: segmented pill bar */
-.community-tabs {
-  background: var(--bg-base);
-  border-bottom: 0;
-  padding: 10px 12px;
-  padding-top: max(10px, env(safe-area-inset-top, 0px));
-  gap: 4px;
-}
 .community-tab { padding: 8px 6px; border-radius: 99px; font-weight: 500; }
 .community-tab.active { background: var(--b-hero-1); color: var(--b-on-hero); font-weight: 600; }
 .community-tab.active::after { display: none; }
-[data-theme="dark"] .community-tab.active { background: var(--accent); color: #0a2621; }
-#community-content { padding: 4px 12px 24px; }
-
 /* Posts: separate rounded cards */
 .feed-post-v2 {
   border-bottom: 0;
@@ -29635,7 +29431,6 @@ body:has(#community-view[style*="display: block"]) .main { display: none; }
   padding: 16px;
   box-shadow: var(--shadow-sm);
 }
-[data-theme="dark"] .feed-post-v2 { border: 1px solid var(--border); }
 .feed-post-v2:active { background: var(--bg-elevated); }
 .feed-post-v2-avatar { background: var(--accent-soft); border: 0; }
 .feed-post-v2-name { font-weight: 600; }
@@ -29650,28 +29445,12 @@ body:has(#community-view[style*="display: block"]) .main { display: none; }
 [data-theme="dark"] .feed-post-v2-trade-icon { background: var(--accent); color: #0a2621; }
 .feed-action-v2 { border-radius: 99px; }
 .feed-action-v2.liked { color: var(--danger); }
-.feed-action-v2-icon svg { display: block; }
-.reaction-chip { border-radius: 99px; }
 .reaction-chip.mine { background: var(--accent-soft); border-color: transparent; }
 .feed-empty-v2-btn { border-radius: 99px; }
 .feed-skeleton { border-radius: 20px; margin-bottom: 10px; border-bottom: 0; }
-
 /* Composer sheet */
 .compose-overlay { background: rgba(6, 20, 15, 0.55); }
-.compose-modal { border-radius: 24px 24px 0 0; }
-.compose-publish { border-radius: 99px; background: var(--b-hero-1); }
-[data-theme="dark"] .compose-publish { background: var(--accent); color: #0a2621; }
-.compose-publish:disabled { background: var(--accent-soft); color: var(--text-tertiary); }
 .compose-textarea:focus { box-shadow: none; }
-.budget-sticky-summary { background: linear-gradient(160deg, var(--b-hero-1) 0%, var(--b-hero-2) 100%); border-radius: 20px; box-shadow: var(--shadow-md); }
-.budget-income-section { background: linear-gradient(160deg, var(--b-hero-1) 0%, var(--accent) 140%) !important; }
-.budget-income-input { border-radius: 14px; }
-.budget-section { border-radius: 18px; border-color: transparent; box-shadow: var(--shadow-sm); }
-[data-theme="dark"] .budget-section { border-color: var(--border); }
-
-/* ============================================================
-   DESIGN B — step 5: profile, settings and popups
-   ============================================================ */
 /* Leftover blue/purple and navy gradients set inline across the app */
 [style*="linear-gradient(135deg,#0ea5e9"], [style*="linear-gradient(135deg, #0ea5e9"],
 [style*="linear-gradient(135deg,#8b5cf6 0%,#6366f1"] {
@@ -29682,40 +29461,26 @@ body:has(#community-view[style*="display: block"]) .main { display: none; }
 [style*="linear-gradient(135deg,#1e293b"], [style*="linear-gradient(135deg, #1e293b"] {
   background: linear-gradient(160deg, var(--b-hero-1) 0%, var(--b-hero-2) 100%) !important;
 }
-button[style*="linear-gradient(135deg,#0ea5e9"], button[style*="linear-gradient(135deg, #0ea5e9"] { border-radius: 99px !important; }
 [data-theme="dark"] button[style*="linear-gradient(135deg,#0ea5e9"] { background: var(--accent) !important; color: #0a2621 !important; }
 /* Soft blue-purple tinted promo cards (e.g. investor quiz) */
 .main [style*="linear-gradient(135deg,rgba(14,165,233,0.06),rgba(139,92,246"] {
   background: var(--bg-elevated) !important;
   border: 0 !important; border-radius: var(--b-card-radius) !important; box-shadow: var(--shadow-sm);
 }
-
-/* Settings list rows */
-.main button[style*="border-bottom:1px solid var(--border)"][style*="width:100%"] { font-weight: 500; }
-
 /* Simple popups (buy / sell / rename) */
 .simple-popup-input { border-radius: 14px; border-width: 1px; }
 .simple-popup-input:focus { border-color: var(--accent); }
 .simple-popup-btn { border-radius: 14px; font-weight: 600; }
-.simple-popup-btn.primary { background: var(--b-hero-1); }
 .simple-popup-btn.primary:hover { background: var(--accent); }
-[data-theme="dark"] .simple-popup-btn.primary { background: var(--accent); color: #0a2621; }
 .simple-popup-box .sort-btn[style*="flex:1"] { border-radius: 99px; }
-
 /* Another user's profile modal */
 .user-profile-overlay { background: rgba(6, 20, 15, 0.55) !important; }
-.user-profile-modal { border: 0; border-radius: 24px; box-shadow: var(--shadow-lg); }
 .user-profile-hero { background: linear-gradient(160deg, var(--b-hero-1) 0%, var(--b-hero-2) 100%); border-radius: 24px 24px 0 0; }
 .up-follow-btn { background: var(--b-mint); color: var(--b-hero-2); box-shadow: none; border-radius: 99px; font-weight: 600; }
 .up-follow-btn.following { background: rgba(255, 255, 255, 0.12); color: var(--b-on-hero); border: 0; }
-
 /* Notifications panel */
-.notif-panel { border-left: 0; border-radius: 24px 0 0 24px; box-shadow: var(--shadow-lg); }
-.notif-header { background: var(--bg-elevated); }
 .notif-item { border-radius: 16px; margin: 6px 10px; background: var(--bg-elevated); border-bottom: 0; }
-.notif-item.unread { background: var(--accent-soft); }
 .notif-item-icon { border-radius: 12px; }
-
 /* Section headers inside profile cards (tinted bar + uppercase label) */
 [style*="text-transform:uppercase;letter-spacing:0.08em;border-bottom:1px solid var(--border)"] {
   background: transparent !important;
@@ -29727,14 +29492,9 @@ button[style*="linear-gradient(135deg,#0ea5e9"], button[style*="linear-gradient(
 [style*="rgba(14,165,233,0.04),rgba(139,92,246,0.04)"] {
   background: var(--bg-elevated) !important; border-color: transparent !important;
 }
-
-/* ============================================================
-   LAYOUT A — navigation, sub-tabs, learn hub
-   ============================================================ */
 /* Bottom nav: five equal tabs */
 .bottom-nav-item { flex: 1; padding: 6px 2px; min-width: 0; }
 .bottom-nav-label { white-space: nowrap; }
-
 /* Profile avatar in the top header */
 .header-avatar {
   width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; flex-shrink: 0;
@@ -29745,7 +29505,6 @@ button[style*="linear-gradient(135deg,#0ea5e9"], button[style*="linear-gradient(
 .page-banner-avatar[hidden] { display: none; }
 #portfolio-real-holdings-wrap { margin-top: 12px; }
 .header-avatar:focus-visible { outline: 2px solid var(--b-mint); outline-offset: 2px; }
-
 /* Sub-tabs under a page banner (שוק / התיק / קהילה) */
 .section-tabs {
   display: flex; gap: 4px; margin: 10px 0 12px; padding: 4px;
@@ -29760,58 +29519,11 @@ button[style*="linear-gradient(135deg,#0ea5e9"], button[style*="linear-gradient(
   cursor: pointer; white-space: nowrap;
 }
 .section-tab.active { background: var(--b-hero-1); color: var(--b-on-hero); font-weight: 600; }
-[data-theme="dark"] .section-tab.active { background: var(--accent); color: #0a2621; }
 .section-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-/* Hero link to the full portfolio */
-.b-hero-link {
-  align-self: flex-start; margin-top: 8px; border: 0; background: rgba(110, 240, 190, 0.14);
-  color: var(--b-mint); font: inherit; font-size: 12px; font-weight: 500;
-  padding: 5px 12px; border-radius: 99px; cursor: pointer;
-}
-
 /* "Next learning step" card (home + learn hub) */
-.home-learn {
-  width: 100%; display: flex; align-items: center; gap: 12px; text-align: right;
-  background: var(--bg-elevated); border: 0; border-radius: 18px; padding: 14px;
-  box-shadow: var(--shadow-sm); font: inherit; color: var(--text-primary); cursor: pointer; margin-bottom: 12px;
-}
-[data-theme="dark"] .home-learn { border: 1px solid var(--border); }
-.home-learn-ic { width: 42px; height: 42px; border-radius: 14px; background: var(--b-act-ic-bg); color: var(--accent); display: grid; place-items: center; flex-shrink: 0; }
-.home-learn-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.home-learn-txt b { font-size: 14px; font-weight: 600; }
-.home-learn-txt small { font-size: 12px; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-learn-cta { font-size: 12px; font-weight: 600; color: var(--accent); flex-shrink: 0; }
 .learn-bar { display: block; height: 5px; border-radius: 99px; background: var(--accent-soft); overflow: hidden; margin-top: 6px; }
 .learn-bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
 .learn-bar.big { height: 8px; }
-
-/* Learn hub */
-.learn-progress {
-  background: linear-gradient(160deg, var(--b-hero-1) 0%, var(--b-hero-2) 100%); color: var(--b-on-hero);
-  border-radius: 22px; padding: 18px; margin-bottom: 12px; box-shadow: var(--shadow-md);
-}
-.learn-progress-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; opacity: 0.9; }
-.learn-progress-top b { font-size: 28px; font-weight: 600; opacity: 1; }
-.learn-progress .learn-bar { background: rgba(255, 255, 255, 0.12); }
-.learn-progress .learn-bar i { background: var(--b-mint); }
-.learn-progress-stats { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
-.learn-progress-stats div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.learn-progress-stats div + div { border-inline-start: 1px solid rgba(255, 255, 255, 0.08); }
-.learn-progress-stats b { font-size: 16px; font-weight: 600; }
-.learn-progress-stats span { font-size: 11px; opacity: 0.65; }
-.learn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.learn-tile {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: right;
-  background: var(--bg-elevated); border: 0; border-radius: 18px; padding: 16px 14px;
-  box-shadow: var(--shadow-sm); font: inherit; color: var(--text-primary); cursor: pointer; min-width: 0;
-}
-[data-theme="dark"] .learn-tile { border: 1px solid var(--border); }
-.learn-tile-ic { width: 40px; height: 40px; border-radius: 13px; background: var(--b-act-ic-bg); color: var(--accent); display: grid; place-items: center; margin-bottom: 6px; }
-.learn-tile b { font-size: 14px; font-weight: 600; }
-.learn-tile small { font-size: 12px; color: var(--text-tertiary); }
-.learn-tile .learn-bar { width: 100%; }
-
 /* Compose button lives inside the community tab now */
 .community-fab {
   position: fixed; z-index: 99998;
@@ -29823,7 +29535,6 @@ button[style*="linear-gradient(135deg,#0ea5e9"], button[style*="linear-gradient(
 }
 .community-fab:active { transform: scale(0.94); }
 .community-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-
 /* Competition: top-3 portfolios */
 .comp-top-portfolios { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .comp-tp-card {
@@ -29831,7 +29542,6 @@ button[style*="linear-gradient(135deg,#0ea5e9"], button[style*="linear-gradient(
   background: var(--bg-elevated); border: 0; border-radius: 18px; padding: 14px;
   box-shadow: var(--shadow-sm); font: inherit; color: var(--text-primary); cursor: pointer;
 }
-[data-theme="dark"] .comp-tp-card { border: 1px solid var(--border); }
 .comp-tp-head { display: flex; align-items: center; gap: 8px; }
 .comp-tp-medal { font-size: 20px; }
 .comp-tp-who { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -29850,16 +29560,8 @@ button[style*="linear-gradient(135deg,#0ea5e9"], button[style*="linear-gradient(
 .comp-you-card { background: var(--bg-elevated) !important; border: 1.5px solid var(--accent) !important; border-radius: 18px !important; box-shadow: var(--shadow-sm); }
 .comp-progress-fill { background: var(--accent) !important; }
 .comp-progress-track { background: var(--accent-soft) !important; border-radius: 99px; }
-</style>
 
-<style id="design-ba-layer">
-/* ============================================================
-   DESIGN BA — "קו המגמה בצבעי השטר"
-   Structure from the trend-line direction (no cards, one rail,
-   thin numerals), colours and type from Bank of Israel notes
-   (green-grey paper, deep blue ink, red serial, David for titles).
-   Loaded last; overrides design B through its tokens.
-   ============================================================ */
+/* ---- The banknote layer itself ---- */
 :root {
   --ba-paper: #e9efe8;
   --ba-paper-2: #dfe7dd;
