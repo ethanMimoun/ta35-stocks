@@ -63,6 +63,26 @@ await t('s2 other writes', no(B.doc('leaderboard_s2/alice').set({returnPercent:9
 await t('s2 crown by other', ok(B.doc('leaderboard_s2/alice').update({crownDays:1})));
 await t('s2 query', ok(B.collection('leaderboard_s2').orderBy('returnPercent','desc').limit(10).get()));
 await t('state season2', ok(A.doc('leaderboard_state/season2').set({topUserId:'alice', crownDays:1, crownStartDate:'d', lastCheckDate:'d', topDisplayName:'a'})));
+// daily game scores ("שוק חי")
+{
+  const D = 'daily_lm/2026-12-04/scores/';
+  const good = { userId:'alice', name:'alice', avatar:'🦊', diff:2.9, ret:2.7, idx:-0.2, squares:'wlwwlwll', stars:2, at: FV.serverTimestamp() };
+  await t('daily spoof uid', no(A.doc(D+'alice').set({ ...good, userId:'bob' })));
+  await t('daily for someone else', no(A.doc(D+'bob').set({ ...good, userId:'bob' })));
+  await t('daily extra field', no(A.doc(D+'alice').set({ ...good, admin:true })));
+  await t('daily bad squares', no(A.doc(D+'alice').set({ ...good, squares:'wwww' })));
+  await t('daily diff out of range', no(A.doc(D+'alice').set({ ...good, diff: 500 })));
+  await t('daily stars not int', no(A.doc(D+'alice').set({ ...good, stars: 2.5 })));
+  await t('daily client time', no(A.doc(D+'alice').set({ ...good, at: new Date() })));
+  await t('daily bad date', no(A.doc('daily_lm/today/scores/alice').set(good)));
+  await t('daily own create', ok(A.doc(D+'alice').set(good)));
+  await t('daily no overwrite', no(A.doc(D+'alice').set({ ...good, diff: 9 })));
+  await t('daily no update', no(A.doc(D+'alice').update({ diff: 9 })));
+  await t('daily no delete', no(A.doc(D+'alice').delete()));
+  await t('daily read friend', ok(B.doc(D+'alice').get()));
+  await t('daily top query', ok(B.collection('daily_lm/2026-12-04/scores').orderBy('diff','desc').limit(20).get()));
+  await t('daily anon read', no(anon.doc(D+'alice').get()));
+}
 // posts
 await t('post create', ok(A.collection('stock_posts').add({userId:'alice', content:'a', likes:[], likeCount:0})));
 await t('post spoof', no(A.collection('stock_posts').add({userId:'bob', content:'a'})));
