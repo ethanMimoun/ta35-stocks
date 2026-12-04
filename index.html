@@ -16463,7 +16463,7 @@ function goBack() {
   }
   // אם בסימולטור — אם במשחק, חזור לתפריט. אם בתפריט, חזור הביתה
   else if (simulatorView && simulatorView.style.display === 'block') {
-    if (tg && tg.round > 0) {
+    if ((tg && tg.round > 0) || (typeof lm !== 'undefined' && lm)) {
       renderSimulatorMenu();
     } else {
       goToDashboard();
@@ -18849,119 +18849,8 @@ function tgIsUnlocked(difficulty) {
   return false;
 }
 
-// ======== MAIN MENU ========
-async function renderSimulatorMenu() {
-  const c = document.getElementById('simulator-content');
-  if (!c) return;
+// The Trader Academy hub (renderSimulatorMenu) lives with the "שוק חי" game below.
 
-  // Load user stats first
-  if (!tgUserStats) {
-    c.innerHTML = '<div class="tg" style="text-align:center;padding:40px"><div style="color:var(--text-tertiary)">⏳ טוען...</div></div>';
-    await tgLoadUserStats();
-  }
-
-  const stats = tgUserStats || { completedLevels: {}, badges: [], totalCorrect: 0, bestScores: {}, attempts: {} };
-  const totalLevelsCompleted = Object.values(stats.completedLevels).filter(l => l.completed).length;
-  const earnedBadges = stats.badges || [];
-
-  let levelCards = '';
-  Object.entries(TG_UNLOCK_REQUIREMENTS).forEach(([diff, info]) => {
-    const unlocked = tgIsUnlocked(diff);
-    const levelData = stats.completedLevels[diff];
-    const best = stats.bestScores[diff];
-    const attempts = stats.attempts[diff] || 0;
-
-    if (!unlocked) {
-      levelCards += `
-        <div style="background:#0f172a;border:2px solid #1e293b;border-radius:14px;padding:18px;cursor:not-allowed;opacity:0.55;text-align:right;position:relative">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-            <span style="font-size:24px;filter:grayscale(1)">${info.name.split(' ')[0]}</span>
-            <span style="font-size:16px;font-weight:800;color:#64748b">${info.name.split(' ').slice(1).join(' ')}</span>
-            <span style="margin-right:auto;font-size:18px">🔒</span>
-          </div>
-          <div style="font-size:12px;color:#64748b;margin-bottom:4px">${info.desc}</div>
-          <div style="font-size:10px;color:#475569;margin-top:4px">${info.unlockMsg}</div>
-        </div>
-      `;
-    } else {
-      const completedBadge = levelData?.completed ? `<span style="background:rgba(16,185,129,0.15);color:#10b981;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700">✓ הושלם</span>` : '';
-      const bestBadge = best ? `<span style="background:rgba(245,158,11,0.1);color:#f59e0b;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700">🏆 ₪${best.toLocaleString('he-IL')}</span>` : '';
-      const accuracyBadge = levelData?.total ? `<span style="background:rgba(14,165,233,0.1);color:#38bdf8;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700">${levelData.correct}/${levelData.total}</span>` : '';
-
-      levelCards += `
-        <div onclick="tgStart('${diff}')" style="background:#111827;border:2px solid #1e293b;border-radius:14px;padding:18px;cursor:pointer;transition:all 0.2s;border-right:4px solid ${info.color};text-align:right" onmouseover="this.style.borderColor='${info.color}'" onmouseout="this.style.borderColor='#1e293b'">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap">
-            <span style="font-size:24px">${info.name.split(' ')[0]}</span>
-            <span style="font-size:16px;font-weight:800;color:${info.color}">${info.name.split(' ').slice(1).join(' ')}</span>
-            ${completedBadge}
-            ${accuracyBadge}
-          </div>
-          <div style="font-size:12px;color:#94a3b8">${info.desc}</div>
-          <div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap">
-            <span style="font-size:10px;color:#475569">💰 הון התחלתי: ₪${info.cash.toLocaleString('he-IL')}</span>
-            ${attempts > 0 ? `<span style="font-size:10px;color:#475569">• ניסיונות: ${attempts}</span>` : ''}
-            ${bestBadge}
-          </div>
-        </div>
-      `;
-    }
-  });
-
-  // Badges section
-  const allBadgeKeys = Object.keys(TG_BADGES);
-  const badgesHtml = allBadgeKeys.map(key => {
-    const b = TG_BADGES[key];
-    const earned = earnedBadges.includes(key);
-    return `
-      <div style="background:${earned ? 'rgba(251,191,36,0.08)' : '#0f172a'};border:1px solid ${earned ? 'rgba(251,191,36,0.3)' : '#1e293b'};border-radius:8px;padding:10px;text-align:center;transition:all 0.2s;${earned ? '' : 'opacity:0.4'}">
-        <div style="font-size:22px;margin-bottom:4px;${earned ? '' : 'filter:grayscale(1)'}">${b.icon}</div>
-        <div style="font-size:10px;font-weight:800;color:${earned ? '#fbbf24' : '#64748b'};margin-bottom:2px">${b.name}</div>
-        <div style="font-size:9px;color:${earned ? '#94a3b8' : '#475569'};line-height:1.3">${b.desc}</div>
-      </div>
-    `;
-  }).join('');
-
-  c.innerHTML = `<div class="tg">
-    <div style="text-align:center;margin-bottom:20px">
-      <div style="font-size:56px;margin-bottom:12px;filter:drop-shadow(0 0 24px rgba(14,165,233,0.6))">🎓</div>
-      <div class="tg-title">TRADER ACADEMY PRO</div>
-      <div class="tg-sub">מסלול לימוד מובנה ב-4 רמות · 36 תרחישים<br>כל החלטה מלמדת - על השוק ועל עצמך</div>
-    </div>
-
-    ${stats.totalCorrect > 0 ? `
-      <div style="background:rgba(14,165,233,0.05);border:1px solid rgba(14,165,233,0.15);border-radius:8px;padding:14px;margin-bottom:16px">
-        <div style="font-size:10px;font-weight:800;color:#64748b;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px">הסטטיסטיקה שלך</div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
-          <div style="text-align:center">
-            <div style="font-size:22px;font-weight:800;color:#10b981;font-family:var(--font-mono)">${stats.totalCorrect}</div>
-            <div style="font-size:10px;color:#64748b">תשובות נכונות</div>
-          </div>
-          <div style="text-align:center">
-            <div style="font-size:22px;font-weight:800;color:#0ea5e9;font-family:var(--font-mono)">${totalLevelsCompleted}/4</div>
-            <div style="font-size:10px;color:#64748b">רמות שהושלמו</div>
-          </div>
-          <div style="text-align:center">
-            <div style="font-size:22px;font-weight:800;color:#fbbf24;font-family:var(--font-mono)">${earnedBadges.length}/${allBadgeKeys.length}</div>
-            <div style="font-size:10px;color:#64748b">תגים</div>
-          </div>
-        </div>
-      </div>
-    ` : ''}
-
-    <div style="max-width:500px;margin:0 auto;display:flex;flex-direction:column;gap:10px;margin-bottom:20px">
-      ${levelCards}
-    </div>
-
-    <div style="margin-top:24px">
-      <div style="font-size:11px;font-weight:800;color:#64748b;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:10px;text-align:center">🏅 תגים והישגים</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;max-width:600px;margin:0 auto">
-        ${badgesHtml}
-      </div>
-    </div>
-  </div>`;
-}
-
-// ======== GAME START ========
 function tgStart(difficulty) {
   if (!tgIsUnlocked(difficulty)) {
     showToast('🔒 רמה זו נעולה - השלם את הרמה הקודמת', 'info');
@@ -29046,6 +28935,623 @@ console.log('[dashboard-holdings] summary card loaded');
 
 <script>
 /* ============================================================
+   TRADER ACADEMY — "שוק חי"
+   A small market game: 8 months, one headline per month. The
+   player splits the portfolio between six baskets, then the month
+   plays out day by day on a live chart. Some months stop half-way
+   with a decision under pressure (panic, FOMO, a rumour). The goal
+   is to beat the index. A daily edition uses the date as its seed,
+   so everyone plays the same months on the same day.
+   Everything here is made up for learning; no real prices.
+   ============================================================ */
+const LM_ASSETS = [
+  { k: 'tech', name: 'הייטק', icon: '💻', vol: 1.5 },
+  { k: 'banks', name: 'בנקים', icon: '🏦', vol: 1.0 },
+  { k: 'defense', name: 'ביטחון', icon: '🛡️', vol: 1.2 },
+  { k: 'realestate', name: 'נדל"ן', icon: '🏢', vol: 1.1 },
+  { k: 'bonds', name: 'אג"ח ממשלתי', icon: '📜', vol: 0.3 },
+  { k: 'gold', name: 'זהב', icon: '🥇', vol: 0.8 }
+];
+const LM_STOCKS = ['tech', 'banks', 'defense', 'realestate'];
+const LM_INDEX = { tech: 30, banks: 30, defense: 15, realestate: 25, bonds: 0, gold: 0 };
+const LM_PRESETS = [
+  ['כמו המדד', Object.assign({}, LM_INDEX)],
+  ['שמרני', { tech: 10, banks: 20, defense: 10, realestate: 10, bonds: 30, gold: 20 }],
+  ['אגרסיבי', { tech: 50, banks: 20, defense: 20, realestate: 10, bonds: 0, gold: 0 }]
+];
+const LM_MONTHS = 8, LM_DAYS = 20, LM_START = 100000;
+const LM_MONTH_NAMES = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+
+// fx: asset -> end-of-month % change, or knots [[t, %], ...] for a path shape.
+// alert: a stop in the middle of the month. act 'hold' | 'cash' (sell all
+// shares) | { buy: weights, amount: share of the portfolio to move }.
+const LM_EVENTS = [
+  { id: 'rate_up', tag: 'ריבית', title: 'הבנק המרכזי מעלה ריבית ב-0.5%',
+    story: 'האינפלציה לא יורדת, והבנק המרכזי מקשיח את המדיניות. הלוואות ומשכנתאות מתייקרות מהחודש.',
+    fx: { tech: -6, banks: 4, defense: 0, realestate: -7, bonds: -2, gold: -1 },
+    lesson: 'ריבית גבוהה מייקרת את הכסף. נדל"ן והייטק, שתלויים באשראי ובצמיחה עתידית, נפגעים. הבנקים מרוויחים מפער הריבית.' },
+  { id: 'rate_down', tag: 'ריבית', title: 'הבנק המרכזי מוריד ריבית',
+    story: 'הכלכלה מאטה, והבנק המרכזי מוריד את הריבית כדי לעודד אותה.',
+    fx: { tech: 7, banks: -2, defense: 1, realestate: 6, bonds: 3, gold: 1 },
+    lesson: 'כסף זול דוחף את המניות שתלויות בצמיחה ובאשראי. אג"ח קיימות עולות, כי הריבית שהן משלמות נעשית אטרקטיבית יותר.' },
+  { id: 'security', tag: 'ביטחון', title: 'מתיחות ביטחונית בגבול הצפון',
+    story: 'דיווחים על הסלמה. המסחר נפתח בירידות חדות ובמחזורים גבוהים.',
+    fx: { tech: [[0.3, -9], [1, -2]], banks: [[0.3, -8], [1, -1]], defense: [[0.3, 6], [1, 9]], realestate: [[0.3, -7], [1, -2]], bonds: 1, gold: [[0.3, 4], [1, 5]] },
+    alert: { at: 0.3, title: 'המסך אדום', text: 'מניות הבנקים וההייטק צנחו כמעט 9% בשבוע. בקבוצת הווטסאפ כולם כותבים שהם מוכרים.',
+      choices: [
+        { label: 'להחזיק לפי התוכנית', act: 'hold', good: true, verdict: 'החזקת מעמד. עד סוף החודש השוק מחק את רוב הירידה.' },
+        { label: 'למכור את כל המניות ולעבור למזומן', act: 'cash', good: false, verdict: 'מכרת קרוב לשפל. הירידה הפכה להפסד סופי, והשוק התאושש בלעדיך.' }
+      ] },
+    lesson: 'ירידות שנובעות מפחד רגעי נוטות להתאושש. מי שמכר בשפל כבר לא שם כשזה קורה.' },
+  { id: 'panic', tag: 'עולם', title: 'פאניקה בשווקים בעולם',
+    story: 'קרן גידור גדולה קרסה בחו"ל. המדדים בעולם צוללים, והפחד מגיע גם לתל אביב.',
+    fx: { tech: [[0.4, -13], [1, 1]], banks: [[0.4, -11], [1, 0]], defense: [[0.4, -8], [1, 1]], realestate: [[0.4, -10], [1, -1]], bonds: [[0.4, 2], [1, 2]], gold: [[0.4, 4], [1, 3]] },
+    alert: { at: 0.4, title: 'השוק בירידה של 11%', text: 'זה החודש הגרוע ביותר מזה שנים. הכותרות מדברות על "קריסה".',
+      choices: [
+        { label: 'להחזיק לפי התוכנית', act: 'hold', good: true, verdict: 'החזקת. השוק חזר כמעט לנקודת ההתחלה.' },
+        { label: 'למכור את כל המניות', act: 'cash', good: false, verdict: 'מכרת בשפל ונעלת את ההפסד. השוק חזר למעלה בלעדיך.' },
+        { label: 'לקנות מניות בזול עם 20% מהתיק', act: { buy: { tech: 30, banks: 30, defense: 15, realestate: 25 }, amount: 0.2 }, good: true, verdict: 'קנית כשכולם מכרו, וההתאוששות הגדילה את הרווח שלך.' }
+      ] },
+    lesson: '"תהיה פחדן כשכולם חמדנים, וחמדן כשכולם פוחדים." קשה לעשות את זה ברגע האמת, ולכן כדאי להחליט מראש מה עושים בירידה.' },
+  { id: 'bank_reports', tag: 'דוחות', title: 'הבנקים מפרסמים דוחות חזקים',
+    story: 'רווח שיא בכל הבנקים הגדולים, והם מעלים את הדיבידנד.',
+    fx: { tech: 1, banks: 8, defense: 1, realestate: 1, bonds: 0, gold: 0 },
+    lesson: 'דוחות כספיים מזיזים סקטור שלם. רווח שיא בבנקים מעלה אותם, אבל לא בהכרח את שאר השוק.' },
+  { id: 'ai_hype', tag: 'הייפ', title: 'טירוף הבינה המלאכותית',
+    story: 'כל חברת טכנולוגיה מכריזה על "מוצר AI". המניות טסות, והחדשות לא מדברות על שום דבר אחר.',
+    fx: { tech: [[0.5, 16], [1, -5]], banks: 1, defense: 0, realestate: 0, bonds: 0, gold: -1 },
+    alert: { at: 0.5, title: 'הייטק +16% בשבועיים', text: 'חברים שלך מתהדרים ברווחים. נראה שזה רק מתחיל.',
+      choices: [
+        { label: 'להכניס עוד 25% מהתיק להייטק', act: { buy: { tech: 100 }, amount: 0.25 }, good: false, verdict: 'קנית בשיא. כשההתלהבות נגמרה, ההייטק ירד כמעט 20% מהשיא.' },
+        { label: 'להישאר בתוכנית', act: 'hold', good: true, verdict: 'לא נגררת. ההתלהבות נגמרה וההייטק סיים את החודש בירידה.' }
+      ] },
+    lesson: 'FOMO, הפחד לפספס, גורם לקנות אחרי שהמחיר כבר עלה. כשכולם כבר בפנים, נשארו מעט קונים חדשים שידחפו את המחיר.' },
+  { id: 'inflation', tag: 'מאקרו', title: 'האינפלציה מפתיעה כלפי מעלה',
+    story: 'המחירים עלו בחודש האחרון יותר מכל התחזיות.',
+    fx: { tech: -4, banks: 2, defense: 0, realestate: 2, bonds: -4, gold: 6 },
+    lesson: 'אינפלציה שוחקת את הערך של תשלומים קבועים, ולכן אג"ח רגילות נפגעות. זהב ונכסים ממשיים נחשבים הגנה.' },
+  { id: 'recession', tag: 'מאקרו', title: 'סימנים ראשונים למיתון',
+    story: 'נתוני התעסוקה נחלשים, והצריכה הפרטית יורדת שלושה חודשים ברצף.',
+    fx: { tech: -6, banks: -5, defense: -1, realestate: -6, bonds: 4, gold: 3 },
+    lesson: 'בהאטה כלכלית משקיעים עוברים לנכסים בטוחים. אג"ח ממשלתיות וזהב מרוויחים, ומניות שתלויות בצריכה נפגעות.' },
+  { id: 'rumor', tag: 'שמועה', title: 'שמועה בטלגרם',
+    story: 'בערוץ טלגרם עם 80 אלף עוקבים נכתב שחברת נדל"ן גדולה עומדת להירכש בפרמיה ענקית.',
+    fx: { tech: 0, banks: 1, defense: 0, realestate: [[0.3, 7], [1, -4]], bonds: 0, gold: 0 },
+    alert: { at: 0.3, title: 'נדל"ן +7% בשלושה ימים', text: 'השמועה מתפשטת. עוד לא הייתה שום הודעה רשמית.',
+      choices: [
+        { label: 'להכניס 25% מהתיק לנדל"ן', act: { buy: { realestate: 100 }, amount: 0.25 }, good: false, verdict: 'השמועה התבררה כלא נכונה, והמניות ירדו מתחת לנקודת ההתחלה.' },
+        { label: 'לחכות להודעה רשמית', act: 'hold', good: true, verdict: 'חיכית. ההודעה הרשמית לא הגיעה, והמחיר חזר למטה.' }
+      ] },
+    lesson: 'שמועות ברשתות הן לפעמים ניסיון "לנפח ולזרוק" (pump & dump). לפני שקונים בגלל שמועה, כדאי לשאול: מי מרוויח מזה שאני מאמין לה?' },
+  { id: 'defense_deal', tag: 'ביטחון', title: 'עסקת ייצוא ביטחוני ענקית',
+    story: 'נחתם הסכם ייצוא גדול של מערכות הגנה למדינה באירופה.',
+    fx: { tech: 1, banks: 1, defense: 9, realestate: 0, bonds: 0, gold: 0 },
+    lesson: 'חוזה גדול מגדיל את ההכנסות הצפויות של כל הסקטור. השוק מגיב לציפיות, לא רק לרווחים של היום.' },
+  { id: 'quiet', tag: 'שגרה', title: 'חודש שקט',
+    story: 'אין חדשות דרמטיות. המסחר דליל, וכולם בחופש.',
+    fx: { tech: 2, banks: 1, defense: 1, realestate: 1, bonds: 0.3, gold: 0 },
+    lesson: 'רוב החודשים בבורסה משעממים. לאורך זמן, רוב התשואה מגיעה מלהישאר בשוק בחודשים כאלה, לא מתזמון מבריק.' },
+  { id: 'strong_shekel', tag: 'מט"ח', title: 'השקל מתחזק מול הדולר',
+    story: 'השקל בשיא של שנים. לנוסעים לחו"ל זה מצוין, ליצואנים פחות.',
+    fx: { tech: -4, banks: 1, defense: -2, realestate: 1, bonds: 0.5, gold: -3 },
+    lesson: 'חברות הייטק וביטחון מוכרות בדולרים ומשלמות משכורות בשקלים. שקל חזק מקטין את הרווח שלהן.' },
+  { id: 'elections', tag: 'פוליטיקה', title: 'הממשלה התפרקה: הולכים לבחירות',
+    story: 'חוסר ודאות פוליטי. אף אחד לא יודע מה תהיה המדיניות הכלכלית בעוד חצי שנה.',
+    fx: { tech: [[0.5, -5], [1, 1]], banks: [[0.5, -6], [1, 0]], defense: 0, realestate: [[0.5, -4], [1, 0]], bonds: 0.5, gold: 1 },
+    alert: { at: 0.5, title: 'עוד שבוע של ירידות', text: 'השוק מגיב לכל סקר. הפרשנים מזהירים מ"משבר חוקתי".',
+      choices: [
+        { label: 'להחזיק לפי התוכנית', act: 'hold', good: true, verdict: 'החזקת. כשהכותרות נרגעו, השוק חזר.' },
+        { label: 'למכור את כל המניות', act: 'cash', good: false, verdict: 'יצאת בשפל, והשוק חזר כשהכותרות נרגעו.' }
+      ] },
+    lesson: 'שווקים לא אוהבים חוסר ודאות, אבל ההשפעה של חוסר ודאות פוליטי היא בדרך כלל קצרה.' },
+  { id: 'ipo', tag: 'הנפקה', title: 'הנפקה חמה בתל אביב',
+    story: 'סטארט-אפ ישראלי מצליח מונפק בבורסה, והביקוש גדול פי עשרה מההיצע.',
+    fx: { tech: 4, banks: 1, defense: 0, realestate: 0, bonds: 0, gold: 0 },
+    lesson: 'הנפקה מוצלחת מושכת כסף ותשומת לב לסקטור כולו.' },
+  { id: 'housing', tag: 'נדל"ן', title: 'שיא בלקיחת משכנתאות',
+    story: 'זוגות צעירים ממהרים לקנות דירה לפני שהמחירים יעלו עוד.',
+    fx: { tech: 0, banks: 3, defense: 0, realestate: 6, bonds: -1, gold: 0 },
+    lesson: 'כשנלקחות הרבה משכנתאות, מרוויחות גם חברות הנדל"ן וגם הבנקים שנותנים את ההלוואות.' },
+  { id: 'inflation_down', tag: 'מאקרו', title: 'האינפלציה נרגעת',
+    story: 'מדד המחירים יצא נמוך מהצפוי, בפעם השנייה ברצף.',
+    fx: { tech: 5, banks: 1, defense: 1, realestate: 4, bonds: 3, gold: -2 },
+    lesson: 'כשהאינפלציה נרגעת, השוק מתחיל לצפות להורדת ריבית, עוד לפני שהיא קורית.' }
+];
+
+let lm = null;          // the running game
+let lmTimer = null;
+
+function lmHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function lmRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function lmGauss(rnd) { const u = Math.max(rnd(), 1e-9), v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function lmToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function lmMoney(v) { return '₪' + Math.round(v).toLocaleString('he-IL'); }
+// Isolated left-to-right, so the sign stays in front of the number in RTL text
+function lmPct(v, digits = 1) { const a = Math.abs(v).toFixed(digits); return '\u2066' + (Number(a) === 0 ? '' : v > 0 ? '+' : '−') + a + '%\u2069'; }
+function lmReduced() { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+
+// The day-by-day multiplier of one asset over one month (LM_DAYS + 1 points)
+function lmPath(spec, vol, rnd) {
+  const knots = [[0, 0]].concat(Array.isArray(spec) ? spec : [[1, spec]]);
+  const at = t => { for (let i = 1; i < knots.length; i++) { if (t <= knots[i][0]) { const [t0, v0] = knots[i - 1], [t1, v1] = knots[i]; return v0 + (v1 - v0) * (t - t0) / (t1 - t0); } } return knots[knots.length - 1][1]; };
+  const walk = [0];
+  for (let d = 1; d <= LM_DAYS; d++) walk.push(walk[d - 1] + lmGauss(rnd) * vol * 0.55);
+  const endNoise = lmGauss(rnd) * vol * 0.7;
+  const out = [];
+  for (let d = 0; d <= LM_DAYS; d++) {
+    const t = d / LM_DAYS;
+    out.push(1 + (at(t) + walk[d] - t * walk[LM_DAYS] + t * endNoise) / 100);
+  }
+  return out;
+}
+
+function lmStart(mode) {
+  const today = lmToday();
+  const seedStr = mode === 'daily' ? 'daily-' + today : 'free-' + Date.now() + Math.random();
+  const rnd = lmRng(lmHash(seedStr));
+  // Pick 8 months: at least two stops under pressure, one in the first three
+  const deck = LM_EVENTS.slice();
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  let months = deck.slice(0, LM_MONTHS);
+  const rest = deck.slice(LM_MONTHS);
+  while (months.filter(e => e.alert).length < 2) {
+    const inIdx = months.findIndex(e => !e.alert), outIdx = rest.findIndex(e => e.alert);
+    if (inIdx < 0 || outIdx < 0) break;
+    [months[inIdx], rest[outIdx]] = [rest[outIdx], months[inIdx]];
+  }
+  if (!months.slice(0, 3).some(e => e.alert)) {
+    const a = months.findIndex(e => e.alert);
+    [months[1], months[a]] = [months[a], months[1]];
+  }
+  const startMonth = Math.floor(rnd() * 12);
+  lm = {
+    mode, date: today, months, month: 0, startMonth,
+    paths: months.map(ev => Object.fromEntries(LM_ASSETS.map(a => [a.k, lmPath(ev.fx[a.k] || 0, a.vol, rnd)]))),
+    weights: Object.assign({}, LM_INDEX),
+    value: LM_START, index: LM_START,
+    series: [[LM_START, LM_START]],   // [portfolio, index] per day
+    peak: LM_START, maxDrawdown: 0,
+    decisions: [], log: [], done: false
+  };
+  lmShowBrief();
+}
+
+function lmContainer() { return document.getElementById('simulator-content'); }
+function lmStop() { if (lmTimer) { clearTimeout(lmTimer); lmTimer = null; } }
+
+// Header shared by every game screen: the months as a short route
+function lmTop() {
+  const ret = (lm.value / LM_START - 1) * 100, idx = (lm.index / LM_START - 1) * 100;
+  return `
+    <div class="lm-top">
+      <div class="lm-top-row">
+        <span class="lm-top-label">${lm.mode === 'daily' ? 'המשחק היומי' : 'משחק חופשי'} · חודש ${Math.min(lm.month + 1, LM_MONTHS)} מתוך ${LM_MONTHS}</span>
+        <button type="button" class="lm-quit" onclick="lmQuit()">יציאה</button>
+      </div>
+      <ol class="lm-months" aria-hidden="true">
+        ${lm.months.map((ev, i) => `<li class="${i < lm.month ? 'done' : i === lm.month ? 'now' : ''}"></li>`).join('')}
+      </ol>
+      <div class="lm-score">
+        <div><span class="lm-k">התיק שלך</span><b id="lm-val">${lmMoney(lm.value)}</b><span id="lm-ret" class="${ret >= 0 ? 'up' : 'dn'}">${lmPct(ret)}</span></div>
+        <div><span class="lm-k">המדד</span><b id="lm-idx">${lmMoney(lm.index)}</b><span id="lm-idx-ret" class="${idx >= 0 ? 'up' : 'dn'}">${lmPct(idx)}</span></div>
+      </div>
+    </div>`;
+}
+
+function lmQuit() {
+  lmStop();
+  lm = null;
+  renderSimulatorMenu();
+}
+
+// ---- Before the month: read the headline, split the portfolio ----
+function lmShowBrief() {
+  const c = lmContainer(); if (!c || !lm) return;
+  const ev = lm.months[lm.month];
+  const monthName = LM_MONTH_NAMES[(lm.startMonth + lm.month) % 12];
+  c.innerHTML = `
+    <section class="lm" aria-label="שוק חי">
+      ${lmTop()}
+      <article class="lm-news">
+        <span class="lm-news-tag">${monthName} · ${escapeHtml(ev.tag)}</span>
+        <h2 class="lm-news-title">${escapeHtml(ev.title)}</h2>
+        <p class="lm-news-story">${escapeHtml(ev.story)}</p>
+      </article>
+      <div class="lm-alloc">
+        <div class="lm-alloc-head">
+          <h3>איך לחלק את התיק החודש?</h3>
+          <div class="lm-presets">${LM_PRESETS.map(([n], i) => `<button type="button" onclick="lmPreset(${i})">${n}</button>`).join('')}</div>
+        </div>
+        <div id="lm-rows">${lmAllocRows()}</div>
+        <p class="lm-note">המדד מחזיק 30% הייטק, 30% בנקים, 25% נדל"ן ו-15% ביטחון. כדי לנצח אותו צריך לחשוב אחרת, אבל לא כל שינוי הוא שיפור.</p>
+      </div>
+      <button type="button" class="lm-go" onclick="lmRun()">להריץ את ${monthName} ▶</button>
+    </section>`;
+  if (typeof scrollToTop === 'function') scrollToTop();
+}
+
+function lmAllocRows() {
+  const used = LM_ASSETS.reduce((s, a) => s + lm.weights[a.k], 0);
+  const cash = 100 - used;
+  return LM_ASSETS.map(a => {
+    const w = lm.weights[a.k];
+    return `
+      <div class="lm-row">
+        <span class="lm-row-name"><i aria-hidden="true">${a.icon}</i>${a.name}</span>
+        <span class="lm-row-bar"><i style="width:${w}%"></i></span>
+        <span class="lm-step">
+          <button type="button" aria-label="פחות ${a.name}" onclick="lmStep('${a.k}',-10)" ${w <= 0 ? 'disabled' : ''}>−</button>
+          <b>${w}%</b>
+          <button type="button" aria-label="יותר ${a.name}" onclick="lmStep('${a.k}',10)" ${cash <= 0 ? 'disabled' : ''}>+</button>
+        </span>
+      </div>`;
+  }).join('') + `
+      <div class="lm-row lm-row-cash">
+        <span class="lm-row-name"><i aria-hidden="true">💵</i>מזומן</span>
+        <span class="lm-row-bar"><i style="width:${cash}%"></i></span>
+        <span class="lm-step"><b>${cash}%</b></span>
+      </div>`;
+}
+
+function lmStep(k, d) {
+  if (!lm) return;
+  const used = LM_ASSETS.reduce((s, a) => s + lm.weights[a.k], 0);
+  const next = lm.weights[k] + d;
+  if (next < 0 || (d > 0 && used + d > 100)) return;
+  lm.weights[k] = next;
+  const rows = document.getElementById('lm-rows');
+  if (rows) rows.innerHTML = lmAllocRows();
+}
+function lmPreset(i) {
+  if (!lm) return;
+  lm.weights = Object.assign({}, LM_PRESETS[i][1]);
+  const rows = document.getElementById('lm-rows');
+  if (rows) rows.innerHTML = lmAllocRows();
+}
+
+// ---- The month itself: a live chart, day by day ----
+function lmRun() {
+  const c = lmContainer(); if (!c || !lm) return;
+  const ev = lm.months[lm.month];
+  const path = lm.paths[lm.month];
+  // Units are "shekels at the start of the month"; value on day d = units * path[d]
+  const units = { cash: lm.value * (100 - LM_ASSETS.reduce((s, a) => s + lm.weights[a.k], 0)) / 100 };
+  LM_ASSETS.forEach(a => { units[a.k] = lm.value * lm.weights[a.k] / 100; });
+  const idxUnits = {}; LM_ASSETS.forEach(a => { idxUnits[a.k] = lm.index * LM_INDEX[a.k] / 100; });
+  lm.run = { day: 0, units, idxUnits, startValue: lm.value, startIndex: lm.index, alertDay: ev.alert ? Math.round(ev.alert.at * LM_DAYS) : -1, choice: null, fast: lmReduced() };
+
+  c.innerHTML = `
+    <section class="lm lm-live" aria-label="שוק חי">
+      ${lmTop()}
+      <div class="lm-live-head"><span class="lm-news-tag">${escapeHtml(ev.tag)}</span><b>${escapeHtml(ev.title)}</b></div>
+      <div class="lm-chart"><canvas id="lm-canvas" aria-label="גרף התיק מול המדד"></canvas>
+        <div class="lm-legend"><span class="me">התיק שלך</span><span class="ix">המדד</span></div>
+      </div>
+      <div class="lm-tickers" id="lm-tickers">
+        ${LM_ASSETS.map(a => `<div class="lm-tk${lm.weights[a.k] ? ' held' : ''}"><span>${a.icon} ${a.name}</span><b id="lm-tk-${a.k}">0.0%</b></div>`).join('')}
+      </div>
+      <div class="lm-day"><span id="lm-day">יום 1 מתוך ${LM_DAYS}</span><button type="button" onclick="lm && lm.run && (lm.run.fast = true)">⏩ להריץ מהר</button></div>
+      <div id="lm-alert"></div>
+    </section>`;
+  lmDrawChart();
+  lmTick();
+}
+
+function lmValueAt(run, d) {
+  const path = lm.paths[lm.month];
+  let v = run.units.cash, ix = 0;
+  LM_ASSETS.forEach(a => { v += run.units[a.k] * path[a.k][d]; ix += run.idxUnits[a.k] * path[a.k][d]; });
+  return [v, ix];
+}
+
+function lmTick() {
+  if (!lm || !lm.run) return;
+  const run = lm.run;
+  if (!document.getElementById('lm-canvas')) { lmStop(); return; } // left the screen
+  run.day++;
+  const d = run.day;
+  const [v, ix] = lmValueAt(run, d);
+  lm.value = v; lm.index = ix;
+  lm.series.push([v, ix]);
+  lm.peak = Math.max(lm.peak, v);
+  lm.maxDrawdown = Math.max(lm.maxDrawdown, (lm.peak - v) / lm.peak * 100);
+  lmUpdateLive();
+  if (d === run.alertDay && !run.choice) { lmShowAlert(); return; }
+  if (d >= LM_DAYS) { lmTimer = setTimeout(lmMonthEnd, run.fast ? 150 : 600); return; }
+  lmTimer = setTimeout(lmTick, run.fast ? 25 : 170);
+}
+
+function lmUpdateLive() {
+  const run = lm.run, path = lm.paths[lm.month];
+  const ret = (lm.value / LM_START - 1) * 100, idx = (lm.index / LM_START - 1) * 100;
+  const set = (id, txt, cls) => { const el = document.getElementById(id); if (el) { el.textContent = txt; if (cls !== undefined) el.className = cls; } };
+  set('lm-val', lmMoney(lm.value)); set('lm-ret', lmPct(ret), ret >= 0 ? 'up' : 'dn');
+  set('lm-idx', lmMoney(lm.index)); set('lm-idx-ret', lmPct(idx), idx >= 0 ? 'up' : 'dn');
+  set('lm-day', `יום ${Math.min(run.day, LM_DAYS)} מתוך ${LM_DAYS}`);
+  LM_ASSETS.forEach(a => { const p = (path[a.k][run.day] - 1) * 100; set('lm-tk-' + a.k, lmPct(p), p >= 0 ? 'up' : 'dn'); });
+  lmDrawChart();
+}
+
+function lmDrawChart() {
+  const cv = document.getElementById('lm-canvas'); if (!cv || !lm) return;
+  const r = cv.getBoundingClientRect(); if (!r.width) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, r.width, r.height);
+  const css = getComputedStyle(document.documentElement);
+  const ink2 = css.getPropertyValue('--ba-ink-2').trim() || '#5a7282';
+  const rule = css.getPropertyValue('--ba-rule').trim() || 'rgba(0,0,0,.15)';
+  const up = css.getPropertyValue('--ba-up').trim() || '#24744f';
+  const dn = css.getPropertyValue('--ba-down').trim() || '#a8342b';
+  // While a month plays, zoom in on that month; afterwards show the whole game
+  const live = !!lm.run;
+  const from = live ? lm.month * LM_DAYS : 0;
+  const total = live ? LM_DAYS : LM_MONTHS * LM_DAYS;
+  const s = lm.series.slice(from);
+  const base = live ? s[0][0] : LM_START;
+  const vals = s.flat().concat([base]);
+  let min = Math.min(...vals), max = Math.max(...vals);
+  const pad = (max - min) * 0.12 || LM_START * 0.02; min -= pad; max += pad;
+  const W = r.width, H = r.height, L = 4, R = W - 4;
+  // RTL: time runs from right to left, like the rest of the app's routes
+  const x = i => R - (i / total) * (R - L);
+  const y = v => H - 6 - ((v - min) / (max - min)) * (H - 12);
+  ctx.lineWidth = 1; ctx.strokeStyle = rule;
+  const step = live ? 5 : LM_DAYS; // weeks while live, months at the end
+  for (let i = step; i < total; i += step) { const xx = x(i); ctx.beginPath(); ctx.moveTo(xx, 0); ctx.lineTo(xx, H); ctx.stroke(); }
+  ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(L, y(base)); ctx.lineTo(R, y(base)); ctx.stroke(); ctx.setLineDash([]);
+  const line = (k, color, width, dash) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath(); s.forEach((p, i) => { i ? ctx.lineTo(x(i), y(p[k])) : ctx.moveTo(x(i), y(p[k])); }); ctx.stroke(); ctx.setLineDash([]);
+  };
+  line(1, ink2, 1.5, [4, 3]);
+  const last = s[s.length - 1];
+  line(0, last[0] >= last[1] ? up : dn, 2.4);
+  ctx.fillStyle = last[0] >= last[1] ? up : dn;
+  ctx.beginPath(); ctx.arc(x(s.length - 1), y(last[0]), 4, 0, Math.PI * 2); ctx.fill();
+}
+
+// ---- A stop under pressure ----
+function lmShowAlert() {
+  const ev = lm.months[lm.month], al = ev.alert;
+  const box = document.getElementById('lm-alert'); if (!box) return;
+  const SECS = 8;
+  box.innerHTML = `
+    <div class="lm-alert" role="alertdialog" aria-labelledby="lm-alert-t">
+      <span class="lm-alert-kicker">עצירה · החלטה עכשיו</span>
+      <h3 id="lm-alert-t">${escapeHtml(al.title)}</h3>
+      <p>${escapeHtml(al.text)}</p>
+      <div class="lm-alert-choices">
+        ${al.choices.map((ch, i) => `<button type="button" onclick="lmDecide(${i})">${escapeHtml(ch.label)}</button>`).join('')}
+      </div>
+      <span class="lm-timer"><i style="animation-duration:${SECS}s"></i></span>
+      <small>אם לא תחליט/י תוך ${SECS} שניות, התיק נשאר כמו שהוא.</small>
+    </div>`;
+  try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) {}
+  // Keep the chart in view above the sheet
+  const liveEl = document.querySelector('.lm-live');
+  if (liveEl) liveEl.classList.add('has-alert');
+  const head = document.querySelector('.lm-live-head');
+  if (head) head.scrollIntoView({ block: 'start', behavior: lmReduced() ? 'auto' : 'smooth' });
+  const holdIdx = Math.max(0, al.choices.findIndex(ch => ch.act === 'hold'));
+  lmTimer = setTimeout(() => lmDecide(holdIdx, true), SECS * 1000);
+}
+
+function lmDecide(i, timedOut) {
+  if (!lm || !lm.run || lm.run.choice) return;
+  lmStop();
+  const run = lm.run, ev = lm.months[lm.month], ch = ev.alert.choices[i];
+  const path = lm.paths[lm.month], d = run.day;
+  run.choice = ch;
+  if (ch.act === 'cash') {
+    LM_STOCKS.forEach(k => { run.units.cash += run.units[k] * path[k][d]; run.units[k] = 0; });
+  } else if (ch.act && ch.act.buy) {
+    // Move a share of the portfolio into the named baskets: from cash first, then evenly from the rest
+    let need = lm.value * ch.act.amount;
+    const fromCash = Math.min(need, run.units.cash); run.units.cash -= fromCash; let rest = need - fromCash;
+    const others = LM_ASSETS.filter(a => !ch.act.buy[a.k]);
+    const othersVal = others.reduce((s, a) => s + run.units[a.k] * path[a.k][d], 0);
+    if (rest > 0 && othersVal > 0) {
+      const take = Math.min(1, rest / othersVal);
+      others.forEach(a => { run.units[a.k] *= (1 - take); });
+      need = fromCash + Math.min(rest, othersVal);
+    } else need = fromCash;
+    const wSum = Object.values(ch.act.buy).reduce((s, w) => s + w, 0);
+    Object.entries(ch.act.buy).forEach(([k, w]) => { run.units[k] += need * (w / wSum) / path[k][d]; });
+  }
+  lm.decisions.push({ month: lm.month, event: ev.id, label: ch.label, good: !!ch.good, verdict: ch.verdict, act: typeof ch.act === 'string' ? ch.act : 'buy', timedOut: !!timedOut });
+  const box = document.getElementById('lm-alert');
+  if (box) box.innerHTML = `<div class="lm-alert lm-alert-done"><span class="lm-alert-kicker">${timedOut ? 'הזמן נגמר' : 'החלטת'}</span><b>${escapeHtml(ch.label)}</b></div>`;
+  lmTimer = setTimeout(() => { if (box) box.innerHTML = ''; const le = document.querySelector('.lm-live'); if (le) le.classList.remove('has-alert'); lmTick(); }, 700);
+}
+
+// ---- End of month: what happened and why ----
+function lmMonthEnd() {
+  const c = lmContainer(); if (!c || !lm || !lm.run) return;
+  const run = lm.run, ev = lm.months[lm.month], path = lm.paths[lm.month];
+  const myM = (lm.value / run.startValue - 1) * 100, ixM = (lm.index / run.startIndex - 1) * 100;
+  lm.log.push({ id: ev.id, my: myM, ix: ixM });
+  const moves = LM_ASSETS.map(a => ({ a, p: (path[a.k][LM_DAYS] - 1) * 100 })).sort((p, q) => q.p - p.p);
+  const maxAbs = Math.max(...moves.map(m => Math.abs(m.p)), 1);
+  lm.month++;
+  const last = lm.month >= LM_MONTHS;
+  const beat = myM >= ixM;
+  c.innerHTML = `
+    <section class="lm" aria-label="סיכום החודש">
+      ${lmTop()}
+      <div class="lm-verdict ${beat ? 'up' : 'dn'}">
+        <span class="lm-k">החודש שלך</span>
+        <b>${lmPct(myM)}</b>
+        <span>המדד: ${lmPct(ixM)} · ${beat ? 'ניצחת את המדד החודש' : 'המדד ניצח החודש'}</span>
+      </div>
+      ${run.choice ? `<p class="lm-choice-verdict"><b>${escapeHtml(run.choice.label)}.</b> ${escapeHtml(run.choice.verdict)}</p>` : ''}
+      <div class="lm-moves">
+        ${moves.map(m => `
+          <div class="lm-move ${m.p >= 0 ? 'up' : 'dn'}${lm.weights[m.a.k] ? ' held' : ''}">
+            <span>${m.a.icon} ${m.a.name}</span>
+            <span class="lm-move-bar"><i style="width:${Math.abs(m.p) / maxAbs * 100}%"></i></span>
+            <b>${lmPct(m.p)}</b>
+          </div>`).join('')}
+      </div>
+      <div class="lm-lesson"><span class="lm-k">למה זה קרה</span><p>${escapeHtml(ev.lesson)}</p></div>
+      <button type="button" class="lm-go" onclick="${last ? 'lmFinal()' : 'lmShowBrief()'}">${last ? 'לתוצאה הסופית' : 'לחודש הבא'}</button>
+    </section>`;
+  lm.run = null;
+  if (typeof scrollToTop === 'function') scrollToTop();
+}
+
+// ---- The result ----
+async function lmFinal() {
+  const c = lmContainer(); if (!c || !lm) return;
+  lm.done = true;
+  const ret = (lm.value / LM_START - 1) * 100, idx = (lm.index / LM_START - 1) * 100, diff = ret - idx;
+  const panicked = lm.decisions.some(d => !d.good);
+  const stars = (ret > 0 ? 1 : 0) + (diff > 0 ? 1 : 0) + (diff >= 3 && !panicked ? 1 : 0);
+  const title = diff >= 6 ? 'מנהל/ת קרן' : diff >= 3 ? 'משקיע/ה חד/ה' : diff >= 0 ? 'ניצחת את השוק' : diff >= -3 ? 'כמעט' : 'השוק לימד אותך משהו';
+  const best = lm.log.reduce((a, b) => (b.my - b.ix > a.my - a.ix ? b : a));
+  const worst = lm.log.reduce((a, b) => (b.my - b.ix < a.my - a.ix ? b : a));
+  const evTitle = id => (LM_EVENTS.find(e => e.id === id) || {}).title || '';
+
+  // Save: personal best, plays, and the daily result (first finish of the day counts)
+  if (!tgUserStats) { try { await tgLoadUserStats(); } catch (e) {} }
+  let dailyNote = '';
+  if (tgUserStats) {
+    const L = tgUserStats.live || (tgUserStats.live = { plays: 0, best: null, daily: {}, streak: 0, lastDaily: null });
+    L.plays = (L.plays || 0) + 1;
+    if (L.best === null || L.best === undefined || diff > L.best) L.best = Math.round(diff * 10) / 10;
+    if (lm.mode === 'daily') {
+      L.daily = L.daily || {};
+      if (!L.daily[lm.date]) {
+        L.daily[lm.date] = { ret: Math.round(ret * 10) / 10, idx: Math.round(idx * 10) / 10 };
+        const y = new Date(); y.setDate(y.getDate() - 1);
+        const yKey = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+        L.streak = L.lastDaily === yKey ? (L.streak || 0) + 1 : 1;
+        L.lastDaily = lm.date;
+        // keep the last 30 days only
+        Object.keys(L.daily).sort().slice(0, -30).forEach(k => delete L.daily[k]);
+        dailyNote = `🔥 ${L.streak} ${L.streak === 1 ? 'יום' : 'ימים'} ברצף. מחר יחכו לך 8 חודשים חדשים.`;
+      } else {
+        dailyNote = 'כבר שיחקת היום, אז התוצאה הזו לא נספרת. התוצאה של היום נשמרה מהמשחק הראשון.';
+      }
+    }
+    try { await tgSaveUserStats(); } catch (e) {}
+  }
+
+  c.innerHTML = `
+    <section class="lm lm-final" aria-label="התוצאה">
+      <div class="lm-final-head">
+        <span class="lm-k">${lm.mode === 'daily' ? 'המשחק היומי' : 'משחק חופשי'} · 8 חודשים</span>
+        <div class="lm-stars" aria-label="${stars} מתוך 3 כוכבים">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}">★</i>`).join('')}</div>
+        <h2>${title}</h2>
+      </div>
+      <div class="lm-final-nums">
+        <div><span class="lm-k">התיק שלך</span><b class="${ret >= 0 ? 'up' : 'dn'}">${lmPct(ret)}</b><small>${lmMoney(lm.value)}</small></div>
+        <div><span class="lm-k">המדד</span><b class="${idx >= 0 ? 'up' : 'dn'}">${lmPct(idx)}</b><small>${lmMoney(lm.index)}</small></div>
+        <div><span class="lm-k">מול המדד</span><b class="${diff >= 0 ? 'up' : 'dn'}">${lmPct(diff)}</b><small>ירידה מקסימלית ${lm.maxDrawdown.toFixed(1)}%</small></div>
+      </div>
+      <div class="lm-chart lm-chart-final"><canvas id="lm-canvas"></canvas>
+        <div class="lm-legend"><span class="me">התיק שלך</span><span class="ix">המדד</span></div></div>
+      ${dailyNote ? `<p class="lm-daily-note">${dailyNote}</p>` : ''}
+      <div class="ba-route ln-route lm-recap" id="lm-recap">
+        <svg class="ba-route-line" aria-hidden="true"></svg>
+        <div class="ba-station td-st ln-st is-done"><span class="td-when">החודש הכי טוב שלך</span><b>${escapeHtml(evTitle(best.id))}</b><span class="td-text">${lmPct(best.my)} מול ${lmPct(best.ix)} במדד.</span></div>
+        <div class="ba-station td-st ln-st"><span class="td-when">החודש הכי קשה</span><b>${escapeHtml(evTitle(worst.id))}</b><span class="td-text">${lmPct(worst.my)} מול ${lmPct(worst.ix)} במדד.</span></div>
+        ${lm.decisions.map(d => `<div class="ba-station td-st ln-st lm-dec ${d.good ? 'is-done good' : 'bad'}"><span class="td-when">החלטה תחת לחץ · ${escapeHtml(evTitle(d.event))}</span><b>${d.good ? '✓' : '✗'} ${escapeHtml(d.label)}</b><span class="td-text">${d.timedOut ? 'הזמן נגמר לפני שהחלטת. ' : ''}${escapeHtml(d.verdict)}</span></div>`).join('')}
+      </div>
+      <div class="lm-final-actions">
+        <button type="button" class="lm-go" onclick="lmStart('free')">לשחק שוב</button>
+        <button type="button" class="td-cta" onclick="lmQuit()">חזרה ל-Trader Academy</button>
+      </div>
+    </section>`;
+  requestAnimationFrame(() => { lmDrawChart(); drawRoute(document.getElementById('lm-recap')); });
+  if (diff > 0 && typeof confetti === 'function' && !lmReduced()) { try { confetti({ particleCount: 90, spread: 70, origin: { y: 0.3 }, colors: ['#24744f', '#1d3b4f', '#a8342b', '#e9efe8'] }); } catch (e) {} }
+  if (typeof scrollToTop === 'function') scrollToTop();
+}
+
+// ---- The Trader Academy hub ----
+async function renderSimulatorMenu() {
+  const c = lmContainer();
+  if (!c) return;
+  lmStop();
+  if (lm && !lm.done) lm = null;
+  if (!tgUserStats) {
+    c.innerHTML = '<p class="lm-loading">טוען…</p>';
+    await tgLoadUserStats();
+  }
+  const stats = tgUserStats || { completedLevels: {}, badges: [], totalCorrect: 0, bestScores: {}, attempts: {} };
+  const L = stats.live || {};
+  const today = lmToday();
+  const todays = L.daily && L.daily[today];
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  const yKey = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+  const streak = (L.lastDaily === today || L.lastDaily === yKey) ? (L.streak || 0) : 0;
+  const dateLabel = new Date().toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
+
+  const levels = Object.entries(TG_UNLOCK_REQUIREMENTS);
+  const firstOpen = levels.find(([k]) => tgIsUnlocked(k) && !(stats.completedLevels[k] && stats.completedLevels[k].completed));
+  const earned = stats.badges || [];
+
+  c.innerHTML = `
+    <section class="ta" aria-label="Trader Academy">
+      <div class="ta-game">
+        <span class="lm-k">המשחק · שוק חי</span>
+        <h2 class="ta-title">שמונה חודשים בבורסה.<br>תנצח/י את המדד?</h2>
+        <p class="ta-text">כל חודש מגיעה כותרת. מחליטים איך לחלק את התיק, ואז השוק רץ מול העיניים. לפעמים הוא עוצר באמצע ודורש החלטה תוך שניות.</p>
+        <div class="ta-daily">
+          <div>
+            <span class="lm-k">המשחק היומי · ${dateLabel}</span>
+            ${todays
+              ? `<b class="${todays.ret - todays.idx >= 0 ? 'up' : 'dn'}">${lmPct(todays.ret - todays.idx)} מול המדד</b><small>התיק ${lmPct(todays.ret)}, המדד ${lmPct(todays.idx)}. מחר יש משחק חדש.</small>`
+              : `<b>אותם חודשים לכולם, היום</b><small>ניסיון אחד נספר. מחר מגיע משחק חדש.</small>`}
+          </div>
+          ${streak ? `<span class="ta-streak" title="ימים ברצף">🔥 ${streak}</span>` : ''}
+        </div>
+        <div class="ta-actions">
+          ${todays ? '' : `<button type="button" class="lm-go" onclick="lmStart('daily')">לשחק את המשחק היומי</button>`}
+          <button type="button" class="${todays ? 'lm-go' : 'td-cta'}" onclick="lmStart('free')">משחק חופשי${todays ? '' : ', לאימון'}</button>
+        </div>
+        ${L.plays ? `<p class="ta-best">שיחקת ${L.plays} ${L.plays === 1 ? 'משחק' : 'משחקים'} · השיא שלך: ${lmPct(L.best || 0)} מול המדד</p>` : ''}
+      </div>
+
+      <div class="ch-level">
+        <h3 class="ch-level-title">תרחישים</h3>
+        <span class="ch-level-meta">36 החלטות קצרות, 4 רמות. כל רמה פותחת את הבאה.</span>
+      </div>
+      <div class="ba-route ln-route ta-route" id="ta-route">
+        <svg class="ba-route-line" aria-hidden="true"></svg>
+        ${levels.map(([k, info]) => {
+          const open = tgIsUnlocked(k);
+          const d = stats.completedLevels[k];
+          const done = !!(d && d.completed);
+          const now = firstOpen && firstOpen[0] === k;
+          const name = String(info.name).replace(/^\S+\s/, '');
+          return `
+          <div class="ba-station td-st ln-st${done ? ' is-done' : ''}${now ? ' is-now' : ''}${open ? '' : ' is-locked'}">
+            <span class="td-when">${done ? `הושלם · ${d.correct} מתוך ${d.total}` : open ? 'פתוח' : 'נעול'} · הון התחלתי ${lmMoney(info.cash)}</span>
+            <b>רמת ${escapeHtml(name)}</b>
+            <span class="td-text">${escapeHtml(open ? info.desc : info.unlockMsg)}</span>
+            ${open ? `<button type="button" class="td-cta" onclick="tgStart('${k}')">${done ? 'לשחק שוב' : 'לשחק'}</button>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+
+      <div class="ch-level">
+        <h3 class="ch-level-title">תגים</h3>
+        <span class="ch-level-meta">${earned.length} מתוך ${Object.keys(TG_BADGES).length}</span>
+      </div>
+      <ul class="ta-badges">
+        ${Object.entries(TG_BADGES).map(([k, b]) => `<li class="${earned.includes(k) ? 'on' : ''}"><i aria-hidden="true">${b.icon}</i><b>${escapeHtml(b.name)}</b><span>${escapeHtml(b.desc)}</span></li>`).join('')}
+      </ul>
+    </section>`;
+  requestAnimationFrame(() => drawRoute(document.getElementById('ta-route')));
+}
+window.addEventListener('resize', () => { try { lmDrawChart(); } catch (e) {} });
+</script>
+
+<script>
+/* ============================================================
    NAVIGATION (layout A): one place decides which bottom tab is
    active and which sub-tabs show, based on the page being opened.
    ============================================================ */
@@ -30205,6 +30711,159 @@ body[data-page="market"] .holdings-summary, body[data-page="market"] #watchlist-
 #profile-real-holdings-section [style*="linear-gradient(135deg,#10b981"], #profile-real-holdings-section [style*="linear-gradient(135deg, #10b981"] {
   background: transparent !important; color: var(--ba-ink) !important; }
 #profile-real-holdings-section [style*="background:linear-gradient"] { background: transparent !important; }
+
+/* ============================================================
+   Trader Academy: hub + the "שוק חי" game (layout המסלול)
+   ============================================================ */
+#simulator-view .budget-container { background: none; border: 0; box-shadow: none; padding: 0; }
+.lm-loading { color: var(--ba-ink-2); padding: 40px 0; text-align: center; }
+.lm-k { display: block; font-size: 12px; color: var(--ba-ink-2); letter-spacing: 0.01em; }
+.lm .up, .ta .up, .lm-final .up { color: var(--ba-up); }
+.lm .dn, .ta .dn, .lm-final .dn { color: var(--ba-down); }
+.lm-go { display: block; width: 100%; margin-top: 18px; padding: 15px 16px; border: 0; border-radius: 0; background: var(--ba-ink); color: var(--ba-paper);
+  font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; letter-spacing: 0.01em; transition: transform .12s ease, opacity .12s ease; }
+.lm-go:active { transform: scale(0.985); }
+.lm-go:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 3px; }
+
+/* Hub */
+.ta-game { padding: 18px 0 20px; border-bottom: 1px solid var(--ba-rule); }
+.ta-title { margin: 6px 0 8px; font-family: var(--ba-serif); font-size: 30px; line-height: 1.15; font-weight: 700; color: var(--ba-ink); }
+.ta-text { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text-secondary); max-width: 46ch; }
+.ta-daily { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding: 14px 0; border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); }
+.ta-daily b { display: block; font-family: var(--ba-serif); font-size: 21px; color: var(--ba-ink); margin-top: 2px; }
+.ta-daily small { display: block; font-size: 13px; color: var(--ba-ink-2); margin-top: 2px; }
+.ta-streak { flex: none; font-size: 22px; font-weight: 600; color: var(--ba-down); font-variant-numeric: tabular-nums; }
+.ta-actions { display: flex; flex-direction: column; align-items: stretch; }
+.ta-actions .td-cta { align-self: center; margin-top: 14px; }
+.ta-best { margin: 14px 0 0; font-size: 13px; color: var(--ba-ink-2); text-align: center; }
+.ta-route { margin-top: 14px; }
+.ta-badges { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.ta-badges li { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--ba-rule); opacity: 0.45; }
+.ta-badges li.on { opacity: 1; }
+.ta-badges li i { grid-row: span 2; font-style: normal; font-size: 20px; filter: grayscale(1); }
+.ta-badges li.on i { filter: none; }
+.ta-badges b { font-size: 14px; color: var(--ba-ink); }
+.ta-badges span { font-size: 12px; color: var(--ba-ink-2); line-height: 1.4; }
+
+/* Game header */
+.lm-top { padding: 8px 0 14px; border-bottom: 1px solid var(--ba-rule); }
+.lm-top-row { display: flex; justify-content: space-between; align-items: center; }
+.lm-top-label { font-size: 13px; color: var(--ba-ink-2); }
+.lm-quit { border: 0; background: none; font: inherit; font-size: 13px; color: var(--ba-ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px 0; }
+.lm-months { list-style: none; display: flex; align-items: center; margin: 12px 0 14px; padding: 0; position: relative; }
+.lm-months::before { content: ''; position: absolute; inset-inline: 6px; top: 50%; height: 2px; background: var(--ba-up); opacity: .35; }
+.lm-months li { position: relative; flex: 1; display: flex; justify-content: center; }
+.lm-months li::after { content: ''; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ba-up); background: var(--ba-paper); }
+.lm-months li.done::after { background: var(--ba-up); }
+.lm-months li.now::after { width: 16px; height: 16px; border-width: 3px; }
+.lm-score { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lm-score > div + div { border-inline-start: 1px solid var(--ba-rule); padding-inline-start: 12px; }
+.lm-score b { display: block; font-size: 24px; font-weight: 300; color: var(--ba-ink); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.lm-score span:last-child { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Brief */
+.lm-news { padding: 18px 0; border-bottom: 1px solid var(--ba-rule); animation: lm-in .45s ease both; }
+.lm-news-tag { font-size: 12px; font-weight: 600; color: var(--ba-down); letter-spacing: 0.02em; }
+.lm-news-title { margin: 6px 0 8px; font-family: var(--ba-serif); font-size: 27px; line-height: 1.2; font-weight: 700; color: var(--ba-ink); }
+.lm-news-story { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text-secondary); }
+.lm-alloc { padding-top: 16px; }
+.lm-alloc-head h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--ba-ink); }
+.lm-presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.lm-presets button { border: 1px solid var(--ba-rule); background: none; font: inherit; font-size: 13px; color: var(--ba-ink); padding: 6px 12px; cursor: pointer; }
+.lm-presets button:active { background: var(--ba-paper-2); }
+.lm-row { display: grid; grid-template-columns: 112px 1fr auto; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--ba-rule); }
+.lm-row-name { font-size: 15px; color: var(--ba-ink); white-space: nowrap; }
+.lm-row-name i { font-style: normal; margin-inline-end: 6px; }
+.lm-row-bar { height: 4px; background: var(--ba-rule); }
+.lm-row-bar i { display: block; height: 100%; background: var(--ba-ink); transition: width .2s ease; }
+.lm-row-cash .lm-row-bar i { background: var(--ba-ink-2); }
+.lm-step { display: flex; align-items: center; gap: 4px; }
+.lm-step b { min-width: 42px; text-align: center; font-size: 15px; font-weight: 600; color: var(--ba-ink); font-variant-numeric: tabular-nums; }
+.lm-step button { width: 34px; height: 34px; border: 1px solid var(--ba-rule); background: none; font: inherit; font-size: 18px; line-height: 1; color: var(--ba-ink); cursor: pointer; }
+.lm-step button:disabled { opacity: .3; cursor: default; }
+.lm-row-cash .lm-step b { margin-inline-start: 72px; }
+.lm-note { margin: 12px 0 0; font-size: 13px; line-height: 1.55; color: var(--ba-ink-2); }
+
+/* Live month */
+.lm-live-head { display: flex; flex-direction: column; gap: 2px; padding: 14px 0 6px; }
+.lm-live-head b { font-family: var(--ba-serif); font-size: 20px; color: var(--ba-ink); line-height: 1.25; }
+.lm-chart { position: relative; margin-top: 6px; }
+.lm-chart canvas { display: block; width: 100%; height: 170px; }
+.lm-chart-final canvas { height: 150px; }
+.lm-legend { display: flex; gap: 14px; font-size: 12px; color: var(--ba-ink-2); margin-top: 6px; }
+.lm-legend span::before { content: ''; display: inline-block; width: 16px; height: 0; border-top: 2.4px solid var(--ba-up); vertical-align: middle; margin-inline-end: 6px; }
+.lm-legend .ix::before { border-top: 1.5px dashed var(--ba-ink-2); }
+.lm-tickers { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; margin-top: 12px; }
+.lm-tk { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--ba-rule); font-size: 14px; color: var(--ba-ink-2); }
+.lm-tk.held { color: var(--ba-ink); font-weight: 500; }
+.lm-tk b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.lm-day { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 13px; color: var(--ba-ink-2); }
+.lm-day button { border: 0; background: none; font: inherit; font-size: 13px; color: var(--ba-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* A stop under pressure: a sheet over the bottom of the screen */
+.lm-alert { position: fixed; inset-inline: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 60; margin: 0 auto; max-width: 560px;
+  padding: 18px 20px 14px; background: var(--ba-paper); border-top: 3px solid var(--ba-down); box-shadow: 0 -12px 40px rgba(10, 30, 40, 0.22);
+  animation: lm-sheet .32s cubic-bezier(.2, .9, .3, 1.15) both; }
+.lm-alert-kicker { display: block; font-size: 12px; font-weight: 700; color: var(--ba-down); letter-spacing: 0.04em; }
+.lm-alert h3 { margin: 4px 0 6px; font-family: var(--ba-serif); font-size: 25px; color: var(--ba-ink); }
+.lm-alert p { margin: 0 0 12px; font-size: 15px; line-height: 1.55; color: var(--text-secondary); }
+.lm-alert-choices { display: flex; flex-direction: column; gap: 8px; }
+.lm-alert-choices button { text-align: right; padding: 13px 14px; border: 1px solid var(--ba-ink); background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--ba-ink); cursor: pointer; }
+.lm-alert-choices button:first-child { background: var(--ba-ink); color: var(--ba-paper); }
+.lm-timer { display: block; height: 3px; margin-top: 12px; background: var(--ba-rule); overflow: hidden; }
+.lm-timer i { display: block; height: 100%; background: var(--ba-down); animation: lm-timer linear both; transform-origin: right; }
+.lm-alert small { display: block; margin-top: 6px; font-size: 12px; color: var(--ba-ink-2); }
+.lm-alert-done { border-top-color: var(--ba-ink); }
+.lm-alert-done b { display: block; margin-top: 4px; font-family: var(--ba-serif); font-size: 19px; color: var(--ba-ink); }
+.lm-live.has-alert { padding-bottom: 70vh; } /* room to lift the chart above the sheet */
+
+/* Month end */
+.lm-verdict { padding: 18px 0 14px; border-bottom: 1px solid var(--ba-rule); animation: lm-in .4s ease both; }
+.lm-verdict b { display: block; font-size: clamp(46px, 14vw, 60px); font-weight: 200; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.lm-verdict.up b { color: var(--ba-up); } .lm-verdict.dn b { color: var(--ba-down); }
+.lm-verdict > span:last-child { font-size: 14px; color: var(--ba-ink-2); }
+.lm-choice-verdict { margin: 14px 0 0; font-size: 15px; line-height: 1.55; color: var(--text-secondary); }
+.lm-choice-verdict b { color: var(--ba-ink); }
+.lm-moves { margin-top: 12px; }
+.lm-move { display: grid; grid-template-columns: 120px 1fr 64px; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; color: var(--ba-ink-2); border-bottom: 1px solid var(--ba-rule); }
+.lm-move.held { color: var(--ba-ink); font-weight: 500; }
+.lm-move b { text-align: left; font-variant-numeric: tabular-nums; }
+.lm-move-bar { height: 6px; }
+.lm-move-bar i { display: block; height: 100%; animation: lm-grow .6s ease both; }
+.lm-move.up .lm-move-bar i { background: var(--ba-up); }
+.lm-move.dn .lm-move-bar i { background: var(--ba-down); }
+.lm-lesson { margin-top: 16px; padding: 14px 0; border-top: 2px solid var(--ba-ink); }
+.lm-lesson p { margin: 4px 0 0; font-size: 15.5px; line-height: 1.6; color: var(--ba-ink); }
+
+/* Final */
+.lm-final-head { padding: 14px 0 6px; text-align: center; }
+.lm-stars { margin: 6px 0 2px; font-size: 34px; letter-spacing: 6px; }
+.lm-stars i { font-style: normal; color: var(--ba-rule); display: inline-block; }
+.lm-stars i.on { color: var(--ba-down); animation: lm-star .5s cubic-bezier(.2, .9, .3, 1.4) both; }
+.lm-stars i.on:nth-child(2) { animation-delay: .15s; } .lm-stars i.on:nth-child(3) { animation-delay: .3s; }
+.lm-final-head h2 { margin: 0; font-family: var(--ba-serif); font-size: 30px; color: var(--ba-ink); }
+.lm-final-nums { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 0; border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); }
+.lm-final-nums > div { padding: 12px 0; text-align: center; }
+.lm-final-nums > div + div { border-inline-start: 1px solid var(--ba-rule); }
+.lm-final-nums b { display: block; font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.lm-final-nums small { font-size: 11.5px; color: var(--ba-ink-2); }
+.lm-daily-note { margin: 14px 0 0; font-size: 14px; color: var(--ba-ink); }
+.lm-recap { margin-top: 18px; }
+.lm-final-actions { display: flex; flex-direction: column; align-items: center; }
+.lm-final-actions .td-cta { align-self: center; margin-top: 14px; }
+
+.lm-dec.bad b { color: var(--ba-down); }
+.lm-dec.good b { color: var(--ba-up); }
+@keyframes lm-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes lm-sheet { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes lm-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes lm-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.lm-move-bar i { transform-origin: right; }
+@keyframes lm-star { from { transform: scale(0) rotate(-30deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .lm-news, .lm-verdict, .lm-alert, .lm-move-bar i, .lm-stars i.on { animation: none; }
+  .lm-timer i { animation-name: lm-timer; } /* the countdown is information, keep it */
+}
 </style>
 
 </body>
