@@ -134,8 +134,7 @@
       border-color: rgba(255,255,255,0.12);
       color: #e4e4e7;
     }
-    [data-theme="dark"] .glossary-box,
-    [data-theme="dark"] .tx-box {
+    [data-theme="dark"] .glossary-box {
       background: #1a1a1d;
     }
     [data-theme="dark"] .login-screen {
@@ -839,127 +838,6 @@
     .more-option:hover { 
       background: linear-gradient(135deg, var(--bg-elevated) 0%, #e0e7ff 100%);
       color: #1e40af;
-    }
-
-    /* PORTFOLIO SUMMARY - Bloomberg Terminal style (compact, monospace, subtle) */
-    .portfolio-summary {
-      background: var(--bg-elevated);
-      color: var(--text-primary);
-      padding: 14px;
-      border-radius: 4px;
-      margin-bottom: 12px;
-      border: 1px solid var(--border);
-    }
-    .portfolio-summary-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 12px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
-    }
-    .portfolio-summary-title {
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--text-tertiary);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-    .portfolio-summary-total {
-      font-size: 20px;
-      font-weight: 700;
-      font-family: var(--font-mono);
-      color: var(--text-primary);
-      letter-spacing: -0.02em;
-      line-height: 1;
-    }
-    .portfolio-summary-total-pct {
-      font-size: 12px;
-      font-weight: 600;
-      font-family: var(--font-mono);
-      margin-top: 2px;
-    }
-    .portfolio-summary-total-pct.positive { color: var(--success); }
-    .portfolio-summary-total-pct.negative { color: var(--danger); }
-    /* Compact stats row */
-    .portfolio-stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 1px;
-      background: var(--border);
-      border-radius: 4px;
-      overflow: hidden;
-    }
-    .portfolio-stat {
-      background: var(--bg-elevated);
-      padding: 10px 12px;
-      border: none;
-      border-radius: 0;
-      box-shadow: none;
-    }
-    .portfolio-stat-label {
-      font-size: 9px;
-      color: var(--text-tertiary);
-      margin-bottom: 3px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
-    .portfolio-stat-value {
-      font-size: 14px;
-      font-weight: 700;
-      font-family: var(--font-mono);
-      letter-spacing: -0.01em;
-      color: var(--text-primary);
-      line-height: 1.2;
-    }
-    .portfolio-stat-value.positive { color: var(--success); }
-    .portfolio-stat-value.negative { color: var(--danger); }
-    .portfolio-stat-value small {
-      font-size: 11px;
-      font-weight: 600;
-      opacity: 0.8;
-      display: block;
-      margin-top: 2px;
-    }
-
-    /* Action toolbar - subtle icon buttons */
-    .portfolio-toolbar {
-      display: flex;
-      gap: 4px;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-    }
-    .portfolio-toolbar-btn {
-      flex: 1;
-      padding: 8px 6px;
-      background: var(--bg-base);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      cursor: pointer;
-      font-family: inherit;
-      transition: all 0.15s;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
-    }
-    .portfolio-toolbar-btn:hover {
-      border-color: var(--text-tertiary);
-      color: var(--text-primary);
-    }
-    .portfolio-toolbar-btn.danger:hover {
-      border-color: var(--danger);
-      color: var(--danger);
-    }
-    .portfolio-toolbar-btn svg {
-      width: 14px;
-      height: 14px;
-      opacity: 0.8;
     }
 
     /* PORTFOLIO TABLE */
@@ -2667,73 +2545,6 @@
     .glossary-term { font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; }
     .glossary-def { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
     .glossary-example { font-size: 12px; color: var(--accent); margin-top: 6px; font-weight: 500; }
-
-    /* TRANSACTIONS HISTORY MODAL */
-    .tx-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.55);
-      z-index: 3500;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .tx-overlay.open { display: flex; }
-    .tx-box {
-      background: var(--bg-elevated);
-      border-radius: 4px;
-      max-width: 550px;
-      width: 100%;
-      max-height: 85vh;
-      overflow-y: auto;
-      box-shadow: 0 24px 64px rgba(0,0,0,0.3);
-    }
-    .tx-header {
-      padding: 20px;
-      border-bottom: 1px solid var(--border-strong);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      position: sticky;
-      top: 0;
-      background: var(--bg-elevated);
-      z-index: 1;
-    }
-    .tx-title { font-size: 18px; font-weight: 700; color: var(--text-primary); }
-    .tx-close { background: none; border: none; font-size: 24px; cursor: pointer; color: var(--text-tertiary); }
-    .tx-body { padding: 16px; padding-bottom: 80px; }
-    .tx-item {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 14px;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      margin-bottom: 8px;
-    }
-    .tx-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 16px;
-      flex-shrink: 0;
-    }
-    .tx-icon.buy { background: rgba(16,185,129,0.12); }
-    .tx-icon.sell { background: rgba(245,158,11,0.12); }
-    .tx-info { flex: 1; min-width: 0; }
-    .tx-name { font-size: 14px; font-weight: 600; color: var(--text-primary); }
-    .tx-details { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
-    .tx-amount { text-align: left; flex-shrink: 0; }
-    .tx-total { font-size: 15px; font-weight: 700; }
-    .tx-total.buy { color: var(--danger); }
-    .tx-total.sell { color: var(--success); }
-    .tx-profit { font-size: 11px; font-weight: 600; margin-top: 2px; }
-    .tx-empty { text-align: center; padding: 40px 20px; color: var(--text-tertiary); }
-    .tx-empty-icon { font-size: 48px; margin-bottom: 12px; }
 
     /* LEADERBOARD */
     .leaderboard-card {
@@ -7332,7 +7143,6 @@ button, [onclick] {
 
 /* ---- Cards: smooth hover lift (desktop) ---- */
 @media (hover: hover) {
-  .tx-item:hover,
   [class*="card"]:hover {
     transition: transform 0.2s var(--ease-out-quart), box-shadow 0.2s ease;
   }
@@ -10011,90 +9821,6 @@ function calculatePortfolioStats() {
   };
 }
 
-function renderPortfolioSummary() {
-  if (currentSort !== 'portfolio') return '';
-  
-  const stats = calculatePortfolioStats();
-  const profitClass = stats.totalProfit >= 0 ? 'positive' : 'negative';
-  const profitSign = stats.totalProfit >= 0 ? '+' : '';
-  
-  return `
-    <div class="portfolio-summary">
-      <!-- Clean header: title + total value + % return -->
-      <div class="portfolio-summary-header">
-        <div>
-          <div class="portfolio-summary-title">סה"כ תיק</div>
-          <div class="portfolio-summary-total">₪${stats.totalPortfolioWorth.toLocaleString('he-IL', {minimumFractionDigits: 2})}</div>
-        </div>
-        <div style="text-align:left">
-          <div class="portfolio-summary-title" style="text-align:left">רווח/הפסד</div>
-          <div class="portfolio-summary-total ${profitClass}" style="color:${stats.totalProfit >= 0 ? 'var(--success)' : 'var(--danger)'}">${profitSign}₪${Math.abs(stats.totalProfit).toLocaleString('he-IL', {maximumFractionDigits: 0})}</div>
-          <div class="portfolio-summary-total-pct ${profitClass}">${profitSign}${stats.totalProfitPercent.toFixed(2)}%</div>
-        </div>
-      </div>
-
-      <!-- Compact 3-col stats: cash | stocks value | holdings count -->
-      <div class="portfolio-stats">
-        <div class="portfolio-stat">
-          <div class="portfolio-stat-label">מזומן</div>
-          <div class="portfolio-stat-value">₪${stats.cash.toLocaleString('he-IL', {maximumFractionDigits: 0})}</div>
-        </div>
-        <div class="portfolio-stat">
-          <div class="portfolio-stat-label">שווי מניות</div>
-          <div class="portfolio-stat-value">₪${stats.totalCurrentValue.toLocaleString('he-IL', {maximumFractionDigits: 0})}</div>
-        </div>
-        <div class="portfolio-stat">
-          <div class="portfolio-stat-label">החזקות</div>
-          <div class="portfolio-stat-value">${portfolio.length}</div>
-        </div>
-      </div>
-
-      ${portfolio.length > 0 ? `
-      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <div style="font-size:10px;font-weight:700;color:var(--text-tertiary);letter-spacing:0.08em;text-transform:uppercase">פיזור לפי ענף</div>
-          <div id="portfolio-diversity-score" style="font-size:11px;font-weight:600"></div>
-        </div>
-        <div style="display:flex;align-items:center;gap:14px">
-          <div style="width:110px;height:110px;position:relative;flex-shrink:0">
-            <canvas id="portfolio-pie-chart"></canvas>
-            <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none">
-              <div id="portfolio-pie-center-count" style="font-size:15px;font-weight:700;color:var(--text-primary);font-family:var(--font-mono);line-height:1"></div>
-              <div style="font-size:8px;color:var(--text-tertiary);font-weight:600;letter-spacing:0.04em;text-transform:uppercase;margin-top:1px">ענפים</div>
-            </div>
-          </div>
-          <div id="portfolio-pie-legend" style="flex:1;min-width:0"></div>
-        </div>
-      </div>
-      ` : ''}
-
-      <!-- Subtle toolbar with icon buttons -->
-      <div class="portfolio-toolbar">
-        <button class="portfolio-toolbar-btn" onclick="goToAllStocks()" title="הוסף מניות">
-          <i data-lucide="plus"></i>
-          הוסף
-        </button>
-        <button class="portfolio-toolbar-btn" onclick="openFriendSearch()" title="חפש חבר">
-          <i data-lucide="users"></i>
-          חברים
-        </button>
-        <button class="portfolio-toolbar-btn" onclick="exportPortfolioPDF()" title="ייצא דוח">
-          <i data-lucide="file-down"></i>
-          דוח
-        </button>
-        <button class="portfolio-toolbar-btn" onclick="openTransactionsHistory()" title="היסטוריית עסקאות">
-          <i data-lucide="scroll-text"></i>
-          יומן
-        </button>
-        <button class="portfolio-toolbar-btn danger" onclick="resetPortfolio()" title="אפס תיק">
-          <i data-lucide="rotate-ccw"></i>
-          אפס
-        </button>
-      </div>
-    </div>
-  `;
-}
-
 // גרף עוגה - פיזור תיק לפי ענפים
 let portfolioPieChart = null;
 
@@ -10796,7 +10522,6 @@ function render() {
   if (statFavs) statFavs.textContent = favorites.length;
   if (statPortfolio) statPortfolio.textContent = portfolio.length;
 
-  document.getElementById('portfolio-summary-container').innerHTML = renderPortfolioSummary();
 
   const q = document.getElementById('search-input').value.trim();
   let resultText = '';
@@ -22328,160 +22053,6 @@ function renderGlossary() {
   }
 }
 
-// ===== TRANSACTIONS HISTORY =====
-function openTransactionsHistory() {
-  try {
-    renderTransactions();
-  } catch (e) {
-    console.error('renderTransactions failed:', e);
-    const body = document.getElementById('tx-body');
-    if (body) body.innerHTML = '<div class="tx-empty">לא הצלחנו להציג חלק מהעסקאות. נסה לרענן את הדף.</div>';
-  }
-  document.getElementById('tx-overlay').classList.add('open');
-}
-
-function closeTransactionsHistory() {
-  document.getElementById('tx-overlay').classList.remove('open');
-}
-
-function renderTransactions() {
-  const body = document.getElementById('tx-body');
-  
-  if (!transactions || transactions.length === 0) {
-    body.innerHTML = `
-      <div class="tx-empty">
-        <div class="tx-empty-icon">📜</div>
-        <div style="font-size:16px;font-weight:600;color:var(--text-primary);margin-bottom:6px">אין עסקאות עדיין</div>
-        <div style="font-size:13px">כשתקנה או תמכור מניות בתיק הדמה, הן יופיעו כאן</div>
-      </div>
-    `;
-    return;
-  }
-  
-  // סדר מהחדשה לישנה
-  const sorted = [...transactions].reverse();
-  
-  // סיכומים
-  const buys = transactions.filter(t => t.type === 'buy');
-  const sells = transactions.filter(t => t.type === 'sell');
-  const totalBought = buys.reduce((sum, t) => sum + (t.total || 0), 0);
-  const totalSold = sells.reduce((sum, t) => sum + (t.total || 0), 0);
-  const totalProfit = sells.reduce((sum, t) => sum + (t.profit || 0), 0);
-  const profitPct = totalSold > 0 && sells.length > 0 ? (totalProfit / (totalSold - totalProfit)) * 100 : 0;
-  const profitClass = totalProfit >= 0 ? 'positive' : 'negative';
-  const profitSign = totalProfit >= 0 ? '+' : '';
-  
-  // Win rate
-  const winTrades = sells.filter(t => (t.profit || 0) > 0).length;
-  const winRate = sells.length > 0 ? Math.round((winTrades / sells.length) * 100) : 0;
-  
-  let summaryHtml = `
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
-      <div class="tx-sum-tile buy">
-        <div style="font-size:10px;color:var(--text-tertiary);font-weight:600;text-transform:uppercase;letter-spacing:0.03em">סך קניות</div>
-        <div style="font-size:18px;font-weight:700;color:var(--text-primary);margin-top:4px">${buys.length}</div>
-        <div style="font-size:11px;color:var(--text-tertiary);margin-top:2px">₪${totalBought.toLocaleString('he-IL', {maximumFractionDigits: 0})}</div>
-      </div>
-      <div class="tx-sum-tile sell">
-        <div style="font-size:10px;color:var(--text-tertiary);font-weight:600;text-transform:uppercase;letter-spacing:0.03em">סך מכירות</div>
-        <div style="font-size:18px;font-weight:700;color:var(--text-primary);margin-top:4px">${sells.length}</div>
-        <div style="font-size:11px;color:var(--text-tertiary);margin-top:2px">₪${totalSold.toLocaleString('he-IL', {maximumFractionDigits: 0})}</div>
-      </div>
-    </div>
-    <div style="background:${totalProfit >= 0 ? 'linear-gradient(135deg, rgba(16,185,129,0.08), rgba(16,185,129,0.03))' : 'linear-gradient(135deg, rgba(207,34,46,0.08), rgba(207,34,46,0.03))'};padding:16px;border-radius:12px;text-align:center;margin-bottom:12px;border:1px solid ${totalProfit >= 0 ? 'rgba(16,185,129,0.2)' : 'rgba(207,34,46,0.2)'}">
-      <div style="font-size:10px;color:var(--text-tertiary);font-weight:600;text-transform:uppercase;letter-spacing:0.05em">רווח/הפסד ממכירות</div>
-      <div style="font-size:28px;font-weight:800;color:var(--${profitClass === 'positive' ? 'success' : 'danger'});margin-top:6px;font-family:var(--font-mono)">${profitSign}₪${Math.abs(totalProfit).toLocaleString('he-IL', {maximumFractionDigits: 0})}</div>
-      <div style="font-size:14px;font-weight:600;color:var(--${profitClass === 'positive' ? 'success' : 'danger'});margin-top:2px">${profitSign}${profitPct.toFixed(2)}%</div>
-      ${sells.length > 0 ? `<div style="font-size:11px;color:var(--text-tertiary);margin-top:8px">אחוז הצלחה: ${winRate}% (${winTrades} מתוך ${sells.length} מכירות ברווח)</div>` : ''}
-    </div>
-  `;
-  
-  // פילטר
-  summaryHtml += `
-    <div style="display:flex;gap:6px;margin-bottom:12px">
-      <button class="sort-btn active" onclick="filterTransactions('all', this)" style="font-size:11px;padding:6px 12px">הכל (${transactions.length})</button>
-      <button class="sort-btn" onclick="filterTransactions('buy', this)" style="font-size:11px;padding:6px 12px">קניות (${buys.length})</button>
-      <button class="sort-btn" onclick="filterTransactions('sell', this)" style="font-size:11px;padding:6px 12px">מכירות (${sells.length})</button>
-    </div>
-  `;
-  
-  const fmt0 = n => (Number(n) || 0).toLocaleString('he-IL', {maximumFractionDigits: 0});
-  const itemsHtml = sorted.map(tx => {
-    const date = new Date(tx.date);
-    const dateOk = !isNaN(date.getTime());
-    const dateStr = dateOk ? date.toLocaleDateString('he-IL', { day: 'numeric', month: 'short' }) : '';
-    const timeStr = dateOk ? date.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : '';
-
-    // Monthly budget deposits have no stock, quantity or price
-    if (tx.type !== 'buy' && tx.type !== 'sell') {
-      const amount = Number(tx.amount ?? tx.total) || 0;
-      return `
-      <div class="tx-item" data-tx-type="${escapeAttr(tx.type || 'other')}">
-        <div class="tx-icon deposit">${icon('wallet', 18)}</div>
-        <div class="tx-info">
-          <div class="tx-name">${escapeHtml(tx.note || (tx.type === 'deposit' ? 'הפקדה' : 'פעולה'))}</div>
-          <div class="tx-details">${tx.type === 'deposit' ? 'הפקדה' : escapeHtml(tx.type || '')}${dateStr ? ' · ' + dateStr + ' ' + timeStr : ''}</div>
-        </div>
-        <div class="tx-amount"><div class="tx-total sell">+₪${fmt0(amount)}</div></div>
-      </div>`;
-    }
-
-    const isBuy = tx.type === 'buy';
-    const txIcon = isBuy ? icon('arrow-down-left', 18) : icon('arrow-up-right', 18);
-    const typeText = isBuy ? 'קנייה' : 'מכירה';
-    const price = Number(tx.price) || 0;
-    const qty = Number(tx.quantity) || 0;
-    const total = Number(tx.total) || price * qty;
-    
-    let profitHtml = '';
-    if (!isBuy && tx.profit !== null && tx.profit !== undefined) {
-      const pSign = tx.profit >= 0 ? '+' : '';
-      const pColor = tx.profit >= 0 ? 'var(--success)' : 'var(--danger)';
-      const investedAmount = total - tx.profit;
-      const pPct = investedAmount > 0 ? (tx.profit / investedAmount) * 100 : 0;
-      profitHtml = `<div class="tx-profit" style="color:${pColor}">${pSign}₪${Math.abs(tx.profit).toLocaleString('he-IL', {maximumFractionDigits: 0})} (${pSign}${pPct.toFixed(1)}%)</div>`;
-      if (tx.tax && tx.tax > 0) {
-        profitHtml += `<div style="font-size:10px;color:var(--text-tertiary)">מס 25%: -₪${tx.tax.toLocaleString('he-IL', {maximumFractionDigits: 0})}</div>`;
-      }
-    }
-    
-    return `
-      <div class="tx-item" data-tx-type="${tx.type}">
-        <div class="tx-icon ${tx.type}">${txIcon}</div>
-        <div class="tx-info">
-          <div class="tx-name">${escapeHtml(tx.stockName || tx.stockId || '')}</div>
-          <div class="tx-details">${typeText} · ${qty} מניות · ₪${price.toFixed(2)}${dateStr ? ' · ' + dateStr + ' ' + timeStr : ''}</div>
-        </div>
-        <div class="tx-amount">
-          <div class="tx-total ${tx.type}">${isBuy ? '-' : '+'}₪${fmt0(total)}</div>
-          ${profitHtml}
-          ${!isBuy ? `<button onclick="event.stopPropagation();shareTradeFromTx('${tx.id}')" class="tx-share-btn">${icon('share-2', 12)} שתף</button>` : ''}
-        </div>
-      </div>
-    `;
-  }).join('');
-  
-  body.innerHTML = summaryHtml + itemsHtml;
-  if (window.lucide && lucide.createIcons) lucide.createIcons();
-}
-
-// פילטר עסקאות
-function filterTransactions(type, btnEl) {
-  // עדכן כפתור פעיל
-  document.querySelectorAll('#tx-body .sort-btn').forEach(b => b.classList.remove('active'));
-  if (btnEl) btnEl.classList.add('active');
-  
-  // סנן
-  document.querySelectorAll('.tx-item').forEach(item => {
-    if (type === 'all' || item.dataset.txType === type) {
-      item.style.display = '';
-    } else {
-      item.style.display = 'none';
-    }
-  });
-}
-
-// ========== DARK MODE TOGGLE ==========
 // ===== EXPORT PORTFOLIO =====
 function exportPortfolioPDF() {
   const stats = calculatePortfolioStats();
@@ -22667,7 +22238,6 @@ document.addEventListener('keydown', e => {
     closeHoldingPopup(); // סגור popup החזקה
     closeNotesPopup(); // סגור popup הערות
     closeGlossary(); // סגור מילון מושגים
-    closeTransactionsHistory(); // סגור היסטוריה
   } 
 });
 </script>
@@ -22881,17 +22451,6 @@ document.addEventListener('keydown', e => {
       <button class="glossary-close" onclick="closeGlossary()">×</button>
     </div>
     <div class="glossary-body" id="glossary-body"></div>
-  </div>
-</div>
-
-<!-- Transactions History Modal -->
-<div class="tx-overlay" id="tx-overlay" onclick="if(event.target===this)closeTransactionsHistory()">
-  <div class="tx-box">
-    <div class="tx-header">
-      <div class="tx-title">📜 היסטוריית עסקאות</div>
-      <button class="tx-close" onclick="closeTransactionsHistory()">×</button>
-    </div>
-    <div class="tx-body" id="tx-body"></div>
   </div>
 </div>
 
@@ -30145,25 +29704,6 @@ body {
 /* ============================================================
    DESIGN B — step 3: portfolio and trade journal
    ============================================================ */
-/* Summary card */
-.portfolio-summary { border-radius: 20px; border-color: transparent; box-shadow: var(--shadow-sm); padding: 18px; }
-[data-theme="dark"] .portfolio-summary { border-color: var(--border); }
-.portfolio-summary-title, .portfolio-stat-label { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; }
-.portfolio-summary-total { font-size: 28px; font-weight: 600; }
-.portfolio-summary-total-pct { font-weight: 500; }
-.portfolio-stats { background: transparent; gap: 8px; border-radius: 0; }
-.portfolio-stat { background: var(--bg-base); border-radius: 14px; padding: 10px 12px; }
-.portfolio-stat-value { font-weight: 600; }
-.portfolio-summary [style*="letter-spacing"][style*="font-size:10px"] { text-transform: none !important; letter-spacing: 0 !important; font-size: 12px !important; font-weight: 500 !important; }
-
-/* Toolbar: soft tiles like the home quick actions */
-.portfolio-toolbar { gap: 8px; }
-.portfolio-toolbar-btn { border: 0; border-radius: 14px; background: var(--bg-base); color: var(--text-primary); font-weight: 500; }
-.portfolio-toolbar-btn svg { color: var(--accent); }
-.portfolio-toolbar-btn:hover { background: var(--accent-soft); }
-.portfolio-toolbar-btn.danger svg { color: var(--danger); }
-.portfolio-toolbar-btn.danger:hover { background: rgba(224, 71, 76, 0.08); }
-
 /* Holdings list: one rounded card with soft dividers */
 .portfolio-compact { border: 0; border-radius: 20px; box-shadow: var(--shadow-sm); }
 [data-theme="dark"] .portfolio-compact { border: 1px solid var(--border); }
@@ -30177,31 +29717,7 @@ body {
 .portfolio-sell-btn { background: var(--b-hero-1); }
 .portfolio-sell-btn:hover { background: var(--accent); }
 
-/* Trade journal */
-.tx-overlay { background: rgba(6, 20, 15, 0.55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-.tx-box { border-radius: 24px; box-shadow: var(--shadow-lg); }
-.tx-header { border-bottom-color: var(--border); }
-.tx-title { font-weight: 600; }
-.tx-close { width: 36px; height: 36px; border-radius: 50%; background: var(--bg-base); font-size: 18px; display: grid; place-items: center; }
-.tx-sum-tile { padding: 12px; border-radius: 16px; text-align: center; background: var(--bg-base); }
-.tx-sum-tile.buy { background: var(--accent-soft); }
-#tx-body > div[style*="border-radius:12px"] { border-radius: 18px !important; }
-.tx-item { border: 0; border-radius: 16px; background: var(--bg-base); padding: 12px 14px; }
-.tx-icon { width: 38px; height: 38px; border-radius: 12px; }
-.tx-icon.buy { background: var(--accent-soft); color: var(--accent); }
-.tx-icon.sell { background: rgba(233, 180, 76, 0.16); color: #b7791f; }
-[data-theme="dark"] .tx-icon.sell { color: #e9b44c; }
-.tx-total { font-weight: 600; }
-.tx-total.buy { color: var(--text-primary); }
-.tx-share-btn {
-  margin-top: 6px; padding: 5px 11px; border: 0; border-radius: 99px;
-  background: var(--accent-soft); color: var(--accent);
-  font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 4px;
-}
-.tx-share-btn:hover { background: var(--accent); color: #fff; }
-[data-theme="dark"] .tx-box, [data-theme="dark"] .glossary-box, [data-theme="dark"] .simple-popup-box { background: var(--bg-elevated); }
-.portfolio-toolbar-btn { padding-block: 10px; }
+[data-theme="dark"] .glossary-box, [data-theme="dark"] .simple-popup-box { background: var(--bg-elevated); }
 
 /* ============================================================
    DESIGN B — step 4: community, feed and composer
@@ -30264,7 +29780,6 @@ body:has(#community-view[style*="display: block"]) .main { display: none; }
 .budget-income-input { border-radius: 14px; }
 .budget-section { border-radius: 18px; border-color: transparent; box-shadow: var(--shadow-sm); }
 [data-theme="dark"] .budget-section { border-color: var(--border); }
-.tx-icon.deposit { background: var(--accent-soft); color: var(--accent); }
 
 /* ============================================================
    DESIGN B — step 5: profile, settings and popups
@@ -30507,12 +30022,12 @@ button[style*="linear-gradient(135deg,#0ea5e9"], button[style*="linear-gradient(
 }
 
 body { background: var(--ba-paper); color: var(--ba-ink); font-family: var(--ba-sans); font-variant-numeric: tabular-nums; }
-h1, h2, h3, .page-title, .sp-section-title, .tx-title, .comp-arena-title, .learn-tile b, .home-learn-txt b,
+h1, h2, h3, .page-title, .sp-section-title, .comp-arena-title, .learn-tile b, .home-learn-txt b,
 .portfolio-item-name, .feed-post-v2-name, .comp-tp-who { font-family: var(--ba-serif); }
 
 /* ---- No cards: blocks sit on the paper, separated by rules ---- */
-.card, .sp-section, .portfolio-summary, .portfolio-compact, .screener-panel, .feed-post-v2, .learn-tile, .home-learn,
-.comp-tp-card, .comp-you-card, .notif-item, .tx-item, .budget-section,
+.card, .sp-section, .portfolio-compact, .screener-panel, .feed-post-v2, .learn-tile, .home-learn,
+.comp-tp-card, .comp-you-card, .notif-item, .budget-section,
 .main [style*="background:var(--bg-elevated)"][style*="border:1px solid var(--border)"],
 #market-ticker, #daily-tip {
   background: transparent !important;
@@ -30521,9 +30036,7 @@ h1, h2, h3, .page-title, .sp-section-title, .tx-title, .comp-arena-title, .learn
   border-radius: 0 !important;
   box-shadow: none !important;
 }
-.portfolio-stat, .tx-sum-tile, .sp-stats, .sp-section [style*="background:var(--bg-base)"] { background: transparent !important; border-radius: 0 !important; }
-.portfolio-stats { border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); gap: 0; }
-.portfolio-stat + .portfolio-stat { border-inline-start: 1px solid var(--ba-rule) !important; }
+.sp-stats, .sp-section [style*="background:var(--bg-base)"] { background: transparent !important; border-radius: 0 !important; }
 
 /* ---- Header & page banners: ink on paper ---- */
 .header, [data-theme="dark"] .header { background: var(--ba-paper) !important; color: var(--ba-ink); border-bottom: 1px solid var(--ba-rule); box-shadow: none; }
@@ -30614,10 +30127,8 @@ button[style*="linear-gradient(135deg,#0ea5e9"], [style*="linear-gradient(135deg
 }
 .b-act { background: transparent; border-radius: 0; box-shadow: none; }
 .b-act-ic, .learn-tile-ic, .home-learn-ic { background: transparent !important; color: var(--ba-ink) !important; }
-.portfolio-toolbar-btn { background: transparent; border: 1px solid var(--ba-rule); border-radius: 4px; }
-.portfolio-toolbar-btn svg { color: var(--ba-ink); }
 .card-change, .card-change.up, .card-change.down { background: transparent !important; border-radius: 0; }
-.feed-post-v2-stock-tag, .reaction-chip, .tx-share-btn, .chip { border-radius: 3px; }
+.feed-post-v2-stock-tag, .reaction-chip, .chip { border-radius: 3px; }
 .community-fab { border-radius: 4px; background: var(--ba-ink); color: var(--ba-paper); box-shadow: var(--shadow-lg); }
 
 /* ---- Stock page: price set like the home value ---- */
@@ -30643,7 +30154,7 @@ button[style*="linear-gradient(135deg,#0ea5e9"], [style*="linear-gradient(135deg
 .bottom-nav-item.active::after { display: block; top: 0; width: 20px; height: 2px; background: var(--ba-up); border-radius: 0; }
 
 /* ---- Popups and sheets sit on paper with an ink frame ---- */
-.modal, .simple-popup-box, .tx-box, .compose-modal, .user-profile-modal, .notif-panel, .glossary-box {
+.modal, .simple-popup-box, .compose-modal, .user-profile-modal, .notif-panel, .glossary-box {
   background: var(--ba-paper) !important; border: 1.5px solid var(--ba-ink) !important; border-radius: 6px !important; box-shadow: var(--shadow-lg) !important;
 }
 .compose-modal { border-radius: 6px 6px 0 0 !important; border-bottom: 0 !important; }
