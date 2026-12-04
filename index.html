@@ -26235,65 +26235,6 @@ async function shareCalculationToFeed(calcId) {
   }
 }
 
-// ===== SHARE A SELL TRANSACTION FROM PORTFOLIO HISTORY =====
-async function shareTradeFromTx(txId) {
-  if (!currentUser || !db || !txId) {
-    if (typeof showToast === 'function') showToast('יש להתחבר כדי לשתף', 'error');
-    return;
-  }
-  const tx = (transactions || []).find(t => String(t.id) === String(txId));
-  if (!tx) {
-    if (typeof showToast === 'function') showToast('העסקה לא נמצאה', 'error');
-    return;
-  }
-  if (tx.type !== 'sell') {
-    if (typeof showToast === 'function') showToast('ניתן לשתף רק עסקאות מכירה', 'info');
-    return;
-  }
-
-  const profit = Number(tx.profit) || 0;
-  const isProfit = profit >= 0;
-  const sign = isProfit ? '+' : '';
-  const buyPrice = Number(tx.buyPrice) || 0;
-  const sellPrice = Number(tx.price) || 0;
-  const quantity = Number(tx.quantity) || 0;
-  const invested = buyPrice * quantity;
-  const returnPct = invested > 0 ? (profit / invested) * 100 : 0;
-
-  if (typeof openCompose === 'function') {
-    openCompose();
-    setTimeout(() => {
-      const ta = document.getElementById('compose-textarea');
-      if (ta) {
-        const stockTxt = tx.stockName || tx.stockId || '';
-        const emoji = isProfit ? '🚀' : '📉';
-        ta.value = `${emoji} מכרתי ${quantity} מניות ${stockTxt}\nקניתי ב-₪${buyPrice.toFixed(2)} · מכרתי ב-₪${sellPrice.toFixed(2)}\nתשואה: ${sign}${returnPct.toFixed(2)}% (${sign}₪${Math.abs(profit).toLocaleString('he-IL',{maximumFractionDigits:0})} נטו)`;
-        ta.dispatchEvent(new Event('input'));
-      }
-      // Attach stock + trade card
-      if (typeof window._socialState !== 'undefined') {
-        window._socialState.composeStockId = tx.stockId || '';
-        window._socialState.composeSentiment = isProfit ? 'bullish' : 'bearish';
-        window._socialState.composeTrade = {
-          stockId: tx.stockId,
-          stockName: tx.stockName || tx.stockId,
-          type: 'sell',
-          quantity: quantity,
-          buyPrice: buyPrice,
-          sellPrice: sellPrice,
-          profit: profit,
-          returnPct: returnPct
-        };
-        if (typeof renderComposeStockChip === 'function') renderComposeStockChip();
-        if (typeof renderSentimentChips === 'function') renderSentimentChips();
-        if (typeof renderComposeTradeCard === 'function') renderComposeTradeCard();
-      }
-    }, 100);
-  } else {
-    if (typeof showToast === 'function') showToast('פתח את טאב הקהילה תחילה', 'info');
-  }
-}
-
 // ===== DELETE MY POST FROM PROFILE =====
 async function deleteMyPost(postId) {
   if (!currentUser || !db || !postId) return;
