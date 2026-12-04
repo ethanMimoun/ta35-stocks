@@ -28936,22 +28936,24 @@ console.log('[dashboard-holdings] summary card loaded');
 <script>
 /* ============================================================
    TRADER ACADEMY — "שוק חי"
-   A small market game: 8 months, one headline per month. The
-   player splits the portfolio between six baskets, then the month
-   plays out day by day on a live chart. Some months stop half-way
-   with a decision under pressure (panic, FOMO, a rumour). The goal
-   is to beat the index. A daily edition uses the date as its seed,
-   so everyone plays the same months on the same day.
+   A full-screen market game: 8 months, one headline per month.
+   The player splits the portfolio between six baskets, then the
+   month plays out day by day on a live chart. Some months stop
+   half-way with a decision under pressure (panic, FOMO, a rumour)
+   and a countdown. The goal is to beat the index. A daily edition
+   uses the date as its seed, so everyone plays the same months on
+   the same day; games are saved and can be resumed.
    Everything here is made up for learning; no real prices.
    ============================================================ */
 const LM_ASSETS = [
-  { k: 'tech', name: 'הייטק', icon: '💻', vol: 1.5 },
-  { k: 'banks', name: 'בנקים', icon: '🏦', vol: 1.0 },
-  { k: 'defense', name: 'ביטחון', icon: '🛡️', vol: 1.2 },
-  { k: 'realestate', name: 'נדל"ן', icon: '🏢', vol: 1.1 },
-  { k: 'bonds', name: 'אג"ח ממשלתי', icon: '📜', vol: 0.3 },
-  { k: 'gold', name: 'זהב', icon: '🥇', vol: 0.8 }
+  { k: 'tech', name: 'הייטק', icon: '💻', vol: 1.5, color: '#4fa3e0' },
+  { k: 'banks', name: 'בנקים', icon: '🏦', vol: 1.0, color: '#9a8cf0' },
+  { k: 'defense', name: 'ביטחון', icon: '🛡️', vol: 1.2, color: '#7fbf6a' },
+  { k: 'realestate', name: 'נדל"ן', icon: '🏢', vol: 1.1, color: '#e0915a' },
+  { k: 'bonds', name: 'אג"ח', icon: '📜', vol: 0.3, color: '#a9bcc6' },
+  { k: 'gold', name: 'זהב', icon: '🥇', vol: 0.8, color: '#e8bd5e' }
 ];
+const LM_CASH_COLOR = '#4b6170';
 const LM_STOCKS = ['tech', 'banks', 'defense', 'realestate'];
 const LM_INDEX = { tech: 30, banks: 30, defense: 15, realestate: 25, bonds: 0, gold: 0 };
 const LM_PRESETS = [
@@ -28960,11 +28962,21 @@ const LM_PRESETS = [
   ['אגרסיבי', { tech: 50, banks: 20, defense: 20, realestate: 10, bonds: 0, gold: 0 }]
 ];
 const LM_MONTHS = 8, LM_DAYS = 20, LM_START = 100000;
+const LM_SPEEDS = { 1: 4, 2: 8, 4: 20 }; // trading days per second
+const LM_ALERT_SECS = 8;
+const LM_MONTH_ABBR = ['ינו', 'פבר', 'מרץ', 'אפר', 'מאי', 'יונ', 'יול', 'אוג', 'ספט', 'אוק', 'נוב', 'דצמ'];
 const LM_MONTH_NAMES = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+const LM_TIPS = [
+  'פיזור בין סקטורים מקטין את הסיכון',
+  'המדד הוא קנה המידה: מי שלא מנצח אותו, יכול פשוט לקנות אותו',
+  'ירידה של 50% דורשת עלייה של 100% כדי לחזור',
+  'מזומן לא מרוויח, אבל גם לא נופל',
+  'אג"ח ממשלתיות זזות לאט: מעט סיכון, מעט תשואה',
+  'החלטה שמתקבלת מראש עדיפה על החלטה ברגע של פחד',
+  'שמועה בלי מקור היא לא מידע',
+  'אף אחד לא יודע מה השוק יעשה מחר'
+];
 
-// fx: asset -> end-of-month % change, or knots [[t, %], ...] for a path shape.
-// alert: a stop in the middle of the month. act 'hold' | 'cash' (sell all
-// shares) | { buy: weights, amount: share of the portfolio to move }.
 const LM_EVENTS = [
   { id: 'rate_up', tag: 'ריבית', title: 'הבנק המרכזי מעלה ריבית ב-0.5%',
     story: 'האינפלציה לא יורדת, והבנק המרכזי מקשיח את המדיניות. הלוואות ומשכנתאות מתייקרות מהחודש.',
@@ -29059,18 +29071,87 @@ const LM_EVENTS = [
 ];
 
 let lm = null;          // the running game
-let lmTimer = null;
+let lmTimer = 0, lmRaf = 0, lmAlertTick = 0, lmView = null;
 
+// ---- small helpers ----
 function lmHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function lmRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function lmGauss(rnd) { const u = Math.max(rnd(), 1e-9), v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
-function lmToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function lmDateKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function lmToday() { return lmDateKey(new Date()); }
 function lmMoney(v) { return '₪' + Math.round(v).toLocaleString('he-IL'); }
 // Isolated left-to-right, so the sign stays in front of the number in RTL text
-function lmPct(v, digits = 1) { const a = Math.abs(v).toFixed(digits); return '\u2066' + (Number(a) === 0 ? '' : v > 0 ? '+' : '−') + a + '%\u2069'; }
-function lmReduced() { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function lmPct(v, digits = 1) { const a = Math.abs(v).toFixed(digits); return '⁦' + (Number(a) === 0 ? '' : v > 0 ? '+' : '−') + a + '%⁩'; }
+function lmPctPlain(v) { const a = Math.abs(v).toFixed(1); return '‎' + (Number(a) === 0 ? '' : v > 0 ? '+' : '-') + a + '%'; }
+function lmReduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+function lmMonthName(i) { return LM_MONTH_NAMES[(lm.startMonth + i) % 12]; }
+function lmUsed(w) { return LM_ASSETS.reduce((s, a) => s + (w[a.k] || 0), 0); }
+function lmModeLabel() { return lm.mode === 'daily' ? 'המשחק היומי' : 'משחק חופשי'; }
+function lmEl(id) { return document.getElementById(id); }
+function lmContainer() { return lmEl('simulator-content'); }
 
-// The day-by-day multiplier of one asset over one month (LM_DAYS + 1 points)
+const LM_ICONS = {
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  sound: '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  mute: '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>',
+  share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.9l7.6-4.4M8.2 13.1l7.6 4.4"/>'
+};
+function lmIcon(n) { return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LM_ICONS[n]}</svg>`; }
+
+// Count a number up to its value (skipped when the user prefers less motion)
+function lmCount(el, to, ms, fmt) {
+  if (!el) return;
+  if (lmReduced()) { el.innerHTML = fmt(to); return; }
+  const t0 = performance.now();
+  const step = now => {
+    if (!el.isConnected) return;
+    const p = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - p, 3);
+    el.innerHTML = fmt(to * e);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// ---- sound: short synthesised cues, off by default ----
+const lmSound = {
+  on: (() => { try { return localStorage.getItem('lm_sound') === '1'; } catch (e) { return false; } })(),
+  ctx: null,
+  play(name) {
+    if (!this.on) return;
+    try {
+      this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const N = {
+        start: [[523, 0], [784, 0.09]],
+        tap: [[1250, 0, 0.03, 'triangle', 0.035]],
+        alarm: [[880, 0, 0.13, 'square', 0.04], [660, 0.17, 0.13, 'square', 0.04], [880, 0.34, 0.13, 'square', 0.04]],
+        win: [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3, 0.4]],
+        lose: [[392, 0], [330, 0.14], [262, 0.28, 0.4]],
+        up: [[660, 0], [880, 0.08]],
+        down: [[440, 0], [330, 0.1]]
+      }[name] || [];
+      const t0 = this.ctx.currentTime;
+      N.forEach(([f, at, dur = 0.16, type = 'sine', vol = 0.07]) => {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + at);
+        g.gain.exponentialRampToValueAtTime(vol, t0 + at + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+        o.connect(g); g.connect(this.ctx.destination);
+        o.start(t0 + at); o.stop(t0 + at + dur + 0.03);
+      });
+    } catch (e) {}
+  }
+};
+function lmToggleSound() {
+  lmSound.on = !lmSound.on;
+  try { localStorage.setItem('lm_sound', lmSound.on ? '1' : '0'); } catch (e) {}
+  const b = lmEl('lm-snd');
+  if (b) { b.innerHTML = lmIcon(lmSound.on ? 'sound' : 'mute'); b.setAttribute('aria-label', lmSound.on ? 'השתקת צלילים' : 'הפעלת צלילים'); b.setAttribute('aria-pressed', String(lmSound.on)); }
+  lmSound.play('tap');
+}
+
+// ---- the market: one multiplier path per asset per month ----
 function lmPath(spec, vol, rnd) {
   const knots = [[0, 0]].concat(Array.isArray(spec) ? spec : [[1, spec]]);
   const at = t => { for (let i = 1; i < knots.length; i++) { if (t <= knots[i][0]) { const [t0, v0] = knots[i - 1], [t1, v1] = knots[i]; return v0 + (v1 - v0) * (t - t0) / (t1 - t0); } } return knots[knots.length - 1][1]; };
@@ -29080,161 +29161,335 @@ function lmPath(spec, vol, rnd) {
   const out = [];
   for (let d = 0; d <= LM_DAYS; d++) {
     const t = d / LM_DAYS;
-    out.push(1 + (at(t) + walk[d] - t * walk[LM_DAYS] + t * endNoise) / 100);
+    out.push(Number((1 + (at(t) + walk[d] - t * walk[LM_DAYS] + t * endNoise) / 100).toFixed(6)));
   }
   return out;
 }
 
+// ---- saving: one game per mode, resumable (also mid-month) ----
+function lmSaveKey(mode) { return 'lm_save_' + mode + '_' + ((typeof currentUser !== 'undefined' && currentUser) || 'guest'); }
+function lmPersist() {
+  if (!lm) return;
+  try {
+    if (lm.done) { localStorage.removeItem(lmSaveKey(lm.mode)); return; }
+    const r = lm.run;
+    // Mid-month, save the state from the start of the month plus the
+    // decisions taken so far, so a resumed month replays the same way.
+    localStorage.setItem(lmSaveKey(lm.mode), JSON.stringify({
+      v: 2, mode: lm.mode, date: lm.date, months: lm.months.map(e => e.id), month: lm.month, startMonth: lm.startMonth,
+      paths: lm.paths, weights: lm.weights,
+      value: r ? r.startValue : lm.value, index: r ? r.startIndex : lm.index,
+      series: lm.series.slice(0, lm.month * LM_DAYS + 1),
+      peak: r ? r.startPeak : lm.peak, maxDrawdown: r ? r.startDD : lm.maxDrawdown,
+      decisions: r ? lm.decisions.filter(d => d.month < lm.month) : lm.decisions,
+      log: lm.log, pending: lm.pending || null
+    }));
+  } catch (e) {}
+}
+function lmLoadSaved(mode) {
+  try {
+    const raw = localStorage.getItem(lmSaveKey(mode)); if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!s || s.v !== 2 || !Array.isArray(s.months)) return null;
+    if (mode === 'daily' && s.date !== lmToday()) { localStorage.removeItem(lmSaveKey(mode)); return null; }
+    const months = s.months.map(id => LM_EVENTS.find(e => e.id === id));
+    if (months.some(m => !m)) return null;
+    return Object.assign(s, { months });
+  } catch (e) { return null; }
+}
+function lmResume(mode) {
+  const s = lmLoadSaved(mode);
+  if (!s) { lmStart(mode); return; }
+  lm = Object.assign(s, { done: false, run: null, speedPref: lmSpeedPref() });
+  lmOpenStage();
+  if (lm.month >= LM_MONTHS) lmFinal();
+  else if (lm.pending) lmRun(true);
+  else lmBrief(true);
+}
+function lmSpeedPref() { try { const v = Number(localStorage.getItem('lm_speed')); return LM_SPEEDS[v] ? v : 1; } catch (e) { return 1; } }
+
+// ---- start a game ----
 function lmStart(mode) {
+  if (mode === 'daily' && lmLoadSaved('daily')) { lmResume('daily'); return; }
   const today = lmToday();
   const seedStr = mode === 'daily' ? 'daily-' + today : 'free-' + Date.now() + Math.random();
   const rnd = lmRng(lmHash(seedStr));
-  // Pick 8 months: at least two stops under pressure, one in the first three
+  // Pick 8 months: at least two stops under pressure, one of them in the first three
   const deck = LM_EVENTS.slice();
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
-  let months = deck.slice(0, LM_MONTHS);
-  const rest = deck.slice(LM_MONTHS);
+  const months = deck.slice(0, LM_MONTHS), rest = deck.slice(LM_MONTHS);
   while (months.filter(e => e.alert).length < 2) {
     const inIdx = months.findIndex(e => !e.alert), outIdx = rest.findIndex(e => e.alert);
     if (inIdx < 0 || outIdx < 0) break;
     [months[inIdx], rest[outIdx]] = [rest[outIdx], months[inIdx]];
   }
-  if (!months.slice(0, 3).some(e => e.alert)) {
-    const a = months.findIndex(e => e.alert);
-    [months[1], months[a]] = [months[a], months[1]];
-  }
-  const startMonth = Math.floor(rnd() * 12);
+  if (!months.slice(0, 3).some(e => e.alert)) { const a = months.findIndex(e => e.alert); [months[1], months[a]] = [months[a], months[1]]; }
   lm = {
-    mode, date: today, months, month: 0, startMonth,
+    mode, date: today, months, month: 0, startMonth: Math.floor(rnd() * 12),
     paths: months.map(ev => Object.fromEntries(LM_ASSETS.map(a => [a.k, lmPath(ev.fx[a.k] || 0, a.vol, rnd)]))),
     weights: Object.assign({}, LM_INDEX),
-    value: LM_START, index: LM_START,
-    series: [[LM_START, LM_START]],   // [portfolio, index] per day
-    peak: LM_START, maxDrawdown: 0,
-    decisions: [], log: [], done: false
+    value: LM_START, index: LM_START, series: [[LM_START, LM_START]],
+    peak: LM_START, maxDrawdown: 0, decisions: [], log: [], pending: null, run: null, done: false,
+    speedPref: lmSpeedPref()
   };
-  lmShowBrief();
+  lmOpenStage();
+  lmSound.play('start');
+  lmBrief(true);
 }
 
-function lmContainer() { return document.getElementById('simulator-content'); }
-function lmStop() { if (lmTimer) { clearTimeout(lmTimer); lmTimer = null; } }
-
-// Header shared by every game screen: the months as a short route
-function lmTop() {
-  const ret = (lm.value / LM_START - 1) * 100, idx = (lm.index / LM_START - 1) * 100;
-  return `
-    <div class="lm-top">
-      <div class="lm-top-row">
-        <span class="lm-top-label">${lm.mode === 'daily' ? 'המשחק היומי' : 'משחק חופשי'} · חודש ${Math.min(lm.month + 1, LM_MONTHS)} מתוך ${LM_MONTHS}</span>
-        <button type="button" class="lm-quit" onclick="lmQuit()">יציאה</button>
+// ---- the stage: a full-screen layer over the app ----
+function lmOpenStage() {
+  lmCloseStage();
+  const st = document.createElement('div');
+  st.id = 'lm-stage';
+  st.className = 'lm-stage';
+  st.setAttribute('role', 'dialog');
+  st.setAttribute('aria-modal', 'true');
+  st.setAttribute('aria-label', 'שוק חי');
+  st.innerHTML = `
+    <header class="lm-bar">
+      <button type="button" class="lm-icon-btn" onclick="lmExit()" aria-label="יציאה. המשחק נשמר">${lmIcon('x')}</button>
+      <div class="lm-bar-mid">
+        <span class="lm-bar-label" id="lm-bar-label"></span>
+        <ol class="lm-segs" id="lm-segs" aria-hidden="true">${lm.months.map(() => '<li><i></i></li>').join('')}</ol>
       </div>
-      <ol class="lm-months" aria-hidden="true">
-        ${lm.months.map((ev, i) => `<li class="${i < lm.month ? 'done' : i === lm.month ? 'now' : ''}"></li>`).join('')}
-      </ol>
-      <div class="lm-score">
-        <div><span class="lm-k">התיק שלך</span><b id="lm-val">${lmMoney(lm.value)}</b><span id="lm-ret" class="${ret >= 0 ? 'up' : 'dn'}">${lmPct(ret)}</span></div>
-        <div><span class="lm-k">המדד</span><b id="lm-idx">${lmMoney(lm.index)}</b><span id="lm-idx-ret" class="${idx >= 0 ? 'up' : 'dn'}">${lmPct(idx)}</span></div>
-      </div>
-    </div>`;
+      <button type="button" class="lm-icon-btn" id="lm-snd" onclick="lmToggleSound()" aria-pressed="${lmSound.on}" aria-label="${lmSound.on ? 'השתקת צלילים' : 'הפעלת צלילים'}">${lmIcon(lmSound.on ? 'sound' : 'mute')}</button>
+    </header>
+    <div class="lm-ticker" aria-hidden="true"><span class="lm-ticker-tag">מבזק</span><div class="lm-ticker-view"><div class="lm-ticker-track" id="lm-ticker"></div></div></div>
+    <main class="lm-body" id="lm-body"></main>
+    <div class="lm-layer" id="lm-layer"></div>`;
+  document.body.appendChild(st);
+  document.documentElement.classList.add('lm-open');
+  // The phone's back button closes the game and returns to the hub
+  try { if (!(history.state && history.state.lm)) history.pushState({ page: 'simulator', lm: 1 }, '', '#simulator'); } catch (e) {}
 }
-
-function lmQuit() {
+function lmCloseStage() {
   lmStop();
+  const st = lmEl('lm-stage');
+  if (st) st.remove();
+  document.documentElement.classList.remove('lm-open');
+}
+function lmStop() {
+  if (lmTimer) { clearTimeout(lmTimer); lmTimer = 0; }
+  if (lmRaf) { cancelAnimationFrame(lmRaf); lmRaf = 0; }
+  if (lmAlertTick) { clearInterval(lmAlertTick); lmAlertTick = 0; }
+}
+function lmExit(fromHistory) {
+  lmPersist();
+  lmCloseStage();
   lm = null;
   renderSimulatorMenu();
+  if (!fromHistory && history.state && history.state.lm) { try { history.back(); } catch (e) {} }
+}
+window.addEventListener('popstate', () => { if (lmEl('lm-stage')) lmExit(true); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && lmEl('lm-stage') && !document.querySelector('.lm-alert')) lmExit();
+});
+
+// Header bar, month segments and the news ticker
+function lmChrome() {
+  const lbl = lmEl('lm-bar-label');
+  const over = lm.done || lm.month >= LM_MONTHS;
+  if (lbl) lbl.textContent = over ? `${lmModeLabel()} · התוצאה` : `${lmModeLabel()} · ${lmMonthName(Math.min(lm.month, LM_MONTHS - 1))} · חודש ${Math.min(lm.month + 1, LM_MONTHS)} מתוך ${LM_MONTHS}`;
+  const segs = lmEl('lm-segs');
+  if (segs) [...segs.children].forEach((li, i) => {
+    const l = lm.log[i];
+    li.className = l ? (l.my >= l.ix ? 'w' : 'l') : (i === lm.month && !over ? 'now' : '');
+    li.firstChild.style.width = '0%';
+  });
+  const tk = lmEl('lm-ticker');
+  if (!tk) return;
+  const sep = '<span class="lm-sep">✦</span>';
+  const items = [];
+  if (over) {
+    items.push(`<b>סוף המשחק</b> התיק ${lmPct((lm.value / LM_START - 1) * 100)} · המדד ${lmPct((lm.index / LM_START - 1) * 100)}`);
+  } else {
+    const ev = lm.months[lm.month];
+    items.push(`<b>${escapeHtml(ev.title)}</b>`);
+  }
+  const prev = lm.log.length - 1;
+  if (prev >= 0) {
+    const p = lm.paths[prev];
+    items.push(`${lmMonthName(prev)}: ` + LM_ASSETS.map(a => { const v = (p[a.k][LM_DAYS] - 1) * 100; return `${a.name} <span class="${v >= 0 ? 'is-up' : 'is-dn'}">${v >= 0 ? '▲' : '▼'}${lmPct(Math.abs(v))}</span>`; }).join(' · '));
+    items.push(`המדד <span class="${lm.log[prev].ix >= 0 ? 'is-up' : 'is-dn'}">${lmPct(lm.log[prev].ix)}</span>`);
+  }
+  items.push(LM_TIPS[lm.month % LM_TIPS.length], LM_TIPS[(lm.month + 3) % LM_TIPS.length]);
+  const copy = `<span class="lm-ticker-copy">${items.join(sep)}${sep}</span>`;
+  tk.innerHTML = copy + copy;
+  const len = tk.textContent.length / 2;
+  tk.style.setProperty('--dur', Math.max(18, len * 0.2) + 's');
 }
 
-// ---- Before the month: read the headline, split the portfolio ----
-function lmShowBrief() {
-  const c = lmContainer(); if (!c || !lm) return;
-  const ev = lm.months[lm.month];
-  const monthName = LM_MONTH_NAMES[(lm.startMonth + lm.month) % 12];
-  c.innerHTML = `
-    <section class="lm" aria-label="שוק חי">
-      ${lmTop()}
-      <article class="lm-news">
-        <span class="lm-news-tag">${monthName} · ${escapeHtml(ev.tag)}</span>
-        <h2 class="lm-news-title">${escapeHtml(ev.title)}</h2>
-        <p class="lm-news-story">${escapeHtml(ev.story)}</p>
-      </article>
-      <div class="lm-alloc">
-        <div class="lm-alloc-head">
-          <h3>איך לחלק את התיק החודש?</h3>
-          <div class="lm-presets">${LM_PRESETS.map(([n], i) => `<button type="button" onclick="lmPreset(${i})">${n}</button>`).join('')}</div>
-        </div>
-        <div id="lm-rows">${lmAllocRows()}</div>
-        <p class="lm-note">המדד מחזיק 30% הייטק, 30% בנקים, 25% נדל"ן ו-15% ביטחון. כדי לנצח אותו צריך לחשוב אחרת, אבל לא כל שינוי הוא שיפור.</p>
-      </div>
-      <button type="button" class="lm-go" onclick="lmRun()">להריץ את ${monthName} ▶</button>
+// Board: your value, the index, and the gap between them
+function lmBoardHTML() {
+  return `
+    <section class="lm-board">
+      <div class="lm-me"><span class="lm-cap">התיק שלך</span><b id="lm-val"></b><span id="lm-ret"></span></div>
+      <div class="lm-vs" id="lm-vs"><b id="lm-vs-n"></b><small>מול המדד</small></div>
+      <div class="lm-ix"><span class="lm-cap">המדד</span><b id="lm-idx"></b><span id="lm-idx-ret"></span></div>
     </section>`;
-  if (typeof scrollToTop === 'function') scrollToTop();
+}
+function lmUpdateBoard(v, ix) {
+  const ret = (v / LM_START - 1) * 100, ir = (ix / LM_START - 1) * 100, diff = ret - ir;
+  const set = (id, html, cls) => { const el = lmEl(id); if (!el) return; if (el._h !== html) { el.innerHTML = html; el._h = html; } if (cls !== undefined) el.className = cls; };
+  set('lm-val', lmMoney(v));
+  set('lm-ret', lmPct(ret), ret >= 0 ? 'up' : 'dn');
+  set('lm-idx', lmMoney(ix));
+  set('lm-idx-ret', lmPct(ir), ir >= 0 ? 'up' : 'dn');
+  set('lm-vs-n', lmPct(diff));
+  const vs = lmEl('lm-vs');
+  if (vs) { const c = 'lm-vs ' + (diff >= 0 ? 'up' : 'dn'); if (vs.className.split(' ')[1] !== c.split(' ')[1] && vs._init) { vs.classList.remove('flip'); void vs.offsetWidth; } vs.className = c + (vs._init ? ' flip' : ''); vs._init = true; }
 }
 
-function lmAllocRows() {
-  const used = LM_ASSETS.reduce((s, a) => s + lm.weights[a.k], 0);
-  const cash = 100 - used;
-  return LM_ASSETS.map(a => {
+// ---- before the month: the headline, then split the portfolio ----
+function lmBrief(withIntro) {
+  lmStop();
+  lm.run = null;
+  lmPersist();
+  lmChrome();
+  const ev = lm.months[lm.month], mName = lmMonthName(lm.month);
+  const body = lmEl('lm-body'); if (!body) return;
+  body.innerHTML = `
+    ${lmBoardHTML()}
+    <div class="lm-chartbox brief"><canvas id="lm-canvas" aria-label="גרף התיק מול המדד"></canvas><span class="lm-chart-cap">${lm.month ? 'החודשים שעברו' : 'שמונה חודשים לפניך'}</span><span class="lm-legend"><i class="me"></i>התיק <i class="ix"></i>המדד</span></div>
+    <article class="lm-news">
+      <span class="lm-news-tag">${mName} · ${escapeHtml(ev.tag)}</span>
+      <h2>${escapeHtml(ev.title)}</h2>
+      <p>${escapeHtml(ev.story)}</p>
+    </article>
+    <div class="lm-alloc-head">
+      <h3>איך לחלק את התיק?</h3>
+      <div class="lm-presets">${LM_PRESETS.map(([n], i) => `<button type="button" class="lm-chip" onclick="lmPreset(${i})">${n}</button>`).join('')}</div>
+    </div>
+    <div class="lm-comp-row"><span class="lm-cap">התיק שלך</span><div class="lm-comp" id="lm-comp-me">${LM_ASSETS.map(a => `<i style="background:${a.color}"></i>`).join('')}<i style="background:${LM_CASH_COLOR}"></i></div></div>
+    <div class="lm-comp-row ix"><span class="lm-cap">המדד</span><div class="lm-comp">${LM_ASSETS.filter(a => LM_INDEX[a.k]).map(a => `<i style="background:${a.color};width:${LM_INDEX[a.k]}%"></i>`).join('')}</div></div>
+    <div class="lm-risk"><span class="lm-cap">רמת סיכון</span><div class="lm-risk-track"><i class="ix" id="lm-risk-ix"></i><i class="me" id="lm-risk-me"></i></div><b id="lm-risk-t"></b></div>
+    <div class="lm-tiles alloc">
+      ${LM_ASSETS.map(a => `
+        <div class="lm-tile" style="--c:${a.color}">
+          <span class="lm-tile-fill" id="lm-fill-${a.k}"></span>
+          <span class="lm-tile-name"><i aria-hidden="true">${a.icon}</i>${a.name}</span>
+          <b class="lm-tile-big" id="lm-w-${a.k}"></b>
+          <span class="lm-tile-ctl">
+            <button type="button" id="lm-minus-${a.k}" aria-label="פחות ${a.name}" onclick="lmStep('${a.k}',-10)">−</button>
+            <button type="button" id="lm-plus-${a.k}" aria-label="יותר ${a.name}" onclick="lmStep('${a.k}',10)">+</button>
+          </span>
+        </div>`).join('')}
+    </div>
+    <p class="lm-cash-note" id="lm-cash"></p>
+    <div class="lm-foot"><button type="button" class="lm-cta" onclick="lmRun(false)">${lmIcon('play')}<span>להריץ את ${mName}</span></button></div>`;
+  lmUpdateAlloc();
+  lmUpdateBoard(lm.value, lm.index);
+  lmView = null;
+  requestAnimationFrame(() => lmDrawChart());
+  body.scrollTop = 0;
+  if (withIntro) lmIntro();
+}
+
+function lmUpdateAlloc() {
+  const used = lmUsed(lm.weights), cash = 100 - used;
+  LM_ASSETS.forEach(a => {
     const w = lm.weights[a.k];
-    return `
-      <div class="lm-row">
-        <span class="lm-row-name"><i aria-hidden="true">${a.icon}</i>${a.name}</span>
-        <span class="lm-row-bar"><i style="width:${w}%"></i></span>
-        <span class="lm-step">
-          <button type="button" aria-label="פחות ${a.name}" onclick="lmStep('${a.k}',-10)" ${w <= 0 ? 'disabled' : ''}>−</button>
-          <b>${w}%</b>
-          <button type="button" aria-label="יותר ${a.name}" onclick="lmStep('${a.k}',10)" ${cash <= 0 ? 'disabled' : ''}>+</button>
-        </span>
-      </div>`;
-  }).join('') + `
-      <div class="lm-row lm-row-cash">
-        <span class="lm-row-name"><i aria-hidden="true">💵</i>מזומן</span>
-        <span class="lm-row-bar"><i style="width:${cash}%"></i></span>
-        <span class="lm-step"><b>${cash}%</b></span>
-      </div>`;
+    const big = lmEl('lm-w-' + a.k); if (big) big.textContent = w + '%';
+    const fill = lmEl('lm-fill-' + a.k); if (fill) fill.style.height = w + '%';
+    const mi = lmEl('lm-minus-' + a.k); if (mi) mi.disabled = w <= 0;
+    const pl = lmEl('lm-plus-' + a.k); if (pl) pl.disabled = cash <= 0;
+  });
+  const comp = lmEl('lm-comp-me');
+  if (comp) [...comp.children].forEach((i, n) => { i.style.width = (n < LM_ASSETS.length ? lm.weights[LM_ASSETS[n].k] : cash) + '%'; });
+  const risk = w => LM_ASSETS.reduce((s, a) => s + (w[a.k] || 0) * a.vol, 0) / 100;
+  const me = risk(lm.weights), ix = risk(LM_INDEX), max = 1.5;
+  const rm = lmEl('lm-risk-me'); if (rm) rm.style.insetInlineStart = (me / max * 100) + '%';
+  const ri = lmEl('lm-risk-ix'); if (ri) ri.style.insetInlineStart = (ix / max * 100) + '%';
+  const rt = lmEl('lm-risk-t'); if (rt) rt.textContent = me < ix * 0.6 ? 'נמוך בהרבה מהמדד' : me < ix * 0.9 ? 'נמוך מהמדד' : me <= ix * 1.1 ? 'כמו המדד' : 'גבוה מהמדד';
+  const c = lmEl('lm-cash'); if (c) c.textContent = cash ? `💵 ${cash}% נשארים במזומן. מזומן לא עולה ולא יורד.` : 'כל הכסף מושקע. כדי להוסיף לסקטור אחד, צריך להוריד מאחר.';
 }
-
 function lmStep(k, d) {
   if (!lm) return;
-  const used = LM_ASSETS.reduce((s, a) => s + lm.weights[a.k], 0);
-  const next = lm.weights[k] + d;
+  const used = lmUsed(lm.weights), next = lm.weights[k] + d;
   if (next < 0 || (d > 0 && used + d > 100)) return;
   lm.weights[k] = next;
-  const rows = document.getElementById('lm-rows');
-  if (rows) rows.innerHTML = lmAllocRows();
+  lmSound.play('tap');
+  lmUpdateAlloc();
 }
 function lmPreset(i) {
   if (!lm) return;
   lm.weights = Object.assign({}, LM_PRESETS[i][1]);
-  const rows = document.getElementById('lm-rows');
-  if (rows) rows.innerHTML = lmAllocRows();
+  lmSound.play('tap');
+  lmUpdateAlloc();
 }
 
-// ---- The month itself: a live chart, day by day ----
-function lmRun() {
-  const c = lmContainer(); if (!c || !lm) return;
+// The month opens like a news flash
+function lmIntro() {
+  const layer = lmEl('lm-layer'); if (!layer) return;
   const ev = lm.months[lm.month];
-  const path = lm.paths[lm.month];
+  const words = ev.title.split(' ').map((w, i) => `<span style="--i:${i}">${escapeHtml(w)}</span>`).join(' ');
+  layer.innerHTML = `
+    <div class="lm-intro">
+      <span class="lm-intro-n">חודש ${lm.month + 1} מתוך ${LM_MONTHS}</span>
+      <span class="lm-intro-month">${lmMonthName(lm.month)}</span>
+      <span class="lm-flash"><b>מבזק</b>${escapeHtml(ev.tag)}</span>
+      <h2 class="lm-intro-title">${words}</h2>
+      <p class="lm-intro-story">${escapeHtml(ev.story)}</p>
+      <button type="button" class="lm-cta" id="lm-intro-go" onclick="lmIntroDone()">לחלק את התיק</button>
+    </div>`;
+  const go = lmEl('lm-intro-go'); if (go) setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) {} }, 50);
+}
+function lmIntroDone() {
+  const layer = lmEl('lm-layer'), el = layer && layer.querySelector('.lm-intro');
+  if (!el) return;
+  el.classList.add('out');
+  setTimeout(() => { if (layer.contains(el)) layer.innerHTML = ''; }, 260);
+}
+
+// ---- the month itself, on a live chart ----
+function lmRun(resume) {
+  lmStop();
+  if (resume && lm.pending) lm.weights = Object.assign({}, lm.pending.weights);
+  else lm.pending = { weights: Object.assign({}, lm.weights), choice: null };
+  const ev = lm.months[lm.month];
   // Units are "shekels at the start of the month"; value on day d = units * path[d]
-  const units = { cash: lm.value * (100 - LM_ASSETS.reduce((s, a) => s + lm.weights[a.k], 0)) / 100 };
+  const units = { cash: lm.value * (100 - lmUsed(lm.weights)) / 100 };
   LM_ASSETS.forEach(a => { units[a.k] = lm.value * lm.weights[a.k] / 100; });
   const idxUnits = {}; LM_ASSETS.forEach(a => { idxUnits[a.k] = lm.index * LM_INDEX[a.k] / 100; });
-  lm.run = { day: 0, units, idxUnits, startValue: lm.value, startIndex: lm.index, alertDay: ev.alert ? Math.round(ev.alert.at * LM_DAYS) : -1, choice: null, fast: lmReduced() };
-
-  c.innerHTML = `
-    <section class="lm lm-live" aria-label="שוק חי">
-      ${lmTop()}
-      <div class="lm-live-head"><span class="lm-news-tag">${escapeHtml(ev.tag)}</span><b>${escapeHtml(ev.title)}</b></div>
-      <div class="lm-chart"><canvas id="lm-canvas" aria-label="גרף התיק מול המדד"></canvas>
-        <div class="lm-legend"><span class="me">התיק שלך</span><span class="ix">המדד</span></div>
+  lm.run = {
+    t: 0, day: 0, last: 0, units, idxUnits, speed: lm.speedPref || 1, paused: false, decided: false, ending: false,
+    startValue: lm.value, startIndex: lm.index, startPeak: lm.peak, startDD: lm.maxDrawdown,
+    alertDay: ev.alert ? Math.round(ev.alert.at * LM_DAYS) : -1
+  };
+  lmPersist();
+  lmChrome();
+  const layer = lmEl('lm-layer'); if (layer) layer.innerHTML = '';
+  const body = lmEl('lm-body'); if (!body) return;
+  body.innerHTML = `
+    ${lmBoardHTML()}
+    <div class="lm-chartbox live"><canvas id="lm-canvas" aria-label="גרף החודש: התיק מול המדד"></canvas><span class="lm-chart-cap">${lmMonthName(lm.month)}</span><span class="lm-legend"><i class="me"></i>התיק <i class="ix"></i>המדד</span></div>
+    <div class="lm-live-news"><span class="lm-news-tag">${escapeHtml(ev.tag)}</span><b>${escapeHtml(ev.title)}</b></div>
+    <div class="lm-tiles heat">
+      ${LM_ASSETS.map(a => { const w = lm.weights[a.k]; return `
+        <div class="lm-tile heat is-up${w ? ' held' : ''}" id="lm-t-${a.k}" style="--c:${a.color}">
+          <span class="lm-tile-name"><i aria-hidden="true">${a.icon}</i>${a.name}</span>
+          <b class="lm-tile-big" id="lm-tp-${a.k}">${lmPct(0)}</b>
+          <span class="lm-tile-sub">${w ? w + '% מהתיק' : 'לא בתיק'}</span>
+        </div>`; }).join('')}
+    </div>
+    <div class="lm-foot lm-live-foot">
+      <span class="lm-day" id="lm-day">יום 0 מתוך ${LM_DAYS}</span>
+      <div class="lm-speed" role="group" aria-label="מהירות">
+        ${[1, 2, 4].map(s => `<button type="button" data-s="${s}" class="${s === lm.run.speed ? 'on' : ''}" aria-pressed="${s === lm.run.speed}" onclick="lmSpeed(${s})">\u2066${s}×\u2069</button>`).join('')}
       </div>
-      <div class="lm-tickers" id="lm-tickers">
-        ${LM_ASSETS.map(a => `<div class="lm-tk${lm.weights[a.k] ? ' held' : ''}"><span>${a.icon} ${a.name}</span><b id="lm-tk-${a.k}">0.0%</b></div>`).join('')}
-      </div>
-      <div class="lm-day"><span id="lm-day">יום 1 מתוך ${LM_DAYS}</span><button type="button" onclick="lm && lm.run && (lm.run.fast = true)">⏩ להריץ מהר</button></div>
-      <div id="lm-alert"></div>
-    </section>`;
-  lmDrawChart();
-  lmTick();
+    </div>`;
+  body.scrollTop = 0;
+  lmView = null;
+  lmUpdateBoard(lm.value, lm.index);
+  if (!resume) lmSound.play('start');
+  lmRaf = requestAnimationFrame(lmFrame);
+}
+function lmSpeed(s) {
+  if (!lm || !lm.run || !LM_SPEEDS[s]) return;
+  lm.run.speed = s; lm.speedPref = s;
+  try { localStorage.setItem('lm_speed', String(s)); } catch (e) {}
+  document.querySelectorAll('.lm-speed button').forEach(b => { const on = Number(b.dataset.s) === s; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
 }
 
 function lmValueAt(run, d) {
@@ -29244,238 +29499,377 @@ function lmValueAt(run, d) {
   return [v, ix];
 }
 
-function lmTick() {
-  if (!lm || !lm.run) return;
+function lmFrame(now) {
+  lmRaf = 0;
+  if (!lm || !lm.run || !lmEl('lm-canvas')) return;
   const run = lm.run;
-  if (!document.getElementById('lm-canvas')) { lmStop(); return; } // left the screen
-  run.day++;
-  const d = run.day;
+  const dt = run.last ? Math.min(0.1, (now - run.last) / 1000) : 0;
+  run.last = now;
+  if (!run.paused) {
+    const target = (run.alertDay > 0 && !run.decided) ? run.alertDay : LM_DAYS;
+    run.t = Math.min(target, run.t + dt * LM_SPEEDS[run.speed]);
+    while (run.day < Math.floor(run.t + 1e-9)) lmDay(run.day + 1);
+    if (run.t >= target) {
+      if (target === run.alertDay && !run.decided) { run.paused = true; lmAlert(); }
+      else if (!run.ending) { run.ending = true; lmTimer = setTimeout(lmMonthEnd, 450); }
+    }
+  }
+  // Between two trading days, draw the line part of the way
+  const last = lm.series[lm.series.length - 1];
+  let v = last[0], ix = last[1];
+  if (run.t > run.day && run.day < LM_DAYS) {
+    const [v1, i1] = lmValueAt(run, run.day + 1), f = run.t - run.day;
+    v += (v1 - v) * f; ix += (i1 - ix) * f;
+  }
+  lmUpdateBoard(v, ix);
+  lmDrawChart({ v, ix, t: run.t }, now);
+  const seg = lmEl('lm-segs'); if (seg && seg.children[lm.month]) seg.children[lm.month].firstChild.style.width = (run.t / LM_DAYS * 100) + '%';
+  if (lm && lm.run === run) lmRaf = requestAnimationFrame(lmFrame);
+}
+
+function lmDay(d) {
+  const run = lm.run;
+  run.day = d;
   const [v, ix] = lmValueAt(run, d);
   lm.value = v; lm.index = ix;
   lm.series.push([v, ix]);
   lm.peak = Math.max(lm.peak, v);
   lm.maxDrawdown = Math.max(lm.maxDrawdown, (lm.peak - v) / lm.peak * 100);
-  lmUpdateLive();
-  if (d === run.alertDay && !run.choice) { lmShowAlert(); return; }
-  if (d >= LM_DAYS) { lmTimer = setTimeout(lmMonthEnd, run.fast ? 150 : 600); return; }
-  lmTimer = setTimeout(lmTick, run.fast ? 25 : 170);
+  const path = lm.paths[lm.month];
+  LM_ASSETS.forEach(a => {
+    const p = (path[a.k][d] - 1) * 100, dp = (path[a.k][d] - path[a.k][d - 1]) * 100;
+    const big = lmEl('lm-tp-' + a.k), tile = lmEl('lm-t-' + a.k);
+    if (big) big.innerHTML = lmPct(p);
+    if (tile) {
+      tile.style.setProperty('--heat', Math.min(1, Math.abs(p) / 10).toFixed(3));
+      tile.classList.toggle('is-up', p >= 0); tile.classList.toggle('is-dn', p < 0);
+      if (Math.abs(dp) >= 1.6 && !lmReduced()) { tile.classList.remove('pulse'); void tile.offsetWidth; tile.classList.add('pulse'); }
+    }
+  });
+  const dayEl = lmEl('lm-day'); if (dayEl) dayEl.textContent = `יום ${d} מתוך ${LM_DAYS}`;
 }
 
-function lmUpdateLive() {
-  const run = lm.run, path = lm.paths[lm.month];
-  const ret = (lm.value / LM_START - 1) * 100, idx = (lm.index / LM_START - 1) * 100;
-  const set = (id, txt, cls) => { const el = document.getElementById(id); if (el) { el.textContent = txt; if (cls !== undefined) el.className = cls; } };
-  set('lm-val', lmMoney(lm.value)); set('lm-ret', lmPct(ret), ret >= 0 ? 'up' : 'dn');
-  set('lm-idx', lmMoney(lm.index)); set('lm-idx-ret', lmPct(idx), idx >= 0 ? 'up' : 'dn');
-  set('lm-day', `יום ${Math.min(run.day, LM_DAYS)} מתוך ${LM_DAYS}`);
-  LM_ASSETS.forEach(a => { const p = (path[a.k][run.day] - 1) * 100; set('lm-tk-' + a.k, lmPct(p), p >= 0 ? 'up' : 'dn'); });
-  lmDrawChart();
-}
-
-function lmDrawChart() {
-  const cv = document.getElementById('lm-canvas'); if (!cv || !lm) return;
-  const r = cv.getBoundingClientRect(); if (!r.width) return;
+// ---- the chart (canvas): live = this month, otherwise the whole game ----
+function lmDrawChart(cur, now, reveal) {
+  const cv = lmEl('lm-canvas'); if (!cv || !lm) return;
+  const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return;
   const dpr = window.devicePixelRatio || 1;
-  if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const W = r.width, H = r.height;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const ctx = cv.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, r.width, r.height);
-  const css = getComputedStyle(document.documentElement);
-  const ink2 = css.getPropertyValue('--ba-ink-2').trim() || '#5a7282';
-  const rule = css.getPropertyValue('--ba-rule').trim() || 'rgba(0,0,0,.15)';
-  const up = css.getPropertyValue('--ba-up').trim() || '#24744f';
-  const dn = css.getPropertyValue('--ba-down').trim() || '#a8342b';
-  // While a month plays, zoom in on that month; afterwards show the whole game
-  const live = !!lm.run;
+  ctx.clearRect(0, 0, W, H);
+  const C = { up: '#45c08a', dn: '#f06b58', ix: 'rgba(233,239,232,0.5)', grid: 'rgba(233,239,232,0.07)', label: 'rgba(233,239,232,0.45)', base: 'rgba(233,239,232,0.22)' };
+  const live = !!(lm.run && cur);
   const from = live ? lm.month * LM_DAYS : 0;
   const total = live ? LM_DAYS : LM_MONTHS * LM_DAYS;
-  const s = lm.series.slice(from);
-  const base = live ? s[0][0] : LM_START;
-  const vals = s.flat().concat([base]);
-  let min = Math.min(...vals), max = Math.max(...vals);
-  const pad = (max - min) * 0.12 || LM_START * 0.02; min -= pad; max += pad;
-  const W = r.width, H = r.height, L = 4, R = W - 4;
-  // RTL: time runs from right to left, like the rest of the app's routes
-  const x = i => R - (i / total) * (R - L);
-  const y = v => H - 6 - ((v - min) / (max - min)) * (H - 12);
-  ctx.lineWidth = 1; ctx.strokeStyle = rule;
-  const step = live ? 5 : LM_DAYS; // weeks while live, months at the end
-  for (let i = step; i < total; i += step) { const xx = x(i); ctx.beginPath(); ctx.moveTo(xx, 0); ctx.lineTo(xx, H); ctx.stroke(); }
-  ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(L, y(base)); ctx.lineTo(R, y(base)); ctx.stroke(); ctx.setLineDash([]);
-  const line = (k, color, width, dash) => {
-    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.beginPath(); s.forEach((p, i) => { i ? ctx.lineTo(x(i), y(p[k])) : ctx.moveTo(x(i), y(p[k])); }); ctx.stroke(); ctx.setLineDash([]);
-  };
-  line(1, ink2, 1.5, [4, 3]);
-  const last = s[s.length - 1];
-  line(0, last[0] >= last[1] ? up : dn, 2.4);
-  ctx.fillStyle = last[0] >= last[1] ? up : dn;
-  ctx.beginPath(); ctx.arc(x(s.length - 1), y(last[0]), 4, 0, Math.PI * 2); ctx.fill();
+  let pts = lm.series.slice(from).map((p, i) => [i, p[0], p[1]]);
+  if (live && cur.t > lm.run.day) pts.push([cur.t, cur.v, cur.ix]);
+  if (reveal !== undefined) pts = pts.slice(0, Math.max(1, Math.round(pts.length * reveal)));
+  const base = live ? lm.run.startValue : LM_START;
+  let lo = base, hi = base;
+  pts.forEach(p => { lo = Math.min(lo, p[1], p[2]); hi = Math.max(hi, p[1], p[2]); });
+  const pad = Math.max((hi - lo) * 0.18, base * 0.012); lo -= pad; hi += pad;
+  // The scale follows the data softly: grows fast, shrinks slowly
+  if (!lmView || !live) lmView = { lo, hi };
+  else {
+    lmView.lo += (lo - lmView.lo) * (lo < lmView.lo ? 0.3 : 0.05);
+    lmView.hi += (hi - lmView.hi) * (hi > lmView.hi ? 0.3 : 0.05);
+  }
+  const T = 16, B = 22, L = 10, R = W - 10;
+  const x = i => R - (i / total) * (R - L);   // time runs right to left
+  const y = v => T + (1 - (v - lmView.lo) / (lmView.hi - lmView.lo)) * (H - T - B);
+  // grid
+  ctx.lineWidth = 1; ctx.strokeStyle = C.grid;
+  for (let g = 1; g < 4; g++) { const yy = T + g * (H - T - B) / 4; ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(R, yy); ctx.stroke(); }
+  const step = live ? 5 : LM_DAYS;
+  ctx.font = '10px "IBM Plex Sans Hebrew", sans-serif'; ctx.fillStyle = C.label; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  for (let i = 0; i < total; i += step) {
+    if (i) { ctx.beginPath(); ctx.moveTo(x(i), T); ctx.lineTo(x(i), H - B + 4); ctx.stroke(); }
+    const label = live ? `שבוע ${i / step + 1}` : lmMonthName(i / step);
+    ctx.fillText(label, (x(i) + x(i + step)) / 2, H - 6);
+  }
+  // starting line
+  ctx.setLineDash([2, 4]); ctx.strokeStyle = C.base;
+  ctx.beginPath(); ctx.moveTo(L, y(base)); ctx.lineTo(R, y(base)); ctx.stroke(); ctx.setLineDash([]);
+  if (pts.length < 1) return;
+  const lastP = pts[pts.length - 1];
+  const col = lastP[1] >= lastP[2] ? C.up : C.dn;
+  // index, dashed
+  ctx.strokeStyle = C.ix; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]); ctx.lineJoin = 'round';
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(x(p[0]), y(p[2])) : ctx.moveTo(x(p[0]), y(p[2]))); ctx.stroke(); ctx.setLineDash([]);
+  // portfolio: glowing line over a soft area
+  if (pts.length > 1) {
+    const grad = ctx.createLinearGradient(0, T, 0, H - B);
+    grad.addColorStop(0, col === C.up ? 'rgba(69,192,138,0.32)' : 'rgba(240,107,88,0.32)');
+    grad.addColorStop(1, 'rgba(11,26,36,0)');
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(x(p[0]), y(p[1])) : ctx.moveTo(x(p[0]), y(p[1])));
+    ctx.lineTo(x(lastP[0]), H - B); ctx.lineTo(x(pts[0][0]), H - B); ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
+  }
+  ctx.save();
+  ctx.shadowColor = col; ctx.shadowBlur = 12;
+  ctx.strokeStyle = col; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(x(p[0]), y(p[1])) : ctx.moveTo(x(p[0]), y(p[1]))); ctx.stroke();
+  ctx.restore();
+  // the "now" point: a pulsing dot and a price tag
+  const nx = x(lastP[0]), ny = y(lastP[1]);
+  if (now && !lmReduced()) {
+    const ph = (now % 1400) / 1400;
+    ctx.beginPath(); ctx.arc(nx, ny, 5 + ph * 12, 0, Math.PI * 2);
+    ctx.fillStyle = col === C.up ? `rgba(69,192,138,${0.45 * (1 - ph)})` : `rgba(240,107,88,${0.45 * (1 - ph)})`; ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(nx, ny, 4.5, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#0b1a24'; ctx.stroke();
+  if (live || reveal !== undefined) {
+    const txt = lmMoney(lastP[1]);
+    ctx.font = '600 11.5px "IBM Plex Sans Hebrew", sans-serif';
+    const tw = ctx.measureText(txt).width + 14, th = 20;
+    let bx = nx - tw - 10; if (bx < L) bx = nx + 10;
+    let by = Math.min(Math.max(ny - th / 2, T), H - B - th);
+    ctx.fillStyle = col; ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by, tw, th, 6); else ctx.rect(bx, by, tw, th);
+    ctx.fill();
+    ctx.fillStyle = '#0b1a24'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, bx + tw / 2, by + th / 2 + 0.5);
+  }
 }
+window.addEventListener('resize', () => { try { if (lm && !lm.run) lmDrawChart(); } catch (e) {} });
 
-// ---- A stop under pressure ----
-function lmShowAlert() {
+// ---- a stop under pressure ----
+function lmAlert() {
   const ev = lm.months[lm.month], al = ev.alert;
-  const box = document.getElementById('lm-alert'); if (!box) return;
-  const SECS = 8;
-  box.innerHTML = `
-    <div class="lm-alert" role="alertdialog" aria-labelledby="lm-alert-t">
-      <span class="lm-alert-kicker">עצירה · החלטה עכשיו</span>
-      <h3 id="lm-alert-t">${escapeHtml(al.title)}</h3>
-      <p>${escapeHtml(al.text)}</p>
-      <div class="lm-alert-choices">
-        ${al.choices.map((ch, i) => `<button type="button" onclick="lmDecide(${i})">${escapeHtml(ch.label)}</button>`).join('')}
+  // A resumed month replays the decision that was already taken
+  if (lm.pending && lm.pending.choice !== null && lm.pending.choice !== undefined) { lmApply(lm.pending.choice, false, true); return; }
+  const st = lmEl('lm-stage');
+  if (st && !lmReduced()) { st.classList.remove('shock'); void st.offsetWidth; st.classList.add('shock'); }
+  if (st) st.classList.add('alarm');
+  lmSound.play('alarm');
+  try { if (navigator.vibrate) navigator.vibrate([70, 50, 70]); } catch (e) {}
+  const body = lmEl('lm-body'); if (body) body.scrollTo({ top: 0, behavior: lmReduced() ? 'auto' : 'smooth' });
+  const layer = lmEl('lm-layer'); if (!layer) return;
+  layer.innerHTML = `
+    <div class="lm-sheet lm-alert" role="alertdialog" aria-labelledby="lm-al-t" aria-describedby="lm-al-d">
+      <div class="lm-alert-top">
+        <div><span class="lm-kicker">עצירה · החלטה עכשיו</span><h3 id="lm-al-t">${escapeHtml(al.title)}</h3></div>
+        <div class="lm-ring" id="lm-ring" aria-hidden="true">
+          <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="bg"/><circle cx="22" cy="22" r="19" class="fg" style="animation-duration:${LM_ALERT_SECS}s"/></svg>
+          <b id="lm-ring-n">${LM_ALERT_SECS}</b>
+        </div>
       </div>
-      <span class="lm-timer"><i style="animation-duration:${SECS}s"></i></span>
-      <small>אם לא תחליט/י תוך ${SECS} שניות, התיק נשאר כמו שהוא.</small>
+      <p id="lm-al-d">${escapeHtml(al.text)}</p>
+      <div class="lm-alert-choices">
+        ${al.choices.map((ch, i) => `<button type="button" onclick="lmApply(${i})">${escapeHtml(ch.label)}</button>`).join('')}
+      </div>
+      <small>אם לא תחליט/י תוך ${LM_ALERT_SECS} שניות, התיק נשאר כמו שהוא.</small>
     </div>`;
-  try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) {}
-  // Keep the chart in view above the sheet
-  const liveEl = document.querySelector('.lm-live');
-  if (liveEl) liveEl.classList.add('has-alert');
-  const head = document.querySelector('.lm-live-head');
-  if (head) head.scrollIntoView({ block: 'start', behavior: lmReduced() ? 'auto' : 'smooth' });
+  const first = layer.querySelector('.lm-alert-choices button');
+  if (first) setTimeout(() => { try { first.focus({ preventScroll: true }); } catch (e) {} }, 60);
   const holdIdx = Math.max(0, al.choices.findIndex(ch => ch.act === 'hold'));
-  lmTimer = setTimeout(() => lmDecide(holdIdx, true), SECS * 1000);
+  let left = LM_ALERT_SECS;
+  lmAlertTick = setInterval(() => {
+    left--;
+    const n = lmEl('lm-ring-n'); if (n) n.textContent = Math.max(0, left);
+    if (left <= 3) { const ring = lmEl('lm-ring'); if (ring) ring.classList.add('hurry'); if (left > 0) lmSound.play('tap'); }
+    if (left <= 0) lmApply(holdIdx, true);
+  }, 1000);
 }
 
-function lmDecide(i, timedOut) {
-  if (!lm || !lm.run || lm.run.choice) return;
-  lmStop();
-  const run = lm.run, ev = lm.months[lm.month], ch = ev.alert.choices[i];
-  const path = lm.paths[lm.month], d = run.day;
-  run.choice = ch;
+function lmApply(i, timedOut, silent) {
+  const run = lm && lm.run; if (!run || run.decided) return;
+  if (lmAlertTick) { clearInterval(lmAlertTick); lmAlertTick = 0; }
+  run.decided = true;
+  const ev = lm.months[lm.month], ch = ev.alert.choices[i], path = lm.paths[lm.month], d = run.day;
   if (ch.act === 'cash') {
     LM_STOCKS.forEach(k => { run.units.cash += run.units[k] * path[k][d]; run.units[k] = 0; });
   } else if (ch.act && ch.act.buy) {
-    // Move a share of the portfolio into the named baskets: from cash first, then evenly from the rest
-    let need = lm.value * ch.act.amount;
-    const fromCash = Math.min(need, run.units.cash); run.units.cash -= fromCash; let rest = need - fromCash;
+    // Move a share of the portfolio into the named baskets: cash first, then evenly from the rest
+    const want = lm.value * ch.act.amount;
+    const fromCash = Math.min(want, run.units.cash);
+    run.units.cash -= fromCash;
+    let moved = fromCash, rest = want - fromCash;
     const others = LM_ASSETS.filter(a => !ch.act.buy[a.k]);
     const othersVal = others.reduce((s, a) => s + run.units[a.k] * path[a.k][d], 0);
     if (rest > 0 && othersVal > 0) {
       const take = Math.min(1, rest / othersVal);
       others.forEach(a => { run.units[a.k] *= (1 - take); });
-      need = fromCash + Math.min(rest, othersVal);
-    } else need = fromCash;
+      moved += Math.min(rest, othersVal);
+    }
     const wSum = Object.values(ch.act.buy).reduce((s, w) => s + w, 0);
-    Object.entries(ch.act.buy).forEach(([k, w]) => { run.units[k] += need * (w / wSum) / path[k][d]; });
+    Object.entries(ch.act.buy).forEach(([k, w]) => { run.units[k] += moved * (w / wSum) / path[k][d]; });
   }
+  if (lm.pending) lm.pending.choice = i;
   lm.decisions.push({ month: lm.month, event: ev.id, label: ch.label, good: !!ch.good, verdict: ch.verdict, act: typeof ch.act === 'string' ? ch.act : 'buy', timedOut: !!timedOut });
-  const box = document.getElementById('lm-alert');
-  if (box) box.innerHTML = `<div class="lm-alert lm-alert-done"><span class="lm-alert-kicker">${timedOut ? 'הזמן נגמר' : 'החלטת'}</span><b>${escapeHtml(ch.label)}</b></div>`;
-  lmTimer = setTimeout(() => { if (box) box.innerHTML = ''; const le = document.querySelector('.lm-live'); if (le) le.classList.remove('has-alert'); lmTick(); }, 700);
+  lmPersist();
+  const st = lmEl('lm-stage'); if (st) st.classList.remove('alarm');
+  if (silent) { run.paused = false; return; }
+  lmSound.play('tap');
+  const layer = lmEl('lm-layer');
+  if (layer) layer.innerHTML = `<div class="lm-sheet lm-decided"><span class="lm-kicker">${timedOut ? 'הזמן נגמר' : 'החלטת'}</span><b>${escapeHtml(ch.label)}</b><small>השוק ממשיך…</small></div>`;
+  lmTimer = setTimeout(() => {
+    const sheet = layer && layer.querySelector('.lm-decided');
+    if (sheet) { sheet.classList.add('out'); setTimeout(() => { if (layer.contains(sheet)) layer.innerHTML = ''; }, 250); }
+    run.paused = false; run.last = 0;
+  }, 900);
 }
 
-// ---- End of month: what happened and why ----
+// ---- end of month: what happened and why ----
 function lmMonthEnd() {
-  const c = lmContainer(); if (!c || !lm || !lm.run) return;
-  const run = lm.run, ev = lm.months[lm.month], path = lm.paths[lm.month];
+  lmStop();
+  const run = lm && lm.run; if (!run) return;
+  const ev = lm.months[lm.month], path = lm.paths[lm.month], mName = lmMonthName(lm.month);
   const myM = (lm.value / run.startValue - 1) * 100, ixM = (lm.index / run.startIndex - 1) * 100;
+  const win = myM >= ixM;
   lm.log.push({ id: ev.id, my: myM, ix: ixM });
+  lmDrawChart({ v: lm.value, ix: lm.index, t: LM_DAYS }, 0);
+  const decision = lm.decisions.find(d => d.month === lm.month);
   const moves = LM_ASSETS.map(a => ({ a, p: (path[a.k][LM_DAYS] - 1) * 100 })).sort((p, q) => q.p - p.p);
   const maxAbs = Math.max(...moves.map(m => Math.abs(m.p)), 1);
+  const held = Object.assign({}, lm.weights);
   lm.month++;
+  lm.pending = null;
+  lm.run = null;
+  lmPersist();
+  lmChrome();
+  lmSound.play(win ? 'up' : 'down');
   const last = lm.month >= LM_MONTHS;
-  const beat = myM >= ixM;
-  c.innerHTML = `
-    <section class="lm" aria-label="סיכום החודש">
-      ${lmTop()}
-      <div class="lm-verdict ${beat ? 'up' : 'dn'}">
-        <span class="lm-k">החודש שלך</span>
-        <b>${lmPct(myM)}</b>
-        <span>המדד: ${lmPct(ixM)} · ${beat ? 'ניצחת את המדד החודש' : 'המדד ניצח החודש'}</span>
-      </div>
-      ${run.choice ? `<p class="lm-choice-verdict"><b>${escapeHtml(run.choice.label)}.</b> ${escapeHtml(run.choice.verdict)}</p>` : ''}
+  const layer = lmEl('lm-layer'); if (!layer) return;
+  layer.innerHTML = `
+    <div class="lm-sheet lm-end ${win ? 'is-up' : 'is-dn'}" role="dialog" aria-label="סוף ${mName}">
+      <span class="lm-kicker">סוף ${mName}</span>
+      <div class="lm-end-head"><b class="lm-end-big" id="lm-end-big">${lmPct(0)}</b><span class="lm-badge ${win ? 'is-up' : 'is-dn'}">${win ? 'ניצחת את המדד' : 'המדד ניצח'}</span></div>
+      <span class="lm-end-sub">המדד החודש: ${lmPct(ixM)}</span>
+      ${decision ? `<p class="lm-verdict-line"><b>${decision.good ? '✓' : '✗'} ${escapeHtml(decision.label)}.</b> ${escapeHtml(decision.verdict)}</p>` : ''}
       <div class="lm-moves">
-        ${moves.map(m => `
-          <div class="lm-move ${m.p >= 0 ? 'up' : 'dn'}${lm.weights[m.a.k] ? ' held' : ''}">
-            <span>${m.a.icon} ${m.a.name}</span>
+        ${moves.map((m, i) => `
+          <div class="lm-move ${m.p >= 0 ? 'is-up' : 'is-dn'}${held[m.a.k] ? ' held' : ''}" style="--i:${i}">
+            <span>${m.a.icon} ${m.a.name}${held[m.a.k] ? ` <small>${held[m.a.k]}%</small>` : ''}</span>
             <span class="lm-move-bar"><i style="width:${Math.abs(m.p) / maxAbs * 100}%"></i></span>
             <b>${lmPct(m.p)}</b>
           </div>`).join('')}
       </div>
-      <div class="lm-lesson"><span class="lm-k">למה זה קרה</span><p>${escapeHtml(ev.lesson)}</p></div>
-      <button type="button" class="lm-go" onclick="${last ? 'lmFinal()' : 'lmShowBrief()'}">${last ? 'לתוצאה הסופית' : 'לחודש הבא'}</button>
-    </section>`;
-  lm.run = null;
-  if (typeof scrollToTop === 'function') scrollToTop();
+      <div class="lm-lesson"><span class="lm-cap">למה זה קרה</span><p>${escapeHtml(ev.lesson)}</p></div>
+      <button type="button" class="lm-cta" onclick="lmNext()">${last ? 'לתוצאה הסופית' : 'לחודש הבא'}</button>
+    </div>`;
+  lmCount(lmEl('lm-end-big'), myM, 900, v => lmPct(v));
 }
+function lmNext() { if (!lm) return; if (lm.month >= LM_MONTHS) lmFinal(); else lmBrief(true); }
 
-// ---- The result ----
+// ---- the result ----
 async function lmFinal() {
-  const c = lmContainer(); if (!c || !lm) return;
+  lmStop();
+  if (!lm) return;
   lm.done = true;
+  lmPersist();
+  const layer = lmEl('lm-layer'); if (layer) layer.innerHTML = '';
+  lmChrome();
   const ret = (lm.value / LM_START - 1) * 100, idx = (lm.index / LM_START - 1) * 100, diff = ret - idx;
   const panicked = lm.decisions.some(d => !d.good);
   const stars = (ret > 0 ? 1 : 0) + (diff > 0 ? 1 : 0) + (diff >= 3 && !panicked ? 1 : 0);
   const title = diff >= 6 ? 'מנהל/ת קרן' : diff >= 3 ? 'משקיע/ה חד/ה' : diff >= 0 ? 'ניצחת את השוק' : diff >= -3 ? 'כמעט' : 'השוק לימד אותך משהו';
+  const evTitle = id => (LM_EVENTS.find(e => e.id === id) || {}).title || '';
+  const wins = lm.log.filter(l => l.my >= l.ix).length;
   const best = lm.log.reduce((a, b) => (b.my - b.ix > a.my - a.ix ? b : a));
   const worst = lm.log.reduce((a, b) => (b.my - b.ix < a.my - a.ix ? b : a));
-  const evTitle = id => (LM_EVENTS.find(e => e.id === id) || {}).title || '';
+  const dateLabel = new Date().toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
+  lm.shareText = [
+    `מגמת צמיחה · שוק חי${lm.mode === 'daily' ? ' · המשחק היומי ' + dateLabel : ''}`,
+    `התיק ${lmPctPlain(ret)} · המדד ${lmPctPlain(idx)}`,
+    lm.log.map(l => (l.my >= l.ix ? '🟩' : '🟥')).join(''),
+    '★'.repeat(stars) + '☆'.repeat(3 - stars),
+    location.origin
+  ].join('\n');
 
-  // Save: personal best, plays, and the daily result (first finish of the day counts)
+  // Save: personal best, wins, plays, and the daily result (the first finish of the day counts)
   if (!tgUserStats) { try { await tgLoadUserStats(); } catch (e) {} }
   let dailyNote = '';
   if (tgUserStats) {
-    const L = tgUserStats.live || (tgUserStats.live = { plays: 0, best: null, daily: {}, streak: 0, lastDaily: null });
+    const L = tgUserStats.live || (tgUserStats.live = { plays: 0, wins: 0, best: null, daily: {}, streak: 0, lastDaily: null });
     L.plays = (L.plays || 0) + 1;
+    L.wins = (L.wins || 0) + (diff > 0 ? 1 : 0);
     if (L.best === null || L.best === undefined || diff > L.best) L.best = Math.round(diff * 10) / 10;
     if (lm.mode === 'daily') {
       L.daily = L.daily || {};
       if (!L.daily[lm.date]) {
         L.daily[lm.date] = { ret: Math.round(ret * 10) / 10, idx: Math.round(idx * 10) / 10 };
         const y = new Date(); y.setDate(y.getDate() - 1);
-        const yKey = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
-        L.streak = L.lastDaily === yKey ? (L.streak || 0) + 1 : 1;
+        L.streak = L.lastDaily === lmDateKey(y) ? (L.streak || 0) + 1 : 1;
         L.lastDaily = lm.date;
-        // keep the last 30 days only
         Object.keys(L.daily).sort().slice(0, -30).forEach(k => delete L.daily[k]);
         dailyNote = `🔥 ${L.streak} ${L.streak === 1 ? 'יום' : 'ימים'} ברצף. מחר יחכו לך 8 חודשים חדשים.`;
       } else {
-        dailyNote = 'כבר שיחקת היום, אז התוצאה הזו לא נספרת. התוצאה של היום נשמרה מהמשחק הראשון.';
+        dailyNote = 'כבר שיחקת היום, אז התוצאה הזו לא נספרת. נשמרה התוצאה של המשחק הראשון.';
       }
     }
     try { await tgSaveUserStats(); } catch (e) {}
   }
 
-  c.innerHTML = `
-    <section class="lm lm-final" aria-label="התוצאה">
-      <div class="lm-final-head">
-        <span class="lm-k">${lm.mode === 'daily' ? 'המשחק היומי' : 'משחק חופשי'} · 8 חודשים</span>
-        <div class="lm-stars" aria-label="${stars} מתוך 3 כוכבים">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}">★</i>`).join('')}</div>
-        <h2>${title}</h2>
-      </div>
+  const body = lmEl('lm-body'); if (!body || !lm) return;
+  body.innerHTML = `
+    <section class="lm-final" aria-label="התוצאה">
+      <span class="lm-cap">${lmModeLabel()} · 8 חודשים</span>
+      <div class="lm-stars" role="img" aria-label="${stars} מתוך 3 כוכבים">${[0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</div>
+      <h2 class="lm-final-title">${title}</h2>
+      <div class="lm-final-big ${diff >= 0 ? 'is-up' : 'is-dn'}"><b id="lm-final-diff">${lmPct(0)}</b><span>מול המדד</span></div>
+      <ol class="lm-squares" aria-label="ניצחת את המדד ב-${wins} מתוך ${LM_MONTHS} חודשים">
+        ${lm.log.map((l, i) => `<li class="${l.my >= l.ix ? 'w' : 'l'}" style="--i:${i}" title="${lmMonthName(i)}: ${lmPctPlain(l.my)} מול ${lmPctPlain(l.ix)}"><span>${LM_MONTH_ABBR[(lm.startMonth + i) % 12]}</span></li>`).join('')}
+      </ol>
+      <span class="lm-cap">ניצחת את המדד ב-${wins} מתוך ${LM_MONTHS} חודשים</span>
       <div class="lm-final-nums">
-        <div><span class="lm-k">התיק שלך</span><b class="${ret >= 0 ? 'up' : 'dn'}">${lmPct(ret)}</b><small>${lmMoney(lm.value)}</small></div>
-        <div><span class="lm-k">המדד</span><b class="${idx >= 0 ? 'up' : 'dn'}">${lmPct(idx)}</b><small>${lmMoney(lm.index)}</small></div>
-        <div><span class="lm-k">מול המדד</span><b class="${diff >= 0 ? 'up' : 'dn'}">${lmPct(diff)}</b><small>ירידה מקסימלית ${lm.maxDrawdown.toFixed(1)}%</small></div>
+        <div><span class="lm-cap">התיק שלך</span><b class="${ret >= 0 ? 'up' : 'dn'}">${lmPct(ret)}</b><small>${lmMoney(lm.value)}</small></div>
+        <div><span class="lm-cap">המדד</span><b class="${idx >= 0 ? 'up' : 'dn'}">${lmPct(idx)}</b><small>${lmMoney(lm.index)}</small></div>
+        <div><span class="lm-cap">ירידה מקסימלית</span><b>${lmPct(-lm.maxDrawdown)}</b><small>מהשיא של התיק</small></div>
       </div>
-      <div class="lm-chart lm-chart-final"><canvas id="lm-canvas"></canvas>
-        <div class="lm-legend"><span class="me">התיק שלך</span><span class="ix">המדד</span></div></div>
+      <div class="lm-chartbox final"><canvas id="lm-canvas" aria-label="גרף כל המשחק: התיק מול המדד"></canvas><span class="lm-legend"><i class="me"></i>התיק <i class="ix"></i>המדד</span></div>
       ${dailyNote ? `<p class="lm-daily-note">${dailyNote}</p>` : ''}
-      <div class="ba-route ln-route lm-recap" id="lm-recap">
-        <svg class="ba-route-line" aria-hidden="true"></svg>
-        <div class="ba-station td-st ln-st is-done"><span class="td-when">החודש הכי טוב שלך</span><b>${escapeHtml(evTitle(best.id))}</b><span class="td-text">${lmPct(best.my)} מול ${lmPct(best.ix)} במדד.</span></div>
-        <div class="ba-station td-st ln-st"><span class="td-when">החודש הכי קשה</span><b>${escapeHtml(evTitle(worst.id))}</b><span class="td-text">${lmPct(worst.my)} מול ${lmPct(worst.ix)} במדד.</span></div>
-        ${lm.decisions.map(d => `<div class="ba-station td-st ln-st lm-dec ${d.good ? 'is-done good' : 'bad'}"><span class="td-when">החלטה תחת לחץ · ${escapeHtml(evTitle(d.event))}</span><b>${d.good ? '✓' : '✗'} ${escapeHtml(d.label)}</b><span class="td-text">${d.timedOut ? 'הזמן נגמר לפני שהחלטת. ' : ''}${escapeHtml(d.verdict)}</span></div>`).join('')}
-      </div>
       <div class="lm-final-actions">
-        <button type="button" class="lm-go" onclick="lmStart('free')">לשחק שוב</button>
-        <button type="button" class="td-cta" onclick="lmQuit()">חזרה ל-Trader Academy</button>
+        <button type="button" class="lm-cta" onclick="lmShare()">${lmIcon('share')}<span>לשתף את התוצאה</span></button>
+        <button type="button" class="lm-cta alt" onclick="lmStart('free')">${lmIcon('play')}<span>משחק חופשי חדש</span></button>
       </div>
+      ${lm.decisions.length ? `
+      <h3 class="lm-sec">ההחלטות שלך תחת לחץ</h3>
+      <ul class="lm-decs">
+        ${lm.decisions.map(d => `<li class="${d.good ? 'good' : 'bad'}"><i aria-hidden="true">${d.good ? '✓' : '✗'}</i><small>${escapeHtml(evTitle(d.event))}${d.timedOut ? ' · הזמן נגמר' : ''}</small><b>${escapeHtml(d.label)}</b><span>${escapeHtml(d.verdict)}</span></li>`).join('')}
+      </ul>` : ''}
+      <h3 class="lm-sec">החודשים</h3>
+      <ul class="lm-decs">
+        <li class="good"><i aria-hidden="true">▲</i><small>החודש הכי טוב שלך</small><b>${escapeHtml(evTitle(best.id))}</b><span>${lmPct(best.my)} מול ${lmPct(best.ix)} במדד</span></li>
+        <li class="bad"><i aria-hidden="true">▼</i><small>החודש הכי קשה</small><b>${escapeHtml(evTitle(worst.id))}</b><span>${lmPct(worst.my)} מול ${lmPct(worst.ix)} במדד</span></li>
+      </ul>
+      <button type="button" class="lm-ghost" onclick="lmExit()">חזרה ל-Trader Academy</button>
     </section>`;
-  requestAnimationFrame(() => { lmDrawChart(); drawRoute(document.getElementById('lm-recap')); });
-  if (diff > 0 && typeof confetti === 'function' && !lmReduced()) { try { confetti({ particleCount: 90, spread: 70, origin: { y: 0.3 }, colors: ['#24744f', '#1d3b4f', '#a8342b', '#e9efe8'] }); } catch (e) {} }
-  if (typeof scrollToTop === 'function') scrollToTop();
+  body.scrollTop = 0;
+  lmCount(lmEl('lm-final-diff'), diff, 1300, v => lmPct(v));
+  // Draw the whole game in, left to right in time
+  const t0 = performance.now();
+  const reveal = now => {
+    if (!lmEl('lm-canvas')) return;
+    const p = lmReduced() ? 1 : Math.min(1, (now - t0) / 1500);
+    lmDrawChart(null, p < 1 ? now : 0, 1 - Math.pow(1 - p, 2));
+    if (p < 1) lmRaf = requestAnimationFrame(reveal); else lmRaf = 0;
+  };
+  lmRaf = requestAnimationFrame(reveal);
+  lmSound.play(diff > 0 ? 'win' : 'lose');
+  if (diff > 0 && typeof confetti === 'function' && !lmReduced()) {
+    setTimeout(() => { try { confetti({ particleCount: 110, spread: 75, origin: { y: 0.28 }, zIndex: 100001, colors: ['#45c08a', '#e8bd5e', '#eef3ee', '#4fa3e0'] }); } catch (e) {} }, 700);
+  }
 }
 
-// ---- The Trader Academy hub ----
+async function lmShare() {
+  const text = lm && lm.shareText; if (!text) return;
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); showToast('התוצאה הועתקה. אפשר להדביק לחברים', 'success'); }
+  catch (e) { showToast('לא הצלחנו להעתיק את התוצאה', 'info'); }
+}
+
+// ---- the Trader Academy hub ----
+let taAnim = 0, taClock = 0;
 async function renderSimulatorMenu() {
   const c = lmContainer();
   if (!c) return;
-  lmStop();
-  if (lm && !lm.done) lm = null;
+  if (lm && !lm.done) lmPersist();
+  lmCloseStage();
+  lm = null;
   if (!tgUserStats) {
     c.innerHTML = '<p class="lm-loading">טוען…</p>';
     await tgLoadUserStats();
@@ -29484,10 +29878,36 @@ async function renderSimulatorMenu() {
   const L = stats.live || {};
   const today = lmToday();
   const todays = L.daily && L.daily[today];
+  const savedDaily = todays ? null : lmLoadSaved('daily');
+  const savedFree = lmLoadSaved('free');
   const y = new Date(); y.setDate(y.getDate() - 1);
-  const yKey = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
-  const streak = (L.lastDaily === today || L.lastDaily === yKey) ? (L.streak || 0) : 0;
+  const streak = (L.lastDaily === today || L.lastDaily === lmDateKey(y)) ? (L.streak || 0) : 0;
   const dateLabel = new Date().toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
+  const week = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const k = lmDateKey(d), res = L.daily && L.daily[k];
+    week.push(`<li class="${res ? (res.ret >= res.idx ? 'w' : 'l') : ''}${i === 0 ? ' today' : ''}"><i></i>${'אבגדהוש'[d.getDay()]}</li>`);
+  }
+
+  let primary, secondary = '', status;
+  if (savedDaily) {
+    primary = `<button type="button" class="lm-cta" onclick="lmResume('daily')">${lmIcon('play')}<span>להמשיך את המשחק היומי</span></button>`;
+    status = `<b>באמצע המשחק</b><small>הגעת לחודש ${Math.min(savedDaily.month + 1, LM_MONTHS)} מתוך ${LM_MONTHS}. ההתקדמות נשמרה.</small>`;
+  } else if (!todays) {
+    primary = `<button type="button" class="lm-cta" onclick="lmStart('daily')">${lmIcon('play')}<span>לשחק את המשחק היומי</span></button>`;
+    status = `<b>אותם 8 חודשים לכל השחקנים</b><small>ניסיון אחד נספר. מחר מגיע משחק חדש.</small>`;
+  } else {
+    const d = todays.ret - todays.idx;
+    primary = savedFree
+      ? `<button type="button" class="lm-cta" onclick="lmResume('free')">${lmIcon('play')}<span>להמשיך משחק חופשי · חודש ${Math.min(savedFree.month + 1, LM_MONTHS)}</span></button>`
+      : `<button type="button" class="lm-cta" onclick="lmStart('free')">${lmIcon('play')}<span>משחק חופשי</span></button>`;
+    status = `<b class="${d >= 0 ? 'up' : 'dn'}">${lmPct(d)} מול המדד</b><small>התיק ${lmPct(todays.ret)}, המדד ${lmPct(todays.idx)}</small><small>משחק חדש בעוד <span class="ta-clock" id="ta-clock"></span></small>`;
+  }
+  if (!todays || savedDaily) secondary = savedFree
+    ? `<button type="button" class="lm-ghost" onclick="lmResume('free')">להמשיך משחק חופשי · חודש ${Math.min(savedFree.month + 1, LM_MONTHS)}</button>`
+    : `<button type="button" class="lm-ghost" onclick="lmStart('free')">משחק חופשי, לאימון</button>`;
+  else if (savedFree) secondary = `<button type="button" class="lm-ghost" onclick="lmStart('free')">משחק חופשי חדש</button>`;
 
   const levels = Object.entries(TG_UNLOCK_REQUIREMENTS);
   const firstOpen = levels.find(([k]) => tgIsUnlocked(k) && !(stats.completedLevels[k] && stats.completedLevels[k].completed));
@@ -29495,25 +29915,33 @@ async function renderSimulatorMenu() {
 
   c.innerHTML = `
     <section class="ta" aria-label="Trader Academy">
-      <div class="ta-game">
-        <span class="lm-k">המשחק · שוק חי</span>
-        <h2 class="ta-title">שמונה חודשים בבורסה.<br>תנצח/י את המדד?</h2>
-        <p class="ta-text">כל חודש מגיעה כותרת. מחליטים איך לחלק את התיק, ואז השוק רץ מול העיניים. לפעמים הוא עוצר באמצע ודורש החלטה תוך שניות.</p>
-        <div class="ta-daily">
-          <div>
-            <span class="lm-k">המשחק היומי · ${dateLabel}</span>
-            ${todays
-              ? `<b class="${todays.ret - todays.idx >= 0 ? 'up' : 'dn'}">${lmPct(todays.ret - todays.idx)} מול המדד</b><small>התיק ${lmPct(todays.ret)}, המדד ${lmPct(todays.idx)}. מחר יש משחק חדש.</small>`
-              : `<b>אותם חודשים לכולם, היום</b><small>ניסיון אחד נספר. מחר מגיע משחק חדש.</small>`}
+      <div class="ta-hero">
+        <canvas class="ta-hero-bg" id="ta-hero-bg" aria-hidden="true"></canvas>
+        <div class="ta-hero-in">
+          <span class="ta-kicker">שוק חי · משחק</span>
+          <h2>שמונה חודשים.<br>מדד אחד לנצח.</h2>
+          <p>כותרות, החלטות, ושוק שרץ מול העיניים. לפעמים הוא עוצר באמצע ודורש תשובה תוך 8 שניות.</p>
+          <div class="ta-daily">
+            <div class="ta-daily-top"><span>המשחק היומי · ${dateLabel}</span>${streak ? `<span class="ta-flame" title="ימים ברצף">🔥 ${streak}</span>` : ''}</div>
+            ${status}
+            <ol class="ta-week" aria-label="השבוע שלך">${week.join('')}</ol>
           </div>
-          ${streak ? `<span class="ta-streak" title="ימים ברצף">🔥 ${streak}</span>` : ''}
+          <div class="ta-hero-actions">${primary}${secondary}</div>
         </div>
-        <div class="ta-actions">
-          ${todays ? '' : `<button type="button" class="lm-go" onclick="lmStart('daily')">לשחק את המשחק היומי</button>`}
-          <button type="button" class="${todays ? 'lm-go' : 'td-cta'}" onclick="lmStart('free')">משחק חופשי${todays ? '' : ', לאימון'}</button>
-        </div>
-        ${L.plays ? `<p class="ta-best">שיחקת ${L.plays} ${L.plays === 1 ? 'משחק' : 'משחקים'} · השיא שלך: ${lmPct(L.best || 0)} מול המדד</p>` : ''}
       </div>
+
+      ${L.plays ? `
+      <div class="ta-stats">
+        <div><b>${L.plays}</b><span>משחקים</span></div>
+        <div><b>${L.wins || 0}</b><span>ניצחונות על המדד</span></div>
+        <div><b class="${(L.best || 0) >= 0 ? 'up' : 'dn'}">${lmPct(L.best || 0)}</b><span>השיא שלך</span></div>
+      </div>` : ''}
+      ${(L.plays || 0) < 3 ? `
+      <ol class="ta-how">
+        <li><b>קוראים את הכותרת</b>כל חודש מגיע עם אירוע: ריבית, מלחמה, שמועה.</li>
+        <li><b>מחלקים את התיק</b>שישה סקטורים ומזומן. המדד הוא היריב.</li>
+        <li><b>מחליטים תחת לחץ</b>באמצע החודש השוק עוצר. יש 8 שניות.</li>
+      </ol>` : ''}
 
       <div class="ch-level">
         <h3 class="ch-level-title">תרחישים</h3>
@@ -29545,9 +29973,53 @@ async function renderSimulatorMenu() {
         ${Object.entries(TG_BADGES).map(([k, b]) => `<li class="${earned.includes(k) ? 'on' : ''}"><i aria-hidden="true">${b.icon}</i><b>${escapeHtml(b.name)}</b><span>${escapeHtml(b.desc)}</span></li>`).join('')}
       </ul>
     </section>`;
-  requestAnimationFrame(() => drawRoute(document.getElementById('ta-route')));
+  requestAnimationFrame(() => { drawRoute(lmEl('ta-route')); taHero(); });
+  taStartClock();
 }
-window.addEventListener('resize', () => { try { lmDrawChart(); } catch (e) {} });
+
+// Live-looking market line behind the hero (decoration only)
+function taHero() {
+  if (taAnim) { cancelAnimationFrame(taAnim); taAnim = 0; }
+  const cv = lmEl('ta-hero-bg'); if (!cv) return;
+  const rnd = lmRng(20261204), N = 240, raw = [0];
+  for (let i = 1; i < N; i++) raw.push(raw[i - 1] + lmGauss(rnd));
+  const pts = raw.map((v, i) => v - raw[N - 1] * i / (N - 1)); // loops seamlessly
+  const draw = now => {
+    taAnim = 0;
+    if (!cv.isConnected || cv.offsetParent === null) return;
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
+    const W = r.width, H = r.height, VIS = 90, off = (now / 1000 * 4) % N;
+    const seg = [];
+    for (let i = 0; i <= VIS; i++) { const f = off + i, a = Math.floor(f) % N, b = (a + 1) % N, t = f - Math.floor(f); seg.push(pts[a] + (pts[b] - pts[a]) * t); }
+    const lo = Math.min(...seg), hi = Math.max(...seg);
+    const X = i => W - (i / VIS) * W, Y = v => H * 0.42 + (1 - (v - lo) / (hi - lo || 1)) * H * 0.42;
+    ctx.strokeStyle = 'rgba(233,239,232,0.05)'; ctx.lineWidth = 1;
+    for (let g = 1; g < 6; g++) { ctx.beginPath(); ctx.moveTo(0, H * g / 6); ctx.lineTo(W, H * g / 6); ctx.stroke(); }
+    const grad = ctx.createLinearGradient(0, H * 0.4, 0, H);
+    grad.addColorStop(0, 'rgba(69,192,138,0.22)'); grad.addColorStop(1, 'rgba(69,192,138,0)');
+    ctx.beginPath(); seg.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+    ctx.lineTo(X(VIS), H); ctx.lineTo(X(0), H); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+    ctx.save(); ctx.shadowColor = '#45c08a'; ctx.shadowBlur = 10; ctx.strokeStyle = 'rgba(69,192,138,0.75)'; ctx.lineWidth = 2;
+    ctx.beginPath(); seg.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v))); ctx.stroke(); ctx.restore();
+    const ex = X(VIS), ey = Y(seg[VIS]);
+    ctx.beginPath(); ctx.arc(ex + 4, ey, 3.5, 0, Math.PI * 2); ctx.fillStyle = '#45c08a'; ctx.fill();
+    if (!lmReduced()) taAnim = requestAnimationFrame(draw);
+  };
+  taAnim = requestAnimationFrame(draw);
+}
+function taStartClock() {
+  if (taClock) { clearInterval(taClock); taClock = 0; }
+  const tick = () => {
+    const el = lmEl('ta-clock');
+    if (!el) { clearInterval(taClock); taClock = 0; return; }
+    const now = new Date(), next = new Date(now); next.setHours(24, 0, 0, 0);
+    const s = Math.max(0, Math.floor((next - now) / 1000));
+    el.textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
+  };
+  if (lmEl('ta-clock')) { tick(); taClock = setInterval(tick, 1000); }
+}
 </script>
 
 <script>
@@ -30713,29 +31185,271 @@ body[data-page="market"] .holdings-summary, body[data-page="market"] #watchlist-
 #profile-real-holdings-section [style*="background:linear-gradient"] { background: transparent !important; }
 
 /* ============================================================
-   Trader Academy: hub + the "שוק חי" game (layout המסלול)
+   Trader Academy: hub + the full-screen "שוק חי" game
+   The game is a dark "trading floor" in the banknote's ink, the
+   same in light and dark mode. Fine diagonal lines nod to the notes.
    ============================================================ */
+.lm-stage, .ta-hero {
+  --g-bg: #0b1a24; --g-panel: #132c3a; --g-line: rgba(233, 239, 232, 0.1); --g-line2: rgba(233, 239, 232, 0.18);
+  --g-text: #eef3ee; --g-text2: #94aab6; --g-up: #45c08a; --g-dn: #f06b58; --g-gold: #e8bd5e;
+}
+html.lm-open, html.lm-open body { overflow: hidden; }
+html.lm-open .toast-container { z-index: 100002; } /* "copied" and other toasts stay above the game */
 #simulator-view .budget-container { background: none; border: 0; box-shadow: none; padding: 0; }
 .lm-loading { color: var(--ba-ink-2); padding: 40px 0; text-align: center; }
-.lm-k { display: block; font-size: 12px; color: var(--ba-ink-2); letter-spacing: 0.01em; }
-.lm .up, .ta .up, .lm-final .up { color: var(--ba-up); }
-.lm .dn, .ta .dn, .lm-final .dn { color: var(--ba-down); }
-.lm-go { display: block; width: 100%; margin-top: 18px; padding: 15px 16px; border: 0; border-radius: 0; background: var(--ba-ink); color: var(--ba-paper);
-  font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; letter-spacing: 0.01em; transition: transform .12s ease, opacity .12s ease; }
-.lm-go:active { transform: scale(0.985); }
-.lm-go:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 3px; }
 
-/* Hub */
-.ta-game { padding: 18px 0 20px; border-bottom: 1px solid var(--ba-rule); }
-.ta-title { margin: 6px 0 8px; font-family: var(--ba-serif); font-size: 30px; line-height: 1.15; font-weight: 700; color: var(--ba-ink); }
-.ta-text { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text-secondary); max-width: 46ch; }
-.ta-daily { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding: 14px 0; border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); }
-.ta-daily b { display: block; font-family: var(--ba-serif); font-size: 21px; color: var(--ba-ink); margin-top: 2px; }
-.ta-daily small { display: block; font-size: 13px; color: var(--ba-ink-2); margin-top: 2px; }
-.ta-streak { flex: none; font-size: 22px; font-weight: 600; color: var(--ba-down); font-variant-numeric: tabular-nums; }
-.ta-actions { display: flex; flex-direction: column; align-items: stretch; }
-.ta-actions .td-cta { align-self: center; margin-top: 14px; }
-.ta-best { margin: 14px 0 0; font-size: 13px; color: var(--ba-ink-2); text-align: center; }
+/* Buttons shared by the hub and the game */
+.lm-cta { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 16px; border: 0; border-radius: 14px;
+  background: linear-gradient(180deg, #f4f7f2, #d6e1d5); color: #0b1a24; font: inherit; font-size: 16.5px; font-weight: 700; cursor: pointer;
+  box-shadow: 0 10px 28px rgba(69, 192, 138, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.08); transition: transform .12s ease, box-shadow .2s ease; }
+.lm-cta:active { transform: scale(0.98); }
+.lm-cta:focus-visible { outline: 2px solid var(--g-up); outline-offset: 3px; }
+.lm-cta svg { width: 18px; height: 18px; flex: none; }
+.lm-cta.alt { background: rgba(255, 255, 255, 0.06); color: var(--g-text); box-shadow: none; border: 1px solid var(--g-line2); }
+.lm-ghost { display: block; margin: 12px auto 0; padding: 4px; border: 0; background: none; color: var(--g-text2); font: inherit; font-size: 14px;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ---------------- Stage ---------------- */
+.lm-stage { position: fixed; inset: 0; z-index: 100000; display: flex; flex-direction: column; direction: rtl; color: var(--g-text);
+  font-family: var(--ba-sans); background: radial-gradient(140% 70% at 50% -20%, #1b3b50 0%, var(--g-bg) 60%); animation: lm-stage-in .35s ease both; }
+.lm-stage::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(118deg, rgba(233, 239, 232, 0.02) 0 1px, transparent 1px 6px); }
+.lm-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.lm-stage.alarm::after { animation: lm-vig 1.1s ease-in-out infinite alternate; }
+.lm-stage.shock { animation: lm-shake .5s cubic-bezier(.36, .07, .19, .97) both; }
+.lm-stage .up, .lm-stage .is-up { color: var(--g-up); }
+.lm-stage .dn, .lm-stage .is-dn { color: var(--g-dn); }
+.lm-cap { display: block; font-size: 11.5px; color: var(--g-text2); letter-spacing: 0.02em; }
+.lm-kicker { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; color: var(--g-dn); }
+
+.lm-bar { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px; }
+.lm-icon-btn { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--g-line); border-radius: 50%;
+  background: rgba(255, 255, 255, 0.03); color: var(--g-text); cursor: pointer; }
+.lm-icon-btn:focus-visible { outline: 2px solid var(--g-up); outline-offset: 2px; }
+.lm-bar-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.lm-bar-label { font-size: 12px; color: var(--g-text2); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lm-segs { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; }
+.lm-segs li { position: relative; flex: 1; height: 5px; border-radius: 3px; background: var(--g-line2); overflow: hidden; transition: background .3s; }
+.lm-segs li i { position: absolute; inset-block: 0; inset-inline-start: 0; width: 0; background: var(--g-text); }
+.lm-segs li.w { background: var(--g-up); } .lm-segs li.l { background: var(--g-dn); }
+.lm-segs li.now { background: rgba(233, 239, 232, 0.28); box-shadow: 0 0 10px rgba(233, 239, 232, 0.25); }
+
+.lm-ticker { position: relative; z-index: 2; display: flex; align-items: center; height: 30px; border-block: 1px solid var(--g-line); background: rgba(0, 0, 0, 0.2); font-size: 12.5px; overflow: hidden; }
+.lm-ticker-tag { flex: none; height: 100%; display: flex; align-items: center; padding: 0 10px; background: var(--g-dn); color: #fff; font-weight: 700; letter-spacing: 0.03em; }
+.lm-ticker-view { flex: 1; overflow: hidden; -webkit-mask-image: linear-gradient(to left, transparent, #000 20px, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to left, transparent, #000 20px, #000 calc(100% - 20px), transparent); }
+.lm-ticker-track { display: inline-flex; width: max-content; animation: lm-marquee var(--dur, 40s) linear infinite; }
+.lm-ticker-copy { display: inline-flex; align-items: center; gap: 14px; padding-inline-end: 14px; white-space: nowrap; color: var(--g-text2); }
+.lm-ticker-copy b { color: var(--g-text); font-weight: 600; }
+.lm-sep { color: var(--g-dn); font-size: 10px; }
+
+.lm-body { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px; -webkit-overflow-scrolling: touch; }
+.lm-board { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 8px; padding: 14px 0 6px; }
+.lm-me b { display: block; font-size: 30px; font-weight: 300; letter-spacing: -0.01em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.lm-ix { text-align: left; }
+.lm-ix b { display: block; font-size: 18px; font-weight: 300; color: var(--g-text2); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.lm-me > span:last-child, .lm-ix > span:last-child { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lm-vs { align-self: center; display: flex; flex-direction: column; align-items: center; padding: 6px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--g-line); }
+.lm-vs b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lm-vs small { font-size: 10.5px; color: var(--g-text2); }
+.lm-vs.up { border-color: rgb(69 192 138 / .35); } .lm-vs.dn { border-color: rgb(240 107 88 / .35); }
+.lm-vs.flip { animation: lm-flip .45s ease; }
+
+.lm-chartbox { position: relative; height: 34vh; min-height: 200px; max-height: 340px; margin: 2px -16px 0; }
+.lm-chartbox.brief { height: 17vh; min-height: 120px; }
+.lm-chartbox.live { flex: 1 0 34vh; max-height: 48vh; } /* the live chart takes the free height */
+.lm-chartbox.final { height: 25vh; min-height: 170px; margin: 14px -16px 0; }
+.lm-chartbox canvas { display: block; width: 100%; height: 100%; }
+.lm-chart-cap { position: absolute; top: 2px; inset-inline-start: 16px; font-size: 11.5px; color: var(--g-text2); }
+.lm-legend { position: absolute; top: 2px; inset-inline-end: 16px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--g-text2); }
+.lm-legend i { display: inline-block; width: 14px; height: 0; border-top: 2.5px solid var(--g-up); margin-inline-start: 6px; }
+.lm-legend i.ix { border-top: 1.5px dashed rgba(233, 239, 232, 0.6); }
+.lm-final .lm-legend { top: auto; bottom: -18px; }
+
+/* Brief: headline and allocation */
+.lm-news { padding: 10px 0 14px; border-bottom: 1px solid var(--g-line); animation: lm-up .45s ease both; }
+.lm-news-tag { font-size: 12px; font-weight: 700; color: var(--g-dn); letter-spacing: 0.03em; }
+.lm-news h2 { margin: 4px 0 6px; font-family: var(--ba-serif); font-size: 24px; line-height: 1.2; font-weight: 700; color: var(--g-text); }
+.lm-news p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--g-text2); }
+.lm-alloc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 14px 0 6px; }
+.lm-alloc-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--g-text); }
+.lm-presets { display: flex; gap: 6px; }
+.lm-chip { border: 1px solid var(--g-line2); background: none; color: var(--g-text); font: inherit; font-size: 12.5px; padding: 6px 11px; border-radius: 99px; cursor: pointer; }
+.lm-chip:active { background: rgba(255, 255, 255, 0.08); }
+.lm-comp-row { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 8px; margin-top: 6px; }
+.lm-comp { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: rgba(255, 255, 255, 0.05); gap: 2px; }
+.lm-comp-row.ix .lm-comp { height: 6px; opacity: 0.7; }
+.lm-comp i { display: block; height: 100%; flex: none; transition: width .3s ease; }
+.lm-risk { display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 10px; margin-top: 12px; }
+.lm-risk-track { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(to left, #45c08a, #e8bd5e, #f06b58); }
+.lm-risk-track i { position: absolute; top: 50%; transform: translate(50%, -50%); transition: inset-inline-start .3s ease; }
+.lm-risk-track i.me { width: 14px; height: 14px; border-radius: 50%; background: var(--g-text); box-shadow: 0 0 0 3px rgba(11, 26, 36, 0.9); }
+.lm-risk-track i.ix { width: 3px; height: 16px; border-radius: 2px; background: rgba(233, 239, 232, 0.55); }
+.lm-risk b { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.lm-cash-note { margin: 4px 0 0; font-size: 12.5px; color: var(--g-text2); }
+
+/* Tiles: controls before the month, a heat map during it */
+.lm-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 6px; }
+.lm-tile { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 2px; min-height: 92px; padding: 10px 10px 8px;
+  border-radius: 12px; background: rgba(255, 255, 255, 0.035); border: 1px solid var(--g-line); transition: background .35s ease, opacity .3s; }
+.lm-tile::before { content: ''; position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: 3px; background: var(--c); }
+.lm-tile-name { font-size: 12.5px; color: var(--g-text2); white-space: nowrap; }
+.lm-tile-name i { font-style: normal; margin-inline-end: 4px; }
+.lm-tile-big { font-size: 22px; font-weight: 300; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.lm-tile-fill { position: absolute; inset-inline: 0; bottom: 0; height: 0; background: var(--c); opacity: 0.18; z-index: -1; transition: height .3s ease; }
+.lm-tile-ctl { display: flex; gap: 6px; margin-top: auto; }
+.lm-tile-ctl button { flex: 1; height: 32px; border-radius: 8px; border: 1px solid var(--g-line2); background: rgba(11, 26, 36, 0.5); color: var(--g-text); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.lm-tile-ctl button:active { background: rgba(255, 255, 255, 0.1); }
+.lm-tile-ctl button:disabled { opacity: 0.28; cursor: default; }
+.lm-tile.heat { --heat: 0; min-height: 84px; }
+.lm-tile.heat.is-up { background: rgb(69 192 138 / calc(0.05 + var(--heat) * 0.4)); }
+.lm-tile.heat.is-dn { background: rgb(240 107 88 / calc(0.05 + var(--heat) * 0.4)); }
+.lm-tile.heat .lm-tile-big { font-weight: 500; font-size: 20px; }
+.lm-tile.heat.is-up .lm-tile-big { color: #8fe6bd; } .lm-tile.heat.is-dn .lm-tile-big { color: #ffa597; }
+.lm-tile.heat .lm-tile-name { color: var(--g-text); }
+.lm-tile.heat:not(.held) { opacity: 0.55; }
+.lm-tile.held { border-color: rgba(233, 239, 232, 0.3); }
+.lm-tile-sub { margin-top: auto; font-size: 11px; color: var(--g-text2); }
+.lm-tile.pulse { animation: lm-pulse .5s ease; }
+.lm-live-news { display: flex; align-items: baseline; gap: 8px; padding: 12px 0 0; }
+.lm-live-news b { font-family: var(--ba-serif); font-size: 17px; line-height: 1.3; }
+
+.lm-foot { position: sticky; bottom: 0; z-index: 3; margin: auto -16px 0; padding: 18px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, var(--g-bg) 65%, rgba(11, 26, 36, 0)); }
+.lm-live-foot { display: flex; align-items: center; justify-content: space-between; }
+.lm-day { font-size: 13px; color: var(--g-text2); font-variant-numeric: tabular-nums; }
+.lm-speed { display: flex; border: 1px solid var(--g-line2); border-radius: 99px; overflow: hidden; }
+.lm-speed button { border: 0; background: none; color: var(--g-text2); font: inherit; font-size: 13px; padding: 8px 14px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.lm-speed button.on { background: var(--g-text); color: var(--g-bg); font-weight: 700; }
+
+/* Layers over the game: intro, the stop, end of month */
+.lm-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.lm-layer > * { pointer-events: auto; }
+.lm-sheet { position: absolute; inset-inline: 0; bottom: 0; max-width: 620px; max-height: 82%; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px 18px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--g-panel); border-radius: 22px 22px 0 0;
+  border-top: 1px solid var(--g-line2); box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.5); animation: lm-sheet .4s cubic-bezier(.2, .9, .3, 1.12) both; }
+.lm-sheet.out { animation: lm-sheet-out .25s ease both; }
+.lm-alert { border-top: 3px solid var(--g-dn); }
+.lm-alert-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.lm-alert h3 { margin: 4px 0 0; font-family: var(--ba-serif); font-size: 27px; line-height: 1.15; }
+.lm-alert p { margin: 8px 0 14px; font-size: 15px; line-height: 1.55; color: var(--g-text2); }
+.lm-alert-choices { display: flex; flex-direction: column; gap: 8px; }
+.lm-alert-choices button { text-align: right; padding: 15px 16px; border-radius: 12px; border: 1px solid var(--g-line2); background: rgba(255, 255, 255, 0.04);
+  color: var(--g-text); font: inherit; font-size: 15.5px; font-weight: 600; cursor: pointer; transition: background .15s, transform .1s; animation: lm-up .35s ease both; }
+.lm-alert-choices button:nth-child(2) { animation-delay: .06s; } .lm-alert-choices button:nth-child(3) { animation-delay: .12s; }
+.lm-alert-choices button:active { transform: scale(0.985); background: rgba(255, 255, 255, 0.1); }
+.lm-alert-choices button:focus-visible { outline: 2px solid var(--g-text); outline-offset: 2px; }
+.lm-alert small { display: block; margin-top: 10px; font-size: 12px; color: var(--g-text2); }
+.lm-ring { position: relative; flex: none; width: 54px; height: 54px; }
+.lm-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.lm-ring circle { fill: none; stroke-width: 4; }
+.lm-ring .bg { stroke: var(--g-line2); }
+.lm-ring .fg { stroke: var(--g-dn); stroke-linecap: round; stroke-dasharray: 119.4; stroke-dashoffset: 0; animation: lm-ring linear both; }
+.lm-ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lm-ring.hurry b { color: var(--g-dn); animation: lm-beat .5s ease infinite; }
+.lm-decided { text-align: center; }
+.lm-decided b { display: block; margin-top: 6px; font-family: var(--ba-serif); font-size: 22px; }
+.lm-decided small { display: block; margin-top: 4px; font-size: 13px; color: var(--g-text2); }
+
+.lm-intro { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 32px 24px calc(28px + env(safe-area-inset-bottom, 0px));
+  background: rgba(8, 20, 28, 0.88); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: lm-fade .3s ease both; }
+.lm-intro.out { animation: lm-fade-out .26s ease both; }
+.lm-intro-n { font-size: 13px; color: var(--g-text2); letter-spacing: 0.04em; animation: lm-up .5s ease both; }
+.lm-intro-month { font-family: var(--ba-serif); font-size: clamp(64px, 22vw, 112px); font-weight: 700; line-height: 0.95; color: var(--g-text); animation: lm-zoom .7s cubic-bezier(.2, .9, .3, 1.2) both; }
+.lm-flash { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding-block: 4px; padding-inline: 4px 12px; border-radius: 4px;
+  background: rgb(240 107 88 / .14); font-size: 13px; font-weight: 600; color: #ffb3a7; animation: lm-slide .45s .35s cubic-bezier(.2, .9, .3, 1.1) both; }
+.lm-flash b { padding: 3px 8px; border-radius: 3px; background: var(--g-dn); color: #fff; animation: lm-blink 1s .9s steps(2, jump-none) 3; }
+.lm-intro-title { margin: 6px 0 0; font-family: var(--ba-serif); font-size: clamp(30px, 8.6vw, 46px); line-height: 1.12; font-weight: 700; }
+.lm-intro-title span { display: inline-block; animation: lm-word .5s cubic-bezier(.2, .9, .3, 1.1) both; animation-delay: calc(.6s + var(--i) * 75ms); }
+.lm-intro-story { margin: 6px 0 0; max-width: 40ch; font-size: 16px; line-height: 1.6; color: var(--g-text2); animation: lm-up .5s 1.05s ease both; }
+.lm-intro .lm-cta { margin-top: 28px; animation: lm-up .5s 1.3s ease both; }
+
+.lm-end-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.lm-end-big { font-size: 54px; font-weight: 200; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.lm-end.is-up .lm-end-big { color: var(--g-up); } .lm-end.is-dn .lm-end-big { color: var(--g-dn); }
+.lm-end.is-up .lm-kicker { color: var(--g-up); } .lm-end { color: var(--g-text); }
+.lm-end-head, .lm-end-sub, .lm-moves, .lm-lesson { color: var(--g-text); }
+.lm-badge { font-size: 12.5px; font-weight: 700; padding: 5px 11px; border-radius: 99px; }
+.lm-badge.is-up { background: rgb(69 192 138 / .16); } .lm-badge.is-dn { background: rgb(240 107 88 / .16); }
+.lm-end-sub { display: block; margin-top: 6px; font-size: 13.5px; color: var(--g-text2) !important; }
+.lm-verdict-line { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.045); font-size: 14.5px; line-height: 1.5; color: var(--g-text2); }
+.lm-verdict-line b { color: var(--g-text); }
+.lm-moves { margin-top: 12px; }
+.lm-move { display: grid; grid-template-columns: 104px 1fr 60px; align-items: center; gap: 10px; padding: 6px 0; font-size: 13.5px; }
+.lm-move > span:first-child { color: var(--g-text2); white-space: nowrap; }
+.lm-move.held > span:first-child { color: var(--g-text); font-weight: 600; }
+.lm-move small { font-size: 11px; font-weight: 400; color: var(--g-text2); }
+.lm-move b { text-align: left; font-variant-numeric: tabular-nums; }
+.lm-move-bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.04); overflow: hidden; }
+.lm-move-bar i { display: block; height: 100%; border-radius: 4px; transform-origin: right; animation: lm-grow .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.15s + var(--i) * 60ms); }
+.lm-move.is-up .lm-move-bar i { background: var(--g-up); } .lm-move.is-dn .lm-move-bar i { background: var(--g-dn); }
+.lm-lesson { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--g-line2); }
+.lm-lesson p { margin: 4px 0 0; font-size: 15px; line-height: 1.6; }
+.lm-sheet .lm-cta { margin-top: 16px; }
+
+/* Result */
+.lm-final { padding: 14px 0 28px; text-align: center; }
+.lm-stars { display: flex; justify-content: center; gap: 12px; margin: 10px 0 2px; }
+.lm-stars i { font-style: normal; font-size: 42px; line-height: 1; color: rgba(233, 239, 232, 0.12); }
+.lm-stars i.on { color: var(--g-gold); text-shadow: 0 0 26px rgba(232, 189, 94, 0.65); animation: lm-star .6s cubic-bezier(.2, .9, .3, 1.5) both; animation-delay: calc(.3s + var(--i) * .22s); }
+.lm-final-title { margin: 6px 0 0; font-family: var(--ba-serif); font-size: 34px; line-height: 1.1; }
+.lm-final-big { margin-top: 12px; }
+.lm-final-big b { display: block; font-size: 66px; font-weight: 200; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.lm-final-big > span { font-size: 13px; color: var(--g-text2); }
+.lm-squares { list-style: none; display: flex; justify-content: center; gap: 6px; margin: 18px 0 6px; padding: 0; }
+.lm-squares li { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: rgba(11, 26, 36, 0.78);
+  animation: lm-pop .4s cubic-bezier(.2, .9, .3, 1.5) both; animation-delay: calc(.9s + var(--i) * 80ms); }
+.lm-squares li.w { background: var(--g-up); } .lm-squares li.l { background: var(--g-dn); }
+.lm-final-nums { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 16px; border-block: 1px solid var(--g-line); }
+.lm-final-nums > div { padding: 12px 4px; }
+.lm-final-nums > div + div { border-inline-start: 1px solid var(--g-line); }
+.lm-final-nums b { display: block; margin: 2px 0; font-size: 21px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.lm-final-nums small { font-size: 11px; color: var(--g-text2); }
+.lm-daily-note { margin: 30px 0 0; font-size: 14px; }
+.lm-final-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 30px; }
+.lm-sec { margin: 26px 0 6px; font-size: 13px; font-weight: 600; color: var(--g-text2); text-align: right; letter-spacing: 0.03em; }
+.lm-decs { list-style: none; margin: 0; padding: 0; text-align: right; }
+.lm-decs li { display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; row-gap: 2px; padding: 11px 0; border-bottom: 1px solid var(--g-line); }
+.lm-decs li > i { grid-row: span 3; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 13px; }
+.lm-decs li.good > i { background: rgb(69 192 138 / .18); color: var(--g-up); }
+.lm-decs li.bad > i { background: rgb(240 107 88 / .18); color: var(--g-dn); }
+.lm-decs small { font-size: 12px; color: var(--g-text2); }
+.lm-decs b { font-size: 15px; }
+.lm-decs span { font-size: 13.5px; line-height: 1.5; color: var(--g-text2); }
+
+/* ---------------- Hub ---------------- */
+.ta-hero { position: relative; isolation: isolate; overflow: hidden; margin-top: 6px; border-radius: 20px; color: var(--g-text);
+  background: radial-gradient(120% 90% at 85% -10%, #1f4459 0%, #0f2431 55%, #0b1a24 100%); box-shadow: 0 18px 40px rgba(11, 26, 36, 0.28); }
+.ta-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(118deg, rgba(233, 239, 232, 0.025) 0 1px, transparent 1px 6px); }
+[data-theme="dark"] .ta-hero { box-shadow: 0 0 0 1px rgba(233, 239, 232, 0.08); }
+.ta-hero-bg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
+.ta-hero-in { position: relative; padding: 22px 18px 18px; }
+.ta-kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: #8fd9b6; }
+.ta-hero h2 { margin: 8px 0; font-family: var(--ba-serif); font-size: 36px; line-height: 1.06; font-weight: 700; color: #fff; }
+.ta-hero p { margin: 0; max-width: 34ch; font-size: 14.5px; line-height: 1.55; color: #b4c6cf; }
+.ta-daily { margin-top: 18px; padding: 14px; border-radius: 14px; background: rgba(8, 20, 28, 0.6); border: 1px solid var(--g-line);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.ta-daily-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--g-text2); }
+.ta-flame { font-size: 15px; font-weight: 700; color: #ffb38a; }
+.ta-daily > b { display: block; margin-top: 6px; font-family: var(--ba-serif); font-size: 21px; color: #fff; }
+.ta-daily > b.up { color: var(--g-up); } .ta-daily > b.dn { color: var(--g-dn); }
+.ta-daily small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.5; color: var(--g-text2); }
+.ta-clock { color: var(--g-text); font-variant-numeric: tabular-nums; }
+.ta-week { list-style: none; display: flex; gap: 6px; margin: 12px 0 0; padding: 0; }
+.ta-week li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 10.5px; color: #6f8794; }
+.ta-week li i { width: 100%; height: 6px; border-radius: 3px; background: rgba(233, 239, 232, 0.1); }
+.ta-week li.w i { background: var(--g-up); } .ta-week li.l i { background: var(--g-dn); }
+.ta-week li.today { color: var(--g-text); font-weight: 700; }
+.ta-week li.today i { box-shadow: 0 0 0 1px rgba(233, 239, 232, 0.55); }
+.ta-hero-actions { margin-top: 16px; }
+.ta-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; border-block: 1px solid var(--ba-rule); }
+.ta-stats > div { padding: 12px 6px; text-align: center; }
+.ta-stats > div + div { border-inline-start: 1px solid var(--ba-rule); }
+.ta-stats b { display: block; font-size: 24px; font-weight: 300; color: var(--ba-ink); font-variant-numeric: tabular-nums; }
+.ta-stats b.up { color: var(--ba-up); } .ta-stats b.dn { color: var(--ba-down); }
+.ta-stats span { font-size: 12px; color: var(--ba-ink-2); }
+.ta-how { list-style: none; counter-reset: how; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0 0; padding: 0 0 16px; border-bottom: 1px solid var(--ba-rule); }
+.ta-how li { counter-increment: how; font-size: 12.5px; line-height: 1.45; color: var(--ba-ink-2); }
+.ta-how li::before { content: counter(how); display: grid; place-items: center; width: 24px; height: 24px; margin-bottom: 6px; border-radius: 50%; border: 1px solid var(--ba-ink); color: var(--ba-ink); font-weight: 700; font-size: 12px; }
+.ta-how b { display: block; margin-bottom: 2px; font-size: 13.5px; color: var(--ba-ink); }
 .ta-route { margin-top: 14px; }
 .ta-badges { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .ta-badges li { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--ba-rule); opacity: 0.45; }
@@ -30743,126 +31457,32 @@ body[data-page="market"] .holdings-summary, body[data-page="market"] #watchlist-
 .ta-badges li i { grid-row: span 2; font-style: normal; font-size: 20px; filter: grayscale(1); }
 .ta-badges li.on i { filter: none; }
 .ta-badges b { font-size: 14px; color: var(--ba-ink); }
-.ta-badges span { font-size: 12px; color: var(--ba-ink-2); line-height: 1.4; }
+.ta-badges span { font-size: 12px; line-height: 1.4; color: var(--ba-ink-2); }
 
-/* Game header */
-.lm-top { padding: 8px 0 14px; border-bottom: 1px solid var(--ba-rule); }
-.lm-top-row { display: flex; justify-content: space-between; align-items: center; }
-.lm-top-label { font-size: 13px; color: var(--ba-ink-2); }
-.lm-quit { border: 0; background: none; font: inherit; font-size: 13px; color: var(--ba-ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px 0; }
-.lm-months { list-style: none; display: flex; align-items: center; margin: 12px 0 14px; padding: 0; position: relative; }
-.lm-months::before { content: ''; position: absolute; inset-inline: 6px; top: 50%; height: 2px; background: var(--ba-up); opacity: .35; }
-.lm-months li { position: relative; flex: 1; display: flex; justify-content: center; }
-.lm-months li::after { content: ''; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ba-up); background: var(--ba-paper); }
-.lm-months li.done::after { background: var(--ba-up); }
-.lm-months li.now::after { width: 16px; height: 16px; border-width: 3px; }
-.lm-score { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.lm-score > div + div { border-inline-start: 1px solid var(--ba-rule); padding-inline-start: 12px; }
-.lm-score b { display: block; font-size: 24px; font-weight: 300; color: var(--ba-ink); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.lm-score span:last-child { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-
-/* Brief */
-.lm-news { padding: 18px 0; border-bottom: 1px solid var(--ba-rule); animation: lm-in .45s ease both; }
-.lm-news-tag { font-size: 12px; font-weight: 600; color: var(--ba-down); letter-spacing: 0.02em; }
-.lm-news-title { margin: 6px 0 8px; font-family: var(--ba-serif); font-size: 27px; line-height: 1.2; font-weight: 700; color: var(--ba-ink); }
-.lm-news-story { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text-secondary); }
-.lm-alloc { padding-top: 16px; }
-.lm-alloc-head h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--ba-ink); }
-.lm-presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-.lm-presets button { border: 1px solid var(--ba-rule); background: none; font: inherit; font-size: 13px; color: var(--ba-ink); padding: 6px 12px; cursor: pointer; }
-.lm-presets button:active { background: var(--ba-paper-2); }
-.lm-row { display: grid; grid-template-columns: 112px 1fr auto; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--ba-rule); }
-.lm-row-name { font-size: 15px; color: var(--ba-ink); white-space: nowrap; }
-.lm-row-name i { font-style: normal; margin-inline-end: 6px; }
-.lm-row-bar { height: 4px; background: var(--ba-rule); }
-.lm-row-bar i { display: block; height: 100%; background: var(--ba-ink); transition: width .2s ease; }
-.lm-row-cash .lm-row-bar i { background: var(--ba-ink-2); }
-.lm-step { display: flex; align-items: center; gap: 4px; }
-.lm-step b { min-width: 42px; text-align: center; font-size: 15px; font-weight: 600; color: var(--ba-ink); font-variant-numeric: tabular-nums; }
-.lm-step button { width: 34px; height: 34px; border: 1px solid var(--ba-rule); background: none; font: inherit; font-size: 18px; line-height: 1; color: var(--ba-ink); cursor: pointer; }
-.lm-step button:disabled { opacity: .3; cursor: default; }
-.lm-row-cash .lm-step b { margin-inline-start: 72px; }
-.lm-note { margin: 12px 0 0; font-size: 13px; line-height: 1.55; color: var(--ba-ink-2); }
-
-/* Live month */
-.lm-live-head { display: flex; flex-direction: column; gap: 2px; padding: 14px 0 6px; }
-.lm-live-head b { font-family: var(--ba-serif); font-size: 20px; color: var(--ba-ink); line-height: 1.25; }
-.lm-chart { position: relative; margin-top: 6px; }
-.lm-chart canvas { display: block; width: 100%; height: 170px; }
-.lm-chart-final canvas { height: 150px; }
-.lm-legend { display: flex; gap: 14px; font-size: 12px; color: var(--ba-ink-2); margin-top: 6px; }
-.lm-legend span::before { content: ''; display: inline-block; width: 16px; height: 0; border-top: 2.4px solid var(--ba-up); vertical-align: middle; margin-inline-end: 6px; }
-.lm-legend .ix::before { border-top: 1.5px dashed var(--ba-ink-2); }
-.lm-tickers { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; margin-top: 12px; }
-.lm-tk { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--ba-rule); font-size: 14px; color: var(--ba-ink-2); }
-.lm-tk.held { color: var(--ba-ink); font-weight: 500; }
-.lm-tk b { font-variant-numeric: tabular-nums; font-weight: 600; }
-.lm-day { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 13px; color: var(--ba-ink-2); }
-.lm-day button { border: 0; background: none; font: inherit; font-size: 13px; color: var(--ba-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-
-/* A stop under pressure: a sheet over the bottom of the screen */
-.lm-alert { position: fixed; inset-inline: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 60; margin: 0 auto; max-width: 560px;
-  padding: 18px 20px 14px; background: var(--ba-paper); border-top: 3px solid var(--ba-down); box-shadow: 0 -12px 40px rgba(10, 30, 40, 0.22);
-  animation: lm-sheet .32s cubic-bezier(.2, .9, .3, 1.15) both; }
-.lm-alert-kicker { display: block; font-size: 12px; font-weight: 700; color: var(--ba-down); letter-spacing: 0.04em; }
-.lm-alert h3 { margin: 4px 0 6px; font-family: var(--ba-serif); font-size: 25px; color: var(--ba-ink); }
-.lm-alert p { margin: 0 0 12px; font-size: 15px; line-height: 1.55; color: var(--text-secondary); }
-.lm-alert-choices { display: flex; flex-direction: column; gap: 8px; }
-.lm-alert-choices button { text-align: right; padding: 13px 14px; border: 1px solid var(--ba-ink); background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--ba-ink); cursor: pointer; }
-.lm-alert-choices button:first-child { background: var(--ba-ink); color: var(--ba-paper); }
-.lm-timer { display: block; height: 3px; margin-top: 12px; background: var(--ba-rule); overflow: hidden; }
-.lm-timer i { display: block; height: 100%; background: var(--ba-down); animation: lm-timer linear both; transform-origin: right; }
-.lm-alert small { display: block; margin-top: 6px; font-size: 12px; color: var(--ba-ink-2); }
-.lm-alert-done { border-top-color: var(--ba-ink); }
-.lm-alert-done b { display: block; margin-top: 4px; font-family: var(--ba-serif); font-size: 19px; color: var(--ba-ink); }
-.lm-live.has-alert { padding-bottom: 70vh; } /* room to lift the chart above the sheet */
-
-/* Month end */
-.lm-verdict { padding: 18px 0 14px; border-bottom: 1px solid var(--ba-rule); animation: lm-in .4s ease both; }
-.lm-verdict b { display: block; font-size: clamp(46px, 14vw, 60px); font-weight: 200; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.lm-verdict.up b { color: var(--ba-up); } .lm-verdict.dn b { color: var(--ba-down); }
-.lm-verdict > span:last-child { font-size: 14px; color: var(--ba-ink-2); }
-.lm-choice-verdict { margin: 14px 0 0; font-size: 15px; line-height: 1.55; color: var(--text-secondary); }
-.lm-choice-verdict b { color: var(--ba-ink); }
-.lm-moves { margin-top: 12px; }
-.lm-move { display: grid; grid-template-columns: 120px 1fr 64px; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; color: var(--ba-ink-2); border-bottom: 1px solid var(--ba-rule); }
-.lm-move.held { color: var(--ba-ink); font-weight: 500; }
-.lm-move b { text-align: left; font-variant-numeric: tabular-nums; }
-.lm-move-bar { height: 6px; }
-.lm-move-bar i { display: block; height: 100%; animation: lm-grow .6s ease both; }
-.lm-move.up .lm-move-bar i { background: var(--ba-up); }
-.lm-move.dn .lm-move-bar i { background: var(--ba-down); }
-.lm-lesson { margin-top: 16px; padding: 14px 0; border-top: 2px solid var(--ba-ink); }
-.lm-lesson p { margin: 4px 0 0; font-size: 15.5px; line-height: 1.6; color: var(--ba-ink); }
-
-/* Final */
-.lm-final-head { padding: 14px 0 6px; text-align: center; }
-.lm-stars { margin: 6px 0 2px; font-size: 34px; letter-spacing: 6px; }
-.lm-stars i { font-style: normal; color: var(--ba-rule); display: inline-block; }
-.lm-stars i.on { color: var(--ba-down); animation: lm-star .5s cubic-bezier(.2, .9, .3, 1.4) both; }
-.lm-stars i.on:nth-child(2) { animation-delay: .15s; } .lm-stars i.on:nth-child(3) { animation-delay: .3s; }
-.lm-final-head h2 { margin: 0; font-family: var(--ba-serif); font-size: 30px; color: var(--ba-ink); }
-.lm-final-nums { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 0; border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); }
-.lm-final-nums > div { padding: 12px 0; text-align: center; }
-.lm-final-nums > div + div { border-inline-start: 1px solid var(--ba-rule); }
-.lm-final-nums b { display: block; font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; }
-.lm-final-nums small { font-size: 11.5px; color: var(--ba-ink-2); }
-.lm-daily-note { margin: 14px 0 0; font-size: 14px; color: var(--ba-ink); }
-.lm-recap { margin-top: 18px; }
-.lm-final-actions { display: flex; flex-direction: column; align-items: center; }
-.lm-final-actions .td-cta { align-self: center; margin-top: 14px; }
-
-.lm-dec.bad b { color: var(--ba-down); }
-.lm-dec.good b { color: var(--ba-up); }
-@keyframes lm-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes lm-stage-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes lm-shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-7px); } 40%, 60% { transform: translateX(7px); } }
+@keyframes lm-vig { from { box-shadow: inset 0 0 60px 0 rgba(240, 107, 88, 0.12); } to { box-shadow: inset 0 0 110px 20px rgba(240, 107, 88, 0.38); } }
+@keyframes lm-marquee { from { transform: translateX(0); } to { transform: translateX(50%); } }
 @keyframes lm-sheet { from { transform: translateY(100%); } to { transform: none; } }
-@keyframes lm-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes lm-sheet-out { to { transform: translateY(100%); opacity: 0; } }
+@keyframes lm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lm-fade-out { to { opacity: 0; } }
+@keyframes lm-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes lm-zoom { from { opacity: 0; transform: scale(0.82); letter-spacing: 0.08em; } to { opacity: 1; transform: none; } }
+@keyframes lm-slide { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes lm-blink { 50% { opacity: 0.35; } }
+@keyframes lm-word { from { opacity: 0; transform: translateY(16px); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes lm-ring { to { stroke-dashoffset: 119.4; } }
+@keyframes lm-beat { 50% { transform: scale(1.18); } }
+@keyframes lm-pulse { 40% { transform: scale(1.05); box-shadow: 0 0 0 2px rgba(233, 239, 232, 0.28); } }
+@keyframes lm-flip { 40% { transform: scale(1.12); } }
 @keyframes lm-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.lm-move-bar i { transform-origin: right; }
-@keyframes lm-star { from { transform: scale(0) rotate(-30deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes lm-star { from { opacity: 0; transform: scale(0) rotate(-40deg); } to { opacity: 1; transform: none; } }
+@keyframes lm-pop { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .lm-news, .lm-verdict, .lm-alert, .lm-move-bar i, .lm-stars i.on { animation: none; }
-  .lm-timer i { animation-name: lm-timer; } /* the countdown is information, keep it */
+  .lm-stage, .lm-stage *, .ta-hero * { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+  .lm-ticker-track { animation: none !important; }
+  .lm-stage .lm-ring .fg { animation-duration: 8s !important; } /* the countdown is information, keep it */
 }
 </style>
 
