@@ -19838,7 +19838,7 @@ function drawRoute(route) {
   if (!svg || !route.offsetHeight) return;
   const h = route.offsetHeight, w = 28, cx = 14;
   let vals = [];
-  if (route.id !== 'ln-route') { try { vals = (_pvSeries() || []).map(p => p[1]); } catch (e) {} }
+  if (!route.classList.contains('ln-route')) { try { vals = (_pvSeries() || []).map(p => p[1]); } catch (e) {} }
   if (vals.length < 2) vals = [0, 0];
   const n = 40, min = Math.min(...vals), max = Math.max(...vals);
   const pts = [];
@@ -19859,7 +19859,7 @@ function drawRoute(route) {
   svg.innerHTML = `<path d="${d}" class="ba-rail ${up ? '' : 'dn'}"/>${dots}`;
   route.classList.toggle('dn', !up);
 }
-window.addEventListener('resize', () => { try { drawHomeRoute(); drawRoute(document.getElementById('pf-route')); } catch (e) {} });
+window.addEventListener('resize', () => { try { drawHomeRoute(); drawRoute(document.getElementById('pf-route')); document.querySelectorAll('.ln-route').forEach(drawRoute); } catch (e) {} });
 
 // Guilloche rosette behind the portfolio value, in the current ink color
 function drawGuilloche(canvas) {
@@ -22410,76 +22410,65 @@ function getChallengeProgress() {
   return { completed, total: CHALLENGES.length, percent: Math.round((completed / CHALLENGES.length) * 100) };
 }
 
+// Where each challenge is done, so its station can take the user there
+const CHALLENGE_NAV = {
+  first_watch: 'goToAllStocks()', watch_3: 'goToAllStocks()', watch_10: 'goToAllStocks()',
+  first_buy: 'goToAllStocks()', portfolio_5: 'goToAllStocks()',
+  diversify_2: 'goToPortfolio()', diversify_3: 'goToPortfolio()',
+  profit_trade: 'goToPortfolio()', profit_5pct: 'goToPortfolio()', profit_10pct: 'goToPortfolio()',
+  trades_10: 'goToPortfolio()', win_rate_60: 'goToPortfolio()', first_sell: 'goToPortfolio()',
+  budget_set: 'goToBudget()', read_glossary: 'openGlossary()'
+};
+
+// The challenges as three short routes (one per level). Done stations are
+// filled, the first challenge not done is "now".
 function renderChallenges() {
   const container = document.getElementById('challenges-content');
   if (!container) return;
-  
+
   const progress = getChallengeProgress();
-  
-  // Overall progress
-  let html = `
-    <div class="challenge-overall">
-      <div class="challenge-overall-title">🎯 התקדמות כללית</div>
-      <div class="challenge-overall-score">${progress.completed} / ${progress.total}</div>
-      <div class="challenge-overall-bar">
-        <div class="challenge-overall-fill" style="width:${progress.percent}%"></div>
-      </div>
-      <div style="font-size:12px;color:var(--text-tertiary);margin-top:8px">${progress.percent}% הושלם</div>
-    </div>
-  `;
-  
-  // Group by level
+  const isDone = c => { try { return !!c.check(); } catch (e) { return false; } };
   const levels = [
-    { key: 'beginner', title: '🌱 מתחילים', desc: 'צעדים ראשונים בשוק ההון' },
-    { key: 'intermediate', title: '📈 בינוניים', desc: 'בונים אסטרטגיה' },
-    { key: 'advanced', title: '🏆 מתקדמים', desc: 'שולטים בשוק' }
+    { key: 'beginner', title: 'מתחילים', desc: 'צעדים ראשונים בשוק ההון' },
+    { key: 'intermediate', title: 'בינוניים', desc: 'בונים אסטרטגיה' },
+    { key: 'advanced', title: 'מתקדמים', desc: 'שולטים בשוק' }
   ];
-  
-  levels.forEach(level => {
-    const levelChallenges = CHALLENGES.filter(c => c.level === level.key);
-    const levelCompleted = levelChallenges.filter(c => { try { return c.check(); } catch(e) { return false; } }).length;
-    
-    html += `
-      <div class="challenge-level-header">
-        ${level.title}
-        <span style="font-size:12px;font-weight:600;color:var(--text-tertiary)">${levelCompleted}/${levelChallenges.length}</span>
+  const next = CHALLENGES.find(c => !isDone(c));
+
+  container.innerHTML = `
+    <section class="ln ch" aria-label="אתגרים">
+      <div class="td-value ln-head">
+        <div class="td-label">האתגרים שלך</div>
+        <div class="td-big">${progress.completed}<small> מתוך ${progress.total}</small></div>
+        <span class="learn-bar"><i style="width:${progress.percent}%"></i></span>
       </div>
-    `;
-    
-    levelChallenges.forEach(challenge => {
-      let isCompleted = false;
-      try { isCompleted = challenge.check(); } catch(e) {}
-      
-      // Map challenge to navigation target
-      const navMap = {
-        'first_watch': 'goToAllStocks()', 'watch_3': 'goToAllStocks()', 'watch_10': 'goToAllStocks()',
-        'first_buy': 'goToAllStocks()', 'portfolio_5': 'goToAllStocks()',
-        'diversify_2': 'goToPortfolio()', 'diversify_3': 'goToPortfolio()',
-        'profit_trade': 'goToPortfolio()', 'profit_5pct': 'goToPortfolio()', 'profit_10pct': 'goToPortfolio()',
-        'trades_10': 'goToPortfolio()', 'win_rate_60': 'goToPortfolio()',
-        'budget_set': 'goToBudget()',
-        'read_glossary': 'openGlossary()',
-      };
-      const nav = navMap[challenge.id] || '';
-      const clickAttr = (!isCompleted && nav) ? `onclick="${nav}" style="cursor:pointer"` : '';
-      
-      html += `
-        <div class="challenge-card ${isCompleted ? 'completed' : ''}" ${clickAttr}>
-          <div class="challenge-header">
-            <div class="challenge-icon ${challenge.level}">${challenge.icon}</div>
-            <div class="challenge-info">
-              <div class="challenge-title">${challenge.title}</div>
-              <div class="challenge-desc">${challenge.desc}</div>
-            </div>
-            ${isCompleted ? '<span class="challenge-badge" style="background:#10b981;color:white">✅</span>' : nav ? '<span class="challenge-badge" style="background:var(--bg-base);color:var(--text-tertiary);font-size:10px">לחץ →</span>' : `<span class="challenge-badge ${challenge.level}">${challenge.level === 'beginner' ? 'קל' : challenge.level === 'intermediate' ? 'בינוני' : 'מתקדם'}</span>`}
-          </div>
+      ${levels.map(level => {
+        const list = CHALLENGES.filter(c => c.level === level.key);
+        const doneCount = list.filter(isDone).length;
+        return `
+        <div class="ch-level">
+          <h3 class="ch-level-title">${level.title}</h3>
+          <span class="ch-level-meta">${level.desc} · ${doneCount} מתוך ${list.length}</span>
         </div>
-      `;
-    });
-  });
-  
-  container.innerHTML = html;
-  
+        <div class="ba-route ln-route ch-route">
+          <svg class="ba-route-line" aria-hidden="true"></svg>
+          ${list.map(c => {
+            const done = isDone(c);
+            const now = c === next;
+            const nav = CHALLENGE_NAV[c.id] || '';
+            return `
+            <div class="ba-station td-st ln-st${done ? ' is-done' : ''}${now ? ' is-now' : ''}">
+              <span class="td-when">${done ? 'הושלם' : now ? 'האתגר הבא' : 'פתוח'}</span>
+              <b>${escapeHtml(c.title)}</b>
+              <span class="td-text">${escapeHtml(c.desc)}</span>
+              ${!done && nav ? `<button type="button" class="td-cta" onclick="${nav}">${now ? 'להתחיל' : 'לעשות את זה'}</button>` : ''}
+            </div>`;
+          }).join('')}
+        </div>`;
+      }).join('')}
+    </section>`;
+  requestAnimationFrame(() => container.querySelectorAll('.ch-route').forEach(drawRoute));
+
   // שמור התקדמות ל-Firebase
   saveFieldToFirebase('challengeProgress', { completed: progress.completed, total: progress.total, percent: progress.percent });
 }
@@ -29072,9 +29061,12 @@ console.log('[dashboard-holdings] summary card loaded');
   const SECTIONS = {
     market: [['market', 'שוק', 'goToMarket()'], ['compare', 'השוואה', 'openCompare()']],
     portfolio: [['portfolio', 'התיק', 'goToPortfolio()'], ['calc', 'מחשבון', 'goToCalculator()'], ['budget', 'תקציב', 'goToBudget()']],
-    community: [['community', 'פיד', 'goToCommunity()'], ['competition', 'זירת התחרות', 'goToCompetition()']]
+    community: [['community', 'פיד', 'goToCommunity()'], ['competition', 'זירת התחרות', 'goToCompetition()']],
+    learn: [['learn', 'מסלול', 'goToLearn()'], ['lessons', 'שיעורים', 'goToLessons()'], ['simulator', 'Trader Academy', 'goToSimulator()'],
+            ['challenges', 'אתגרים', 'goToChallenges()'], ['glossary', 'מילון', 'openGlossary()']]
   };
-  const PAGE_TO_SECTION = { compare: 'market', portfolio: 'portfolio', calc: 'portfolio', budget: 'portfolio', competition: 'community' };
+  const PAGE_TO_SECTION = { compare: 'market', portfolio: 'portfolio', calc: 'portfolio', budget: 'portfolio', competition: 'community',
+    learn: 'learn', functions: 'learn', lessons: 'learn', simulator: 'learn', challenges: 'learn' };
 
   function renderSectionTabs(page) {
     const group = PAGE_TO_SECTION[page];
@@ -30092,6 +30084,14 @@ body[data-page="portfolio"] .holdings-summary { display: none !important; }
   border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); background: none; font: inherit; color: var(--ba-ink); text-align: right; cursor: pointer; }
 .ln-glossary b { font-family: var(--ba-serif); font-size: 18px; }
 .ln-glossary span { font-size: 13.5px; color: var(--ba-ink-2); }
+
+/* "אתגרים" screen: three routes, one per level */
+.ch-level { display: flex; flex-direction: column; gap: 2px; margin-top: 22px; padding-bottom: 8px; border-bottom: 1px solid var(--ba-rule); }
+.ch-level-title { margin: 0; font-family: var(--ba-serif); font-size: 21px; font-weight: 700; color: var(--ba-ink); }
+.ch-level-meta { font-size: 13px; color: var(--ba-ink-2); }
+.ch .ch-route { margin-top: 14px; }
+.ch .ln-st.is-done .td-when { color: var(--ba-up); font-weight: 600; }
+.ch .ln-st.is-done .td-text { color: var(--ba-ink-2); }
 
 /* ============================================================
    "שוק" screen (layout המסלול): a quote board
