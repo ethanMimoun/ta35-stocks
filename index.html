@@ -20693,6 +20693,8 @@ function renderSettings() {
       מגמת צמיחה v2.5 · © 2026 Ethan Mimoun
     </div>
   `;
+  // The rows use lucide icons; draw them now rather than wait for another screen to
+  if (window.lucide && lucide.createIcons) { try { lucide.createIcons(); } catch (e) {} }
 }
 
 function toggleAvatarPicker() {
