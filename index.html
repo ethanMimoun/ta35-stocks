@@ -19331,135 +19331,172 @@ function goToLessons() {
   history.pushState({ page: 'lessons' }, '', '#lessons');
 }
 
+// The lessons list as a route: done stations are filled, the first lesson
+// not done is "now".
+function lessonsDone() {
+  try { return JSON.parse(localStorage.getItem('completed_lessons_' + currentUser) || '[]'); } catch (e) { return []; }
+}
 function renderLessonsMenu() {
   const c = document.getElementById('lessons-content');
   if (!c) return;
-  
-  const completedLessons = JSON.parse(localStorage.getItem('completed_lessons_' + currentUser) || '[]');
-  
+  const done = lessonsDone();
+  const next = LESSONS.findIndex(L => !done.includes(L.id));
+  const doneCount = LESSONS.filter(L => done.includes(L.id)).length;
   c.innerHTML = `
-    <div style="text-align:center;margin-bottom:12px">
-      <div style="font-size:11px;color:var(--text-tertiary);font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px">התקדמות</div>
-      <div style="font-size:20px;font-weight:700;color:var(--text-primary);font-family:var(--font-mono)">${completedLessons.length} / ${LESSONS.length}</div>
-      <div style="height:4px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden">
-        <div style="height:100%;width:${Math.round(completedLessons.length/LESSONS.length*100)}%;background:linear-gradient(90deg,#10b981,#0ea5e9);border-radius:2px"></div>
+    <section class="ln ls" aria-label="שיעורים">
+      <div class="td-value ln-head">
+        <div class="td-label">השיעורים שלך</div>
+        <div class="td-big">${doneCount}<small> מתוך ${LESSONS.length}</small></div>
+        <span class="learn-bar"><i style="width:${Math.round(doneCount / LESSONS.length * 100)}%"></i></span>
       </div>
-    </div>
-    ${LESSONS.map((lesson, i) => {
-      const done = completedLessons.includes(lesson.id);
-      return `
-        <div onclick="startLesson(${i})" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:6px;cursor:pointer;display:flex;align-items:center;gap:12px;border-left:3px solid ${done ? '#10b981' : 'var(--accent)'};transition:background 0.15s" onmouseover="this.style.background='var(--bg-base)'" onmouseout="this.style.background='var(--bg-elevated)'">
-          <div style="font-size:28px;flex-shrink:0">${done ? '✅' : lesson.icon}</div>
-          <div style="flex:1">
-            <div style="font-size:14px;font-weight:600;color:var(--text-primary)">${lesson.title}</div>
-            <div style="font-size:11px;color:var(--text-tertiary);margin-top:2px">⏱️ ${lesson.duration} · ${lesson.sections.length} חלקים + חידון</div>
-          </div>
-          <div style="font-size:12px;color:var(--text-tertiary)">→</div>
-        </div>
-      `;
-    }).join('')}
-  `;
+      <div class="ba-route ln-route" id="ls-route">
+        <svg class="ba-route-line" aria-hidden="true"></svg>
+        ${LESSONS.map((L, i) => {
+          const isDone = done.includes(L.id), now = i === next;
+          return `
+          <div class="ba-station td-st ln-st${isDone ? ' is-done' : ''}${now ? ' is-now' : ''}">
+            <span class="td-when">שיעור ${i + 1} · ${escapeHtml(L.duration || '')} · ${L.sections.length} חלקים וחידון${isDone ? ' · הושלם' : ''}</span>
+            <b>${escapeHtml(L.title)}</b>
+            ${now ? `<span class="td-text">${doneCount ? 'זה השיעור הבא שלך.' : 'כדאי להתחיל מכאן.'}</span>` : ''}
+            <button type="button" class="td-cta" onclick="startLesson(${i})">${isDone ? 'לחזור על השיעור' : now ? 'להתחיל' : 'לפתוח'}</button>
+          </div>`;
+        }).join('')}
+      </div>
+      ${next < 0 ? '<p class="ls-all-done">סיימת את כל השיעורים. אפשר לתרגל אותם בתרחישים של Trader Academy.</p>' : ''}
+    </section>`;
+  requestAnimationFrame(() => drawRoute(document.getElementById('ls-route')));
 }
 
 function startLesson(index) {
+  if (!LESSONS[index]) return;
   currentLesson = index;
   lessonStep = 0;
   renderLessonStep();
 }
 
+// One lesson: a section at a time, then the quiz
 function renderLessonStep() {
   const c = document.getElementById('lessons-content');
   const lesson = LESSONS[currentLesson];
-  const totalSteps = lesson.sections.length + 1; // sections + quiz
+  if (!c || !lesson) return;
+  const total = lesson.sections.length + 1; // sections + quiz
   const isQuiz = lessonStep >= lesson.sections.length;
-  const progressPct = Math.round((lessonStep / totalSteps) * 100);
-  
-  let contentHtml = '';
-  
+  let body;
   if (isQuiz) {
     const q = lesson.quiz;
-    contentHtml = `
-      <div style="font-size:15px;font-weight:700;color:var(--text-primary);margin-bottom:14px;line-height:1.5">❓ ${q.question}</div>
-      <div id="quiz-options" style="display:flex;flex-direction:column;gap:6px">
-        ${q.options.map((opt, i) => `
-          <button onclick="checkQuizAnswer(${i})" class="quiz-opt" style="padding:12px;border:1px solid var(--border);border-radius:4px;background:var(--bg-base);color:var(--text-primary);font-size:14px;text-align:right;cursor:pointer;font-family:inherit;transition:all 0.15s">${opt}</button>
-        `).join('')}
-      </div>
-      <div id="quiz-result" style="display:none;margin-top:12px"></div>
-    `;
+    body = `
+      <div class="ls-quiz">
+        <span class="ls-kicker">חידון קצר</span>
+        <h3 class="ls-q">${q.question}</h3>
+        <div class="ls-opts" id="quiz-options">
+          ${q.options.map((opt, i) => `
+            <button type="button" class="ls-opt" onclick="checkQuizAnswer(${i})">
+              <span class="ls-opt-mark" aria-hidden="true">${'אבגדהו'[i]}</span><span>${opt}</span>
+            </button>`).join('')}
+        </div>
+        <div id="quiz-result" aria-live="polite"></div>
+      </div>`;
   } else {
-    const section = lesson.sections[lessonStep];
-    if (section.type === 'example') {
-      contentHtml = `
-        <div style="background:rgba(14,165,233,0.06);border:1px solid rgba(14,165,233,0.12);border-radius:4px;padding:14px;border-left:3px solid var(--accent)">
-          <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:6px">💡 דוגמה</div>
-          <div style="font-size:14px;color:var(--text-primary);line-height:1.7">${section.content}</div>
-        </div>`;
-    } else {
-      contentHtml = `<div style="font-size:14px;color:var(--text-primary);line-height:1.8">${section.content}</div>`;
-    }
+    const s = lesson.sections[lessonStep];
+    body = s.type === 'example'
+      ? `<div class="ls-example"><span class="ls-kicker">דוגמה</span><div class="ls-text">${s.content}</div></div>`
+      : `<div class="ls-text">${s.content}</div>`;
   }
-  
   c.innerHTML = `
-    <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:16px;margin-bottom:8px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <div style="font-size:16px;font-weight:700;color:var(--text-primary)">${lesson.icon} ${lesson.title}</div>
-        <div style="font-size:11px;color:var(--text-tertiary)">${lessonStep + 1}/${totalSteps}</div>
+    <section class="ls-reader" aria-label="${escapeHtml(lesson.title)}">
+      <div class="ls-top">
+        <span>שיעור ${currentLesson + 1} מתוך ${LESSONS.length} · ${escapeHtml(lesson.duration || '')}</span>
+        <button type="button" class="ls-link" onclick="renderLessonsMenu()">לכל השיעורים</button>
       </div>
-      <div style="height:3px;background:var(--border);border-radius:2px;margin-bottom:16px;overflow:hidden">
-        <div style="height:100%;width:${progressPct}%;background:var(--accent);border-radius:2px;transition:width 0.3s"></div>
-      </div>
-      ${contentHtml}
-    </div>
-    <div style="display:flex;gap:8px">
-      ${lessonStep > 0 ? `<button onclick="lessonStep--;renderLessonStep()" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:4px;background:var(--bg-elevated);color:var(--text-secondary);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">← הקודם</button>` : `<button onclick="renderLessonsMenu()" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:4px;background:var(--bg-elevated);color:var(--text-secondary);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">← חזרה</button>`}
-      ${!isQuiz ? `<button onclick="lessonStep++;renderLessonStep()" style="flex:1;padding:10px;border:none;border-radius:4px;background:var(--accent);color:white;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">הבא →</button>` : ''}
-    </div>
-  `;
+      <h2 class="ls-title">${escapeHtml(lesson.title)}</h2>
+      <ol class="ls-steps" aria-label="חלק ${Math.min(lessonStep + 1, total)} מתוך ${total}">
+        ${Array.from({ length: total }, (_, i) => `<li class="${i < lessonStep ? 'done' : i === lessonStep ? 'now' : ''}"></li>`).join('')}
+      </ol>
+      <div class="ls-body" id="ls-body">${body}</div>
+      ${isQuiz ? '' : `
+      <div class="ls-nav">
+        <button type="button" class="ls-btn" onclick="lessonGo(1)">${lessonStep + 1 === lesson.sections.length ? 'לחידון' : 'הבא'}</button>
+        ${lessonStep > 0 ? '<button type="button" class="ls-link" onclick="lessonGo(-1)">הקודם</button>' : ''}
+      </div>`}
+    </section>`;
   scrollToTop();
 }
+function lessonGo(d) {
+  const lesson = LESSONS[currentLesson];
+  if (!lesson) return;
+  const next = lessonStep + d;
+  if (next < 0 || next > lesson.sections.length) return;
+  lessonStep = next;
+  renderLessonStep();
+}
+// Arrow keys move between sections (in RTL, left is forward)
+document.addEventListener('keydown', e => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  if (!document.querySelector('#lessons-view .ls-reader') || document.getElementById('lessons-view').offsetParent === null) return;
+  if (/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return;
+  if (document.querySelector('#lessons-view .ls-quiz')) return;
+  lessonGo(e.key === 'ArrowLeft' ? 1 : -1);
+});
 
 function checkQuizAnswer(selected) {
   const lesson = LESSONS[currentLesson];
   const q = lesson.quiz;
   const correct = selected === q.correct;
-  
-  // Disable all buttons
-  document.querySelectorAll('.quiz-opt').forEach((btn, i) => {
+  document.querySelectorAll('.ls-opt').forEach((btn, i) => {
     btn.disabled = true;
-    btn.style.cursor = 'default';
-    if (i === q.correct) {
-      btn.style.background = 'rgba(16,185,129,0.1)';
-      btn.style.borderColor = '#10b981';
-      btn.style.color = '#10b981';
-    } else if (i === selected && !correct) {
-      btn.style.background = 'rgba(239,68,68,0.1)';
-      btn.style.borderColor = '#ef4444';
-      btn.style.color = '#ef4444';
-    }
+    if (i === q.correct) btn.classList.add('right');
+    else if (i === selected) btn.classList.add('wrong');
+    else btn.classList.add('other');
+    if (i === q.correct || i === selected) btn.querySelector('.ls-opt-mark').textContent = i === q.correct ? '✓' : '✗';
   });
-  
   const resultEl = document.getElementById('quiz-result');
-  resultEl.style.display = 'block';
   resultEl.innerHTML = `
-    <div style="background:${correct ? 'rgba(16,185,129,0.06)' : 'rgba(239,68,68,0.06)'};border:1px solid ${correct ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'};border-radius:4px;padding:12px;margin-bottom:10px">
-      <div style="font-size:14px;font-weight:700;color:${correct ? '#10b981' : '#ef4444'};margin-bottom:4px">${correct ? '✅ תשובה נכונה!' : '❌ לא מדויק'}</div>
-      <div style="font-size:13px;color:var(--text-secondary);line-height:1.5">${q.explain}</div>
+    <div class="ls-verdict ${correct ? 'right' : 'wrong'}">
+      <b>${correct ? 'נכון.' : 'לא בדיוק.'}</b>
+      <p>${q.explain}</p>
     </div>
-    <button onclick="completeLesson()" style="width:100%;padding:10px;border:none;border-radius:4px;background:var(--accent);color:white;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">${correct ? '🎉 סיים שיעור' : '📚 סיים שיעור'}</button>
-  `;
-  
+    <button type="button" class="ls-btn" onclick="completeLesson()">לסיים את השיעור</button>`;
   // Mark lesson as completed
-  const completedLessons = JSON.parse(localStorage.getItem('completed_lessons_' + currentUser) || '[]');
-  if (!completedLessons.includes(lesson.id)) {
-    completedLessons.push(lesson.id);
-    localStorage.setItem('completed_lessons_' + currentUser, JSON.stringify(completedLessons));
+  const done = lessonsDone();
+  if (!done.includes(lesson.id)) {
+    done.push(lesson.id);
+    localStorage.setItem('completed_lessons_' + currentUser, JSON.stringify(done));
   }
 }
 
+// End of a lesson: what is done and the next one
 function completeLesson() {
-  showToast('שיעור הושלם! 🎉', 'success');
-  renderLessonsMenu();
+  const c = document.getElementById('lessons-content');
+  const lesson = LESSONS[currentLesson];
+  if (!c || !lesson) { renderLessonsMenu(); return; }
+  const done = lessonsDone();
+  const doneCount = LESSONS.filter(L => done.includes(L.id)).length;
+  let nextIdx = LESSONS.findIndex((L, i) => i > currentLesson && !done.includes(L.id));
+  if (nextIdx < 0) nextIdx = LESSONS.findIndex(L => !done.includes(L.id));
+  const nextL = LESSONS[nextIdx];
+  c.innerHTML = `
+    <section class="ls-reader ls-end" aria-label="השיעור הושלם">
+      <span class="ls-check" aria-hidden="true">✓</span>
+      <span class="ls-kicker">השיעור הושלם</span>
+      <h2 class="ls-title">${escapeHtml(lesson.title)}</h2>
+      <div class="td-value ln-head ls-end-count">
+        <div class="td-label">השיעורים שלך</div>
+        <div class="td-big">${doneCount}<small> מתוך ${LESSONS.length}</small></div>
+        <span class="learn-bar"><i style="width:${Math.round(doneCount / LESSONS.length * 100)}%"></i></span>
+      </div>
+      ${nextL ? `
+        <p class="ls-next"><span class="ls-kicker">השיעור הבא</span><b>${escapeHtml(nextL.title)}</b></p>
+        <div class="ls-nav">
+          <button type="button" class="ls-btn" onclick="startLesson(${nextIdx})">להתחיל</button>
+          <button type="button" class="ls-link" onclick="renderLessonsMenu()">לכל השיעורים</button>
+        </div>`
+      : `
+        <p class="ls-next">סיימת את כל השיעורים. הצעד הבא הוא לתרגל: ב-Trader Academy מחכים תרחישים ומשחק יומי.</p>
+        <div class="ls-nav">
+          <button type="button" class="ls-btn" onclick="goToSimulator()">ל-Trader Academy</button>
+          <button type="button" class="ls-link" onclick="renderLessonsMenu()">לכל השיעורים</button>
+        </div>`}
+    </section>`;
   scrollToTop();
 }
 
@@ -28011,6 +28048,55 @@ body[data-page="portfolio"] .holdings-summary { display: none !important; }
 .ch .ch-route { margin-top: 14px; }
 .ch .ln-st.is-done .td-when { color: var(--ba-up); font-weight: 600; }
 .ch .ln-st.is-done .td-text { color: var(--ba-ink-2); }
+
+/* "שיעורים" screen: the list as a route, one lesson at a time */
+.ls-all-done { margin: 6px 0 0; font-size: 14px; color: var(--ba-ink-2); }
+.ls-reader { padding-top: 4px; animation: ls-in .35s ease both; }
+.ls-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; color: var(--ba-ink-2); }
+.ls-link { padding: 6px 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ba-ink); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.ls-link:focus-visible, .ls-btn:focus-visible, .ls-opt:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 3px; }
+.ls-title { margin: 10px 0 12px; font-family: var(--ba-serif); font-size: 30px; line-height: 1.15; font-weight: 700; color: var(--ba-ink); }
+.ls-steps { list-style: none; display: flex; gap: 5px; margin: 0 0 22px; padding: 0; }
+.ls-steps li { flex: 1; height: 4px; background: var(--ba-rule); transition: background .25s; }
+.ls-steps li.done { background: var(--ba-ink); }
+.ls-steps li.now { background: var(--ba-up); }
+.ls-body { min-height: 180px; animation: ls-in .3s ease both; }
+.ls-text { font-size: 18px; line-height: 1.8; color: var(--ba-ink); max-width: 38ch; }
+.ls-text b { font-weight: 700; }
+.ls-kicker { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--ba-down); }
+.ls-example { padding: 4px 0 4px; padding-inline-start: 16px; border-inline-start: 3px solid var(--ba-up); }
+.ls-example .ls-kicker { color: var(--ba-up); }
+.ls-example .ls-text { font-size: 17px; }
+.ls-nav { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 28px; }
+.ls-btn { display: block; width: 100%; padding: 15px 16px; border: 0; background: var(--ba-ink); color: var(--ba-paper); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.ls-btn:active { transform: scale(0.985); }
+.ls-q { margin: 0 0 16px; font-family: var(--ba-serif); font-size: 23px; line-height: 1.3; font-weight: 700; color: var(--ba-ink); }
+.ls-opts { display: flex; flex-direction: column; border-top: 1px solid var(--ba-rule); }
+.ls-opt { display: flex; align-items: center; gap: 14px; width: 100%; padding: 15px 4px; border: 0; border-bottom: 1px solid var(--ba-rule); background: none;
+  font: inherit; font-size: 16px; color: var(--ba-ink); text-align: right; cursor: pointer; transition: background .15s, color .15s; }
+.ls-opt:hover:not(:disabled) { background: var(--ba-paper-2); }
+.ls-opt-mark { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--ba-ink); border-radius: 50%; font-size: 14px; font-weight: 700; }
+.ls-opt:disabled { cursor: default; }
+.ls-opt.right { color: var(--ba-up); font-weight: 600; }
+.ls-opt.right .ls-opt-mark { background: var(--ba-up); border-color: var(--ba-up); color: var(--ba-paper); }
+.ls-opt.wrong { color: var(--ba-down); }
+.ls-opt.wrong .ls-opt-mark { background: var(--ba-down); border-color: var(--ba-down); color: var(--ba-paper); }
+.ls-opt.other { opacity: 0.5; }
+.ls-verdict { margin: 18px 0 18px; padding-inline-start: 16px; border-inline-start: 3px solid currentColor; animation: ls-in .3s ease both; }
+.ls-verdict.right { color: var(--ba-up); } .ls-verdict.wrong { color: var(--ba-down); }
+.ls-verdict b { font-family: var(--ba-serif); font-size: 21px; }
+.ls-verdict p { margin: 4px 0 0; font-size: 16px; line-height: 1.65; color: var(--ba-ink); }
+.ls-end { text-align: right; }
+.ls-check { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 14px; border-radius: 50%; background: var(--ba-up); color: var(--ba-paper);
+  font-size: 26px; font-weight: 700; animation: ls-pop .5s cubic-bezier(.2, .9, .3, 1.4) both; }
+.ls-end .ls-kicker { color: var(--ba-up); }
+.ls-end-count { margin-top: 6px; border-top: 1px solid var(--ba-rule); }
+.ls-next { margin: 18px 0 0; font-size: 15px; line-height: 1.6; color: var(--ba-ink-2); }
+.ls-next b { display: block; font-family: var(--ba-serif); font-size: 22px; color: var(--ba-ink); }
+.ls-next .ls-kicker { color: var(--ba-ink-2); }
+@keyframes ls-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes ls-pop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ls-reader, .ls-body, .ls-verdict, .ls-check { animation: none; } }
 
 /* ============================================================
    "שוק" screen (layout המסלול): a quote board
