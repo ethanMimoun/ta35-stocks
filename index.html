@@ -7306,7 +7306,7 @@ html { scroll-behavior: smooth; }
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-#dashboard-view, #market-view, #stocks-view, #functions-view,
+#dashboard-view, #stocks-view, #functions-view,
 #profile-view, #community-view, #calc-view, #competition-view,
 #budget-view, #simulator-view, #compare-view, #feed-view,
 #challenges-view, #lessons-view {
@@ -8136,13 +8136,6 @@ setTimeout(() => {
   <div id="functions-view" style="display:none;">
     <div class="budget-container">
       <div id="functions-content"></div>
-    </div>
-  </div>
-
-  <!-- Market View -->
-  <div id="market-view" style="display:none;">
-    <div class="budget-container">
-      <div id="market-content"></div>
     </div>
   </div>
 
@@ -10592,7 +10585,7 @@ function renderFilters() {
   // Hide sector filter for special views (favorites, portfolio, profile, settings, lessons, etc.)
   const HIDDEN_SORTS = ['favorites', 'portfolio', 'profile', 'tradecalc', 'settings', 'lessons',
                          'challenges', 'simulator', 'compare', 'budget', 'friend',
-                         'functions', 'market'];
+                         'functions'];
   if (HIDDEN_SORTS.includes(currentSort)) {
     if (sectorFilter) sectorFilter.style.display = 'none';
     return;
@@ -10779,7 +10772,6 @@ function render() {
   if (currentSort === 'friend') return;
   if (currentSort === 'lessons') return;
   if (currentSort === 'functions') return;
-  if (currentSort === 'market') return;
   
   // אם דף מניה בודדת פתוח — לא לדרוס אותו
   const stockPageView = document.getElementById('stock-page-view');
@@ -12167,7 +12159,7 @@ function goToFeed() {
   previousPage = null;
 
   // Hide all other views
-  const views = ['dashboard-view', 'stocks-view', 'settings-view', 'functions-view', 'market-view', 'challenges-view', 'simulator-view', 'lessons-view', 'compare-view', 'budget-view'];
+  const views = ['dashboard-view', 'stocks-view', 'settings-view', 'functions-view', 'challenges-view', 'simulator-view', 'lessons-view', 'compare-view', 'budget-view'];
   views.forEach(v => {
     const el = document.getElementById(v);
     if (el) el.style.display = 'none';
@@ -15089,7 +15081,7 @@ function goToCompetition() {
   previousPage = null;
 
   // Hide all views
-  const views = ['dashboard-view', 'stocks-view', 'settings-view', 'functions-view', 'market-view', 'challenges-view', 'simulator-view', 'lessons-view', 'compare-view', 'budget-view', 'feed-view', 'community-view', 'profile-view', 'calc-view'];
+  const views = ['dashboard-view', 'stocks-view', 'settings-view', 'functions-view', 'challenges-view', 'simulator-view', 'lessons-view', 'compare-view', 'budget-view', 'feed-view', 'community-view', 'profile-view', 'calc-view'];
   views.forEach(v => {
     const el = document.getElementById(v);
     if (el) el.style.display = 'none';
@@ -15544,7 +15536,7 @@ function goToCalculator() {
   viewMode = 'calc';
   previousPage = null;
 
-  const views = ['dashboard-view', 'stocks-view', 'settings-view', 'functions-view', 'market-view', 'challenges-view', 'simulator-view', 'lessons-view', 'compare-view', 'budget-view', 'feed-view', 'competition-view', 'profile-view', 'community-view'];
+  const views = ['dashboard-view', 'stocks-view', 'settings-view', 'functions-view', 'challenges-view', 'simulator-view', 'lessons-view', 'compare-view', 'budget-view', 'feed-view', 'competition-view', 'profile-view', 'community-view'];
   views.forEach(v => {
     const el = document.getElementById(v);
     if (el) el.style.display = 'none';
@@ -16088,31 +16080,6 @@ function copyToClipboard(text) {
   });
 }
 
-function goToWatchlist() {
-  previousPage = 'watchlist';
-  viewMode = 'stocks';
-  switchView();
-  
-  // Show correct header based on selected watchlist
-  if (currentWatchlist === 'all') {
-    showPageHeader('כל המניות', '📈', `${favorites.length} מניות במעקב`, 'green');
-  } else {
-    const wl = watchlists.find(w => w.id === currentWatchlist);
-    if (wl) {
-      showPageHeader(wl.name, '📋', `${(wl.stocks||[]).length} מניות ברשימה`, 'green');
-    } else {
-      // Watchlist not found, fallback to all
-      currentWatchlist = 'all';
-      showPageHeader('כל המניות', '📈', `${favorites.length} מניות במעקב`, 'green');
-    }
-  }
-  const inlineSearch = document.getElementById('stocks-search-bar');
-  if (inlineSearch) inlineSearch.style.display = 'block';
-  setSort('favorites');
-  updateBottomNav('nav-home');
-  history.pushState({ page: 'watchlist' }, '', '#watchlist');
-}
-
 function goToPortfolio() {
   previousPage = 'portfolio';
   viewMode = 'stocks';
@@ -16141,22 +16108,6 @@ function goToBudget() {
     // Trigger initial calculation to render summary
     try { calculateBudget(); } catch(e) {}
   }, 100);
-}
-
-function goToAllStocks() {
-  previousPage = 'allstocks';
-  viewMode = 'stocks';
-  switchView();
-  const up = companies.filter(c => c.changePercent > 0).length;
-  const down = companies.filter(c => c.changePercent < 0).length;
-  showPageHeader('כל המניות', '📋', `${companies.length} מניות · ${up} עולות · ${down} יורדות`, 'blue');
-  const filterBar = document.getElementById('filter-bar');
-  if (filterBar) filterBar.style.display = 'flex';
-  const inlineSearch = document.getElementById('stocks-search-bar');
-  if (inlineSearch) inlineSearch.style.display = 'block';
-  setSort('default');
-  updateBottomNav('nav-functions');
-  history.pushState({ page: 'all' }, '', '#all');
 }
 
 function goToChallenges() {
@@ -16335,7 +16286,7 @@ function switchView() {
   const stocksView = document.getElementById('stocks-view');
   
   // הסתר את כל ה-views העצמאיים
-  const standaloneViews = ['challenges-view', 'lessons-view', 'simulator-view', 'compare-view', 'settings-view', 'profile-view', 'budget-view', 'functions-view', 'market-view', 'feed-view', 'competition-view', 'calc-view', 'community-view'];
+  const standaloneViews = ['challenges-view', 'lessons-view', 'simulator-view', 'compare-view', 'settings-view', 'profile-view', 'budget-view', 'functions-view', 'feed-view', 'competition-view', 'calc-view', 'community-view'];
   standaloneViews.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
@@ -19673,227 +19624,6 @@ function renderFunctions() {
       <button type="button" class="ln-glossary" onclick="openGlossary()"><b>מילון מושגים</b><span>26 מושגים, מ"מניה" ועד "מכפיל רווח"</span></button>
     </section>`;
   requestAnimationFrame(() => drawRoute(document.getElementById('ln-route')));
-}
-
-// ===== MARKET PAGE =====
-function goToMarket() {
-  viewMode = 'stocks';
-  switchView();
-  showPageHeader('שוק', '📊', 'סקירת שוק ונתונים', 'green');
-  currentSort = 'market';
-  
-  // Hide stocks UI
-  ['cards-grid', 'portfolio-summary-container', 'results-count', 'sort-bar', 'filter-bar', 'watchlist-selector-container', 'stocks-search-bar'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.style.display = 'none';
-  });
-  ['.sector-filter', '.screener-panel', '.holdings-summary'].forEach(cls => {
-    const el = document.querySelector(cls); if (el) el.style.display = 'none';
-  });
-  
-  const mv = document.getElementById('market-view');
-  if (mv) mv.style.display = 'block';
-  
-  updateBottomNav('nav-market');
-  renderMarketPage();
-  history.pushState({ page: 'market' }, '', '#market');
-}
-
-function renderMarketPage() {
-  const c = document.getElementById('market-content');
-  if (!c) return;
-  
-  // Calculate market stats
-  const upStocks = companies.filter(s => s.changePercent > 0);
-  const downStocks = companies.filter(s => s.changePercent < 0);
-  const topGainers = [...companies].sort((a,b) => b.changePercent - a.changePercent).slice(0, 5);
-  const topLosers = [...companies].sort((a,b) => a.changePercent - b.changePercent).slice(0, 5);
-  const avgChange = companies.length > 0 ? (companies.reduce((s,c) => s + c.changePercent, 0) / companies.length) : 0;
-  
-  const now = new Date();
-  const dateStr = now.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
-  
-  c.innerHTML = `
-
-    <!-- Daily Overview -->
-    <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:16px;margin-bottom:8px;text-align:center">
-      <div style="font-size:11px;color:var(--text-tertiary);font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px">תמונת מצב יומית</div>
-      <div style="font-size:13px;color:var(--text-secondary);margin-bottom:10px">${dateStr}</div>
-      <div style="display:flex;justify-content:center;gap:16px">
-        <div>
-          <div style="font-size:9px;color:var(--text-tertiary);font-weight:600;text-transform:uppercase">ממוצע שוק</div>
-          <div style="font-size:22px;font-weight:700;font-family:var(--font-mono);color:${avgChange >= 0 ? '#10b981' : '#ef4444'}">${avgChange >= 0 ? '+' : ''}${avgChange.toFixed(2)}%</div>
-        </div>
-        <div>
-          <div style="font-size:9px;color:var(--text-tertiary);font-weight:600;text-transform:uppercase">עולות</div>
-          <div style="font-size:22px;font-weight:700;font-family:var(--font-mono);color:#10b981">${upStocks.length}</div>
-        </div>
-        <div>
-          <div style="font-size:9px;color:var(--text-tertiary);font-weight:600;text-transform:uppercase">יורדות</div>
-          <div style="font-size:22px;font-weight:700;font-family:var(--font-mono);color:#ef4444">${downStocks.length}</div>
-        </div>
-      </div>
-    </div>
-    
-    <!-- Hot & Cold -->
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
-      <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:12px">
-        <div style="font-size:11px;font-weight:700;color:#10b981;margin-bottom:8px"><i data-lucide="flame" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-left:3px"></i> מניות חמות</div>
-        ${topGainers.map(s => `
-          <div onclick="openModal('${s.id}')" style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;cursor:pointer;border-bottom:1px solid var(--border)">
-            <span style="font-size:12px;font-weight:600;color:var(--text-primary)">${s.name.substring(0,12)}</span>
-            <span style="font-size:12px;font-weight:700;font-family:var(--font-mono);color:#10b981">+${s.changePercent.toFixed(1)}%</span>
-          </div>
-        `).join('')}
-      </div>
-      <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:12px">
-        <div style="font-size:11px;font-weight:700;color:#ef4444;margin-bottom:8px"><i data-lucide="snowflake" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-left:3px"></i> מניות קרות</div>
-        ${topLosers.map(s => `
-          <div onclick="openModal('${s.id}')" style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;cursor:pointer;border-bottom:1px solid var(--border)">
-            <span style="font-size:12px;font-weight:600;color:var(--text-primary)">${s.name.substring(0,12)}</span>
-            <span style="font-size:12px;font-weight:700;font-family:var(--font-mono);color:#ef4444">${s.changePercent.toFixed(1)}%</span>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-    
-    <!-- Global Markets Section -->
-    ${(() => {
-      const hasGlobal = TICKER_SYMBOLS.some(t => t.price > 0);
-      if (!hasGlobal) return `
-        <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:8px;text-align:center">
-          <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:8px">🌍 שוקי עולם</div>
-          <div style="font-size:12px;color:var(--text-tertiary)">⏳ נתוני שוק עולמי טוענים... (מגיעים מ-Google Sheets)</div>
-        </div>`;
-      return `
-        <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:8px">
-          <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:10px">🌍 שוקי עולם</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-            ${TICKER_SYMBOLS.filter(t => t.price > 0).map(t => {
-              const isUp = t.change >= 0;
-              const color = isUp ? '#10b981' : '#ef4444';
-              const bg = isUp ? 'rgba(16,185,129,0.06)' : 'rgba(239,68,68,0.06)';
-              const sign = isUp ? '+' : '';
-              const priceStr = t.price >= 1000
-                ? t.currency + t.price.toLocaleString('en-US', {maximumFractionDigits: 0})
-                : t.currency + t.price.toFixed(2);
-              return `
-                <div style="background:${bg};border:1px solid ${color}22;border-radius:4px;padding:10px;text-align:center">
-                  <div style="font-size:10px;color:var(--text-tertiary);font-weight:700;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:3px">${t.name}</div>
-                  <div style="font-size:16px;font-weight:700;font-family:var(--font-mono);color:var(--text-primary)">${priceStr}</div>
-                  <div style="font-size:11px;font-weight:700;font-family:var(--font-mono);color:${color};margin-top:2px">${sign}${t.change.toFixed(2)}%</div>
-                </div>`;
-            }).join('')}
-          </div>
-        </div>`;
-    })()}
-    
-    <!-- Sector Analysis -->
-    <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:8px">
-      <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:10px"><i data-lucide="building-2" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-left:3px"></i> ביצועים לפי ענף</div>
-      ${(() => {
-        const sectorPerf = {};
-        companies.forEach(s => {
-          if (!sectorPerf[s.sector]) sectorPerf[s.sector] = { total: 0, count: 0 };
-          sectorPerf[s.sector].total += s.changePercent;
-          sectorPerf[s.sector].count++;
-        });
-        return Object.entries(sectorPerf)
-          .map(([name, data]) => ({ name, avg: data.total / data.count, count: data.count }))
-          .sort((a, b) => b.avg - a.avg)
-          .map(s => `
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)">
-              <div>
-                <span style="font-size:12px;font-weight:600;color:var(--text-primary)">${s.name}</span>
-                <span style="font-size:10px;color:var(--text-tertiary);margin-right:4px">(${s.count})</span>
-              </div>
-              <div style="display:flex;align-items:center;gap:8px">
-                <div style="width:60px;height:4px;background:var(--border);border-radius:2px;overflow:hidden">
-                  <div style="height:100%;width:${Math.min(Math.abs(s.avg) * 20, 100)}%;background:${s.avg >= 0 ? '#10b981' : '#ef4444'};border-radius:2px;${s.avg < 0 ? 'margin-right:auto' : ''}"></div>
-                </div>
-                <span style="font-size:12px;font-weight:700;font-family:var(--font-mono);color:${s.avg >= 0 ? '#10b981' : '#ef4444'};min-width:50px;text-align:left">${s.avg >= 0 ? '+' : ''}${s.avg.toFixed(2)}%</span>
-              </div>
-            </div>
-          `).join('');
-      })()}
-    </div>
-    
-    <!-- Leaderboard Section -->
-    <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:8px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <div style="font-size:13px;font-weight:700;color:var(--text-primary)"><i data-lucide="trophy" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-left:3px"></i> תחרות משקיעים</div>
-        <button onclick="loadLeaderboard()" style="background:none;border:none;cursor:pointer;font-size:14px">🔄</button>
-      </div>
-      <div id="market-leaderboard-body"><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div></div>
-    </div>
-    
-    <!-- News Section -->
-    <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:8px">
-      <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:10px"><i data-lucide="newspaper" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-left:3px"></i> חדשות מניות</div>
-      <div id="market-news-body"><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div></div>
-    </div>
-    
-    <!-- All Stocks Button -->
-    <button onclick="goToAllStocks()" style="width:100%;padding:12px;border:1px solid var(--border);border-radius:4px;background:var(--bg-elevated);color:var(--text-secondary);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">📋 צפה בכל ${companies.length} המניות →</button>
-  `;
-  
-  // Load leaderboard into market page
-  loadMarketLeaderboard();
-  loadMarketNews();
-}
-
-async function loadMarketLeaderboard() {
-  const container = document.getElementById('market-leaderboard-body');
-  if (!container || !db) return;
-  
-  try {
-    await saveMyPerformance();
-    const snapshot = await db.collection(LEADERBOARD).orderBy('returnPercent', 'desc').limit(5).get();
-    const entries = [];
-    snapshot.forEach(doc => entries.push({ id: doc.id, ...doc.data() }));
-    
-    if (entries.length === 0) {
-      container.innerHTML = '<div style="text-align:center;color:var(--text-tertiary);font-size:12px;padding:8px">אין משתתפים עדיין</div>';
-      return;
-    }
-    
-    container.innerHTML = entries.map((e, i) => {
-      const rank = i + 1;
-      const emoji = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
-      const isMe = e.userId === currentUser;
-      return `
-        <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);${isMe?'background:rgba(14,165,233,0.04);margin:0 -4px;padding:6px 4px;border-radius:4px;':''}" ${!isMe?`onclick="viewFriendPortfolio('${e.userId}','${e.displayName}')" style="cursor:pointer"`:''}>
-          <span style="font-size:14px;min-width:24px;text-align:center">${emoji}</span>
-          <span style="flex:1;font-size:13px;font-weight:600;color:var(--text-primary)">${e.displayName || 'משקיע'}${isMe?' (אני)':''}</span>
-          <span style="font-size:13px;font-weight:700;font-family:var(--font-mono);color:${e.returnPercent>=0?'#10b981':'#ef4444'}">${e.returnPercent>=0?'+':''}${e.returnPercent.toFixed(1)}%</span>
-        </div>
-      `;
-    }).join('');
-  } catch(e) {
-    container.innerHTML = '<div style="color:var(--text-tertiary);font-size:12px">שגיאה בטעינה</div>';
-  }
-}
-
-function loadMarketNews() {
-  const container = document.getElementById('market-news-body');
-  if (!container) return;
-  
-  // Show top movers as "news"
-  if (companies.length === 0) {
-    container.innerHTML = '<div style="color:var(--text-tertiary);font-size:12px">ממתין לנתונים...</div>';
-    return;
-  }
-  
-  const movers = [...companies].sort((a,b) => Math.abs(b.changePercent) - Math.abs(a.changePercent)).slice(0, 5);
-  container.innerHTML = movers.map(s => {
-    const dir = s.changePercent >= 0 ? 'עלתה' : 'ירדה';
-    const color = s.changePercent >= 0 ? '#10b981' : '#ef4444';
-    return `
-      <div onclick="openModal('${s.id}')" style="padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer">
-        <div style="font-size:13px;font-weight:600;color:var(--text-primary)">${s.name} ${dir} ב-${Math.abs(s.changePercent).toFixed(2)}%</div>
-        <div style="font-size:11px;color:var(--text-tertiary)">מחיר: ₪${s.price.toFixed(2)} · נפח: ${formatVolume(s.volume)}</div>
-      </div>
-    `;
-  }).join('');
 }
 
 // ===== SETTINGS & PROFILE =====
@@ -25151,7 +24881,7 @@ window._socialState = {
 
 function goToCommunity() {
   // Hide other views
-  const standaloneViews = ['challenges-view', 'lessons-view', 'simulator-view', 'compare-view', 'settings-view', 'profile-view', 'budget-view', 'functions-view', 'market-view', 'feed-view', 'competition-view', 'calc-view'];
+  const standaloneViews = ['challenges-view', 'lessons-view', 'simulator-view', 'compare-view', 'settings-view', 'profile-view', 'budget-view', 'functions-view', 'feed-view', 'competition-view', 'calc-view'];
   standaloneViews.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
@@ -30077,7 +29807,6 @@ function taStartClock() {
     viewMode = 'stocks';
     switchView();
     showPageHeader('שוק', '📊', 'כל מניות ת"א 35, במקום אחד', 'green');
-    ['market-view'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
     if (filter) window._mkFilter = filter;
     previousPage = null;
     if (typeof scrollToTop === 'function') scrollToTop();
