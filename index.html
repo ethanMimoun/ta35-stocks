@@ -7915,10 +7915,10 @@ const WEBSITE_MAP = {
 };
 
 // Index membership, as the exchange publishes it (TA-35 and TA-90; together
-// the TA-125, 124 companies now). The sheet also keeps some shares outside
-// the indices, so portfolios that hold them keep their prices. When the
-// exchange updates its indices: add the new shares to the sheet, and update
-// these two lists.
+// the TA-125, 124 companies now). The sheet holds exactly these shares.
+// When the exchange updates its indices: add the new shares to the sheet,
+// update these two lists, and move the shares that left the sheet to
+// RETIRED_COMPANIES (with their last price), so portfolios keep them.
 const TA35_IDS = new Set([
   'OPCE','ORA','ICL','ELAL','ESLT','ENLT','BEZQ','BIG','FIBI','DORL','DSCT','DLEKG',
   'TASE','PHOE','HARL','TSEM','TEVA','CLIS','LUMI','MGDL','MGOR','MZTF','MLSR','MMHD',
@@ -7976,11 +7976,6 @@ const companies = [
   {id: "SAE", hebrewName: "שופרסל", name: "שופרסל", price: 42.7, changePercent: 0.16, marketCap: 11386260028.0, volume: 77729.0},
   {id: "STRS", hebrewName: "שטראוס", name: "שטראוס", price: 134.5, changePercent: 1.97, marketCap: 15716319360.0, volume: 30909.0},
   {id: "SPEN", hebrewName: "שפיר הנדסה", name: "שפיר הנדסה", price: 37.0, changePercent: -0.48, marketCap: 13263777336.0, volume: 104947.0},
-  {id: "ARYT", hebrewName: "ארית תעשיות", name: "ארית תעשיות", price: 48.7, changePercent: -0.71, marketCap: 4914358905.0, volume: 133668.0},
-  {id: "ASHO", hebrewName: "עשות אשקלון", name: "עשות אשקלון", price: 105.1, changePercent: 1.53, marketCap: 2663446302.0, volume: 2502.0},
-  {id: "IMCO", hebrewName: "אימקו", name: "אימקו", price: 74.3, changePercent: -3.88, marketCap: 371839257.0, volume: 3376.0},
-  {id: "ARDM", hebrewName: "אירודרום", name: "אירודרום", price: 2.7, changePercent: 15.56, marketCap: 326478600.0, volume: 7560915.0},
-  {id: "RSEL", hebrewName: "ר.ס.ל. אלקטרוניקה", name: "ר.ס.ל. אלקטרוניקה", price: 17.6, changePercent: 2.33, marketCap: 177754085.0, volume: 7425.0},
   {id: "MGOR", hebrewName: "מגה אור", name: "מגה אור", price: 495.1, changePercent: -0.08, marketCap: 18888451178.0, volume: 33982.0},
   {id: "DORL", hebrewName: "דוראל אנרגיה", name: "דוראל אנרגיה", price: 68.5, changePercent: 1.32, marketCap: 15453876061.0, volume: 788994.0},
   {id: "TASE", hebrewName: "הבורסה לניירות ערך", name: "הבורסה לניירות ערך", price: 143.5, changePercent: 0.0, marketCap: 13304971295.0, volume: 207276.0},
@@ -8049,27 +8044,9 @@ const companies = [
   {id: "TMRP", hebrewName: "תמר פטרוליום", name: "תמר פטרוליום", price: 30.1, changePercent: 0.2, marketCap: 2701994920.0, volume: 33518.0},
   {id: "DANE", hebrewName: "דנאל", name: "דנאל", price: 449.3, changePercent: 1.31, marketCap: 2680090674.0, volume: 4474.0},
   {id: "AMRM", hebrewName: "עמרם אברהם", name: "עמרם אברהם", price: 33.9, changePercent: -4.32, marketCap: 2671472889.0, volume: 50811.0},
-  {id: "ARIN", hebrewName: "ארי נדל\"ן", name: "ארי נדל\"ן", price: 5.6, changePercent: 2.55, marketCap: 2581644660.0, volume: 394416.0},
   {id: "AFRE", hebrewName: "אפריקה מגורים", name: "אפריקה מגורים", price: 202.7, changePercent: -1.6, marketCap: 2568056975.0, volume: 20999.0},
   {id: "NTML", hebrewName: "נטו מלינדה", name: "נטו מלינדה", price: 121.5, changePercent: -0.9, marketCap: 2536403625.0, volume: 11901.0},
-  {id: "MDTR", hebrewName: "מגדלי הים התיכון", name: "מגדלי הים התיכון", price: 15.8, changePercent: 0.96, marketCap: 2402508500.0, volume: 54427.0},
   {id: "CRSM", hebrewName: "כרסו מוטורס", name: "כרסו מוטורס", price: 25.0, changePercent: 1.59, marketCap: 2368836163.0, volume: 91138.0},
-  {id: "LUZN", hebrewName: "קבוצת לוזון", name: "קבוצת לוזון", price: 5.0, changePercent: 0.4, marketCap: 2199782137.0, volume: 42906.0},
-  {id: "SLARL", hebrewName: "סלע נדל\"ן", name: "סלע נדל\"ן", price: 8.8, changePercent: 1.14, marketCap: 2192366462.0, volume: 678769.0},
-  {id: "DUNI", hebrewName: "דוניץ", name: "דוניץ", price: 216.9, changePercent: -1.41, marketCap: 1945804260.0, volume: 1385.0},
-  {id: "TDRN", hebrewName: "תדיראן גרופ", name: "תדיראן גרופ", price: 215.2, changePercent: -1.47, marketCap: 1847707200.0, volume: 1034.0},
-  {id: "DLEA", hebrewName: "דלק רכב", name: "דלק רכב", price: 17.2, changePercent: 0.59, marketCap: 1666046992.0, volume: 63317.0},
-  {id: "QLTU", hebrewName: "קוואליטאו", name: "קוואליטאו", price: 340.2, changePercent: 3.88, marketCap: 1638474642.0, volume: 26628.0},
-  {id: "ISTA", hebrewName: "איסתא", name: "איסתא", price: 97.0, changePercent: -0.84, marketCap: 1615479472.0, volume: 2752.0},
-  {id: "NAWI", hebrewName: "נאוי", name: "נאוי", price: 50.1, changePercent: -1.18, marketCap: 1623190994.0, volume: 3986.0},
-  {id: "ACKR", hebrewName: "אקרשטיין", name: "אקרשטיין", price: 5.6, changePercent: -2.81, marketCap: 1618486683.0, volume: 62762.0},
-  {id: "ILDC", hebrewName: "קבוצת נמרודי", name: "קבוצת נמרודי", price: 37.8, changePercent: -1.36, marketCap: 1527630760.0, volume: 13830.0},
-  {id: "PLSN", hebrewName: "פלסאון", name: "פלסאון", price: 158.1, changePercent: -1.0, marketCap: 1509531843.0, volume: 1370.0},
-  {id: "MNIF", hebrewName: "מניף", name: "מניף", price: 22.5, changePercent: -1.66, marketCap: 1373542872.0, volume: 14388.0},
-  {id: "FBRT", hebrewName: "אף.אם.אס מיגון", name: "אף.אם.אס מיגון", price: 147.6, changePercent: 1.44, marketCap: 1361146093.0, volume: 2446.0},
-  {id: "MNRV", hebrewName: "מנרב", name: "מנרב", price: 17.4, changePercent: -1.98, marketCap: 1343133513.0, volume: 1070.0},
-  {id: "GCT", hebrewName: "ג'י סיטי", name: "ג'י סיטי", price: 8.1, changePercent: 1.26, marketCap: 1324092392.0, volume: 303338.0},
-  {id: "JBNK", hebrewName: "בנק ירושלים", name: "בנק ירושלים", price: 18.4, changePercent: -0.54, marketCap: 1294000162.0, volume: 1099.0},
   {id: "CYBR", hebrewName: "פאלו אלטו נטוורקס", name: "פאלו אלטו נטוורקס", price: 1503.0, changePercent: -0.19, marketCap: 383086844634.0, volume: 28406.0},
   {id: "AVSR", hebrewName: "אביסרור", name: "אביסרור", price: 10.8, changePercent: 1.98, marketCap: 0.0, volume: 38977.0},
   {id: "OPK", hebrewName: "אופקו הלת'", name: "אופקו הלת'", price: 6.1, changePercent: -1.02, marketCap: 1284977653.0, volume: 118793.0},
@@ -8098,6 +8075,43 @@ const companies = [
   yearLow: parseFloat((item.price * 0.7).toFixed(2)),
   website: WEBSITE_MAP[item.id] || 'https://www.tase.co.il'
 }));
+
+// Shares that left the sheet (outside the indices since 12/2026). They are
+// not shown or sold anymore; a portfolio that still holds one keeps it at
+// its last known price, so its value stays right and it can be sold.
+const RETIRED_COMPANIES = [
+  {id: "ARYT", hebrewName: "ארית תעשיות", name: "ארית תעשיות", price: 11.7},
+  {id: "ARDM", hebrewName: "אירודרום", name: "אירודרום", price: 0.548},
+  {id: "RSEL", hebrewName: "ר.ס.ל. אלקטרוניקה", name: "ר.ס.ל. אלקטרוניקה", price: 7.6},
+  {id: "ASHO", hebrewName: "עשות אשקלון", name: "עשות אשקלון", price: 53.2},
+  {id: "IMCO", hebrewName: "אימקו", name: "אימקו", price: 18.2},
+  {id: "ARIN", hebrewName: "ארי נדל\"ן", name: "ארי נדל\"ן", price: 5.6},
+  {id: "MDTR", hebrewName: "מגדלי הים התיכון", name: "מגדלי הים התיכון", price: 15.8},
+  {id: "LUZN", hebrewName: "קבוצת לוזון", name: "קבוצת לוזון", price: 5.0},
+  {id: "SLARL", hebrewName: "סלע נדל\"ן", name: "סלע נדל\"ן", price: 8.8},
+  {id: "DUNI", hebrewName: "דוניץ", name: "דוניץ", price: 216.9},
+  {id: "TDRN", hebrewName: "תדיראן גרופ", name: "תדיראן גרופ", price: 215.2},
+  {id: "DLEA", hebrewName: "דלק רכב", name: "דלק רכב", price: 17.2},
+  {id: "QLTU", hebrewName: "קוואליטאו", name: "קוואליטאו", price: 340.2},
+  {id: "ISTA", hebrewName: "איסתא", name: "איסתא", price: 97.0},
+  {id: "NAWI", hebrewName: "נאוי", name: "נאוי", price: 50.1},
+  {id: "ACKR", hebrewName: "אקרשטיין", name: "אקרשטיין", price: 5.6},
+  {id: "ILDC", hebrewName: "קבוצת נמרודי", name: "קבוצת נמרודי", price: 37.8},
+  {id: "PLSN", hebrewName: "פלסאון", name: "פלסאון", price: 158.1},
+  {id: "MNIF", hebrewName: "מניף", name: "מניף", price: 22.5},
+  {id: "FBRT", hebrewName: "אף.אם.אס מיגון", name: "אף.אם.אס מיגון", price: 147.6},
+  {id: "MNRV", hebrewName: "מנרב", name: "מנרב", price: 17.4},
+  {id: "GCT", hebrewName: "ג'י סיטי", name: "ג'י סיטי", price: 8.1},
+  {id: "JBNK", hebrewName: "בנק ירושלים", name: "בנק ירושלים", price: 18.4}
+].map(item => ({ ...item, sector: SECTOR_MAP[item.id] || 'כללי', index: '', description: stockDescription(item.id), retired: true,
+  change: 0, changePercent: 0, marketCap: 0, volume: 0, yearHigh: item.price, yearLow: item.price, website: 'https://www.tase.co.il' }));
+// They stay in the list of companies, so every portfolio (also a friend's)
+// finds a price, but no screen offers them to pick, buy or compare.
+function syncRetiredHoldings() {
+  RETIRED_COMPANIES.forEach(r => { if (!companies.some(c => c.id === r.id)) companies.push(Object.assign({}, r)); });
+}
+function listedCompanies() { return companies.filter(c => !c.retired); }
+syncRetiredHoldings();
 
 let currentSort = 'favorites';
 let currentSector = '';
@@ -8963,6 +8977,7 @@ async function fetchData() {
         // עדכן את מערך החברות
         companies.length = 0;
         companies.push(...parsed);
+        syncRetiredHoldings();
         try { mergeHistoricalCache(); } catch (e) {}
 
         // עדכן נתוני שווקים עולמיים מאותו CSV
@@ -9427,6 +9442,7 @@ function closeAddPortfolioPopup() {
 async function confirmAddToPortfolio() {
   const company = companies.find(c => c.id === currentAddingStock);
   if (!company) return;
+  if (company.retired) { showToast('המניה הזו יצאה מהמדד ולא נסחרת עוד באפליקציה. אפשר רק למכור אותה.', 'info'); return; }
   
   let quantity;
   if (buyMode === 'amount') {
@@ -10140,7 +10156,7 @@ function renderFilters() {
 
   if (sectorFilter) sectorFilter.style.display = 'block';
   
-  const sectors = [...new Set(companies.map(c => c.sector))].sort();
+  const sectors = [...new Set(listedCompanies().map(c => c.sector))].sort();
   container.innerHTML = '';
 
   // הכל
@@ -10241,14 +10257,14 @@ function getFiltered() {
   
   // אם יש חיפוש, חפש בכל המניות
   if (q) {
-    let list = companies.filter(c => {
+    let list = listedCompanies().filter(c => {
       return c.name.includes(q) || c.id.toLowerCase().includes(q) || c.sector.includes(q);
     });
     return list;
   }
   
   // אם אין חיפוש, סנן לפי mode
-  let list = companies.filter(c => {
+  let list = listedCompanies().filter(c => {
     const matchSector = !currentSector || c.sector === currentSector;
     // For custom watchlists, don't require isFavorite — show all stocks in that list
     let matchFavorites = true;
@@ -10655,7 +10671,7 @@ function openModal(id) {
     <div class="sp-hero ${up ? 'up' : 'down'}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
         <div class="sp-hero-badge">${c.id}</div>
-        <div class="sp-hero-sector">${c.sector}${c.index ? ' · ' + c.index : ''}</div>
+        <div class="sp-hero-sector">${c.sector}${c.index ? ' · ' + c.index : ''}${c.retired ? ' · יצאה מהמדד, מחיר אחרון ידוע' : ''}</div>
       </div>
       <div class="sp-hero-price">₪${c.price.toFixed(2)}</div>
       <div class="sp-hero-change" style="color:${color}">${sign}${c.change.toFixed(2)} (${sign}${c.changePercent.toFixed(2)}%)</div>
@@ -13631,12 +13647,12 @@ function renderAddStocksList() {
   const searchQuery = document.getElementById('add-stocks-search-input').value.toLowerCase();
   
   const filtered = searchQuery 
-    ? companies.filter(c => 
+    ? listedCompanies().filter(c => 
         c.name.includes(searchQuery) || 
         c.id.toLowerCase().includes(searchQuery) ||
         c.sector.includes(searchQuery)
       )
-    : companies;
+    : listedCompanies();
   
   list.innerHTML = filtered.map(c => {
     const up = c.changePercent >= 0;
@@ -14752,7 +14768,7 @@ function renderCalculator() {
 }
 
 function renderCalcStockOptions(filter) {
-  const filtered = companies.filter(s => {
+  const filtered = listedCompanies().filter(s => {
     if (!filter) return true;
     const f = filter.toLowerCase();
     return s.name.toLowerCase().includes(f) || (s.id || '').toLowerCase().includes(f);
@@ -16222,7 +16238,7 @@ function openAlertsModal() {
   select.innerHTML = '<option value="">בחר מניה</option>';
   
   // Add all stocks, sorted by name
-  const sortedCompanies = [...companies].sort((a, b) => a.name.localeCompare(b.name, 'he'));
+  const sortedCompanies = listedCompanies().sort((a, b) => a.name.localeCompare(b.name, 'he'));
   sortedCompanies.forEach(c => {
     const option = document.createElement('option');
     option.value = c.id;
@@ -16586,6 +16602,7 @@ async function savePriceHistory() {
     
     // שמור את כל המניות
     for (const company of companies) {
+      if (company.retired) continue;
       const priceData = {
         stockId: company.id,
         price: company.price,
@@ -17260,7 +17277,8 @@ function renderMarketRows() {
   const q = (document.getElementById('mk-search') || {}).value?.trim().toLowerCase() || '';
   const f = window._mkFilter;
   // Search and the watchlist look at every share; the other filters at the chosen index
-  let list = q || f === 'fav' ? companies.slice() : mkUniverse();
+  // (shares that left the index show up only for those who hold them)
+  let list = q || f === 'fav' ? companies.filter(c => !c.retired || (portfolio || []).some(h => h.id === c.id)) : mkUniverse();
   if (q) list = list.filter(c => (c.hebrewName || c.name || '').toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
   if (f === 'fav') list = list.filter(c => favorites.includes(c.id));
   if (f === 'up') list = list.filter(c => c.changePercent > 0).sort((a, b) => b.changePercent - a.changePercent);
@@ -17277,7 +17295,7 @@ function renderMarketRows() {
     return `<div class="mk-row">
       <button type="button" class="mk-star${fav ? ' on' : ''}" aria-label="${fav ? 'הסר ממעקב' : 'הוסף למעקב'}" aria-pressed="${fav}" onclick="toggleFavorite('${escapeAttr(c.id)}', event)">${fav ? '★' : '☆'}</button>
       <button type="button" class="mk-main" onclick="previousPage='market'; openModal('${escapeAttr(c.id)}')">
-        <span class="mk-name"><b>${escapeHtml(c.hebrewName || c.name)}</b><span>${escapeHtml(c.id)}${c.index ? ` · <i>${escapeHtml(c.index)}</i>` : ''}${held.has(c.id) ? ' · בתיק שלך' : ''}</span></span>
+        <span class="mk-name"><b>${escapeHtml(c.hebrewName || c.name)}</b><span>${escapeHtml(c.id)}${c.index ? ` · <i>${escapeHtml(c.index)}</i>` : ''}${c.retired ? ' · <i>יצאה מהמדד</i>' : ''}${held.has(c.id) ? ' · בתיק שלך' : ''}</span></span>
         <span class="mk-px">${c.price >= 100 ? Math.round(c.price).toLocaleString('he-IL') : c.price.toFixed(2)}</span>
         <span class="mk-ch ${up ? 'up' : 'dn'}">${up ? '+' : '−'}${Math.abs(c.changePercent).toFixed(2)}%</span>
       </button>
@@ -18786,7 +18804,7 @@ function renderCompare() {
     html += `
       <input class="cmp-search" id="cmp-search-input" placeholder="🔍 חפש מניה..." oninput="cmpFilterList()">
       <div class="cmp-stock-list" id="cmp-stock-list">
-        ${companies.map(co => `
+        ${listedCompanies().map(co => `
           <div class="cmp-stock-item" onclick="cmpSelectStock('${co.id}')">
             <div>
               <div class="cmp-stock-item-name">${co.name}</div>
@@ -21837,7 +21855,7 @@ function renderStockPickerList() {
   const list = document.getElementById('stock-picker-list');
   const search = (document.getElementById('stock-picker-search').value || '').toLowerCase().trim();
   if (!list) return;
-  const filtered = companies.filter(c => {
+  const filtered = listedCompanies().filter(c => {
     if (!search) return true;
     return c.id.toLowerCase().includes(search) || (c.hebrewName || '').toLowerCase().includes(search);
   }).slice(0, 50);
