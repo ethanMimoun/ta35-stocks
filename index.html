@@ -6951,8 +6951,8 @@ setTimeout(() => {
       </div>
       <div style="width:1px;background:rgba(255,255,255,0.06)"></div>
       <div style="text-align:center;flex:1">
-        <div style="font-size:16px;font-weight:700;font-family:var(--font-mono);color:#6ef0be">125</div>
-        <div style="font-size:8px;color:rgba(255,255,255,0.25);text-transform:uppercase;letter-spacing:0.08em;margin-top:2px">מניות</div>
+        <div style="font-size:16px;font-weight:700;font-family:var(--font-mono);color:#6ef0be">ת"א 125</div>
+        <div style="font-size:8px;color:rgba(255,255,255,0.25);text-transform:uppercase;letter-spacing:0.08em;margin-top:2px">כל המניות</div>
       </div>
       <div style="width:1px;background:rgba(255,255,255,0.06)"></div>
       <div style="text-align:center;flex:1">
@@ -7735,7 +7735,14 @@ const SECTOR_MAP = {
   'QLTU':'טכנולוגיה וחצאים','ISTA':'תיירות ותעופה','NAWI':'ביטוח ופיננסים',
   'ACKR':'בנייה ותשתיות','ILDC':'נדל"ן','PLSN':'תעשייה',
   'MNIF':'ביטוח ופיננסים','FBRT':'תעשייה ביטחונית','MNRV':'בנייה ותשתיות',
-  'GCT':'נדל"ן','JBNK':'בנקאות'
+  'GCT':'נדל"ן','JBNK':'בנקאות',
+  // ההרכב הרשמי של ת"א 125
+  'CYBR':'טכנולוגיה ותוכנה','AVSR':'בנייה ותשתיות','OPK':'תרופות וביוטכנולוגיה',
+  'DRTS':'תרופות וביוטכנולוגיה','AMPA':'ביטוח ופיננסים','ENOG':'אנרגיה ותשתיות',
+  'ECNR':'אנרגיה ותשתיות','RPOL':'תעשייה ביטחונית','BGRA':'תעשייה ביטחונית',
+  'WESR':'ביטוח ופיננסים','VRDS':'אנרגיה ותשתיות','TLSY':'טכנולוגיה וחצאים',
+  'UNMI':'קמעונאות','LAHAV':'נדל"ן','TDHR':'בנייה ותשתיות',
+  'KSTN':'אנרגיה ותשתיות','RMON':'בנייה ותשתיות','SBEN':'אנרגיה ותשתיות'
 };
 
 const DESCRIPTION_MAP = {
@@ -7866,7 +7873,25 @@ const DESCRIPTION_MAP = {
   'FBRT':'מוצרי מיגון ושריון אישי',
   'MNRV':'חברת בנייה וקבלנות ביצוע',
   'GCT':'נדל"ן מניב: מרכזי מסחר בעולם (לשעבר גזית גלוב)',
-  'JBNK':'בנק למשכנתאות ולחיסכון'
+  'JBNK':'בנק למשכנתאות ולחיסכון',
+  'CYBR':'ענקית אבטחת סייבר אמריקאית. רכשה את סייברארק ונסחרת גם בתל אביב (בנאסד"ק: PANW)',
+  'AVSR':'ייזום ובנייה של פרויקטי מגורים והתחדשות עירונית',
+  'OPK':'חברת פארמה ואבחון רפואי אמריקאית, נסחרת גם בתל אביב',
+  'DRTS':'מפתחת טיפול בקרינת אלפא לגידולים סרטניים',
+  'AMPA':'קבוצת אחזקות והשקעות',
+  'ENOG':'חברת נפט וגז, מפעילת מאגרי הגז כריש ותנין',
+  'ECNR':'יזמית אנרגיה מתחדשת באירופה',
+  'RPOL':'מתכננת ומייצרת מערכות ורכיבים אופטיים',
+  'BGRA':'מפתחת ומפעילה מערכות אימון וסימולציה לכוחות ביטחון',
+  'WESR':'חברת ביטוח דיגיטלית',
+  'VRDS':'פסולת, מים ואנרגיה: מחזור, התפלה ואנרגיה מפסולת',
+  'TLSY':'משווקת רכיבים ופתרונות אלקטרוניים לתעשייה',
+  'UNMI':'יבוא ושיווק רכב',
+  'LAHAV':'ייזום נדל"ן ונדל"ן מניב',
+  'TDHR':'בנייה, ייזום והתחדשות עירונית',
+  'KSTN':'קרן השקעות בתשתיות',
+  'RMON':'שירותי הנדסה, ניהול ותשתיות מים',
+  'SBEN':'אנרגיה מתחדשת ואגירה, מקבוצת שיכון ובינוי'
 };
 
 const WEBSITE_MAP = {
@@ -7889,24 +7914,25 @@ const WEBSITE_MAP = {
   'IMCO':'https://www.imco.co.il'
 };
 
-// Index membership. The sheet holds the TA-35, the 90 shares after them
-// (TA-90; together the TA-125) and a few smaller shares that portfolios
-// may still hold. The TA-90 list follows market cap and is refreshed
-// in the sheet when the exchange updates its indices.
+// Index membership, as the exchange publishes it (TA-35 and TA-90; together
+// the TA-125, 124 companies now). The sheet also keeps some shares outside
+// the indices, so portfolios that hold them keep their prices. When the
+// exchange updates its indices: add the new shares to the sheet, and update
+// these two lists.
 const TA35_IDS = new Set([
-  'OPCE','ORA','ICL','ESLT','AMOT','ENLT','BEZQ','BIG','FIBI','DSCT','DLEKG','DIMRI',
-  'PHOE','HARL','TSEM','TEVA','CLIS','LUMI','MVNE','MGDL','MZTF','MLSR','MMHD','NVPT',
-  'NVMI','NWMD','NICE','NXSN','AZRG','POLI','FTAL','CAMT','SAE','STRS','SPEN'
+  'OPCE','ORA','ICL','ELAL','ESLT','ENLT','BEZQ','BIG','FIBI','DORL','DSCT','DLEKG',
+  'TASE','PHOE','HARL','TSEM','TEVA','CLIS','LUMI','MGDL','MGOR','MZTF','MLSR','MMHD',
+  'NVPT','NVMI','NWMD','NICE','NXSN','AZRG','CYBR','POLI','CAMT','STRS','SPEN'
 ]);
 const TA90_IDS = new Set([
-  'MGOR','DORL','TASE','ENRG','ELAL','MTRX','SKBN','FIBIH','MTAV','PAZ','ELTR','ISRO',
-  'GVYM','AFPR','MSKE','BSEN','PTNR','FORTY','NYAX','ALHE','ARPT','CEL','ISRA','ORL',
-  'RATI','HLAN','ILCO','ONE','DELG','TRPZ','NOFR','ASHG','IBI','MAXO','GNRS','ISCN',
-  'AURA','YHNF','RMLI','AYAL','LAPD','RIT1','FOX','INRM','IES','IDIN','DNYA','EQTL',
-  'BLSR','AFHL','MISH','SCOP','ISRS','ISCD','MRIN','AZRM','KEN','ARGO','VILR','ISHI',
-  'PRTC','DLTI','SMT','PRSK','ELCO','TMRP','DANE','AMRM','ARIN','AFRE','NTML','MDTR',
-  'CRSM','LUZN','SLARL','DUNI','TDRN','DLEA','QLTU','ISTA','NAWI','ACKR','ILDC','PLSN',
-  'MNIF','FBRT','MNRV','GCT','JBNK','ASHO'
+  'AURA','AVSR','OPK','AZRM','IBI','IES','IDIN','AYAL','ARPT','INRM','ALHE','DRTS',
+  'ELCO','ELTR','AMOT','AMPA','ENOG','ENRG','AFPR','AFHL','AFRE','EQTL','ECNR','RPOL',
+  'ARGO','ASHG','BGRA','ORL','BSEN','GVYM','GNRS','DELG','DLTI','DIMRI','DANE','DNYA',
+  'ONE','WESR','VILR','VRDS','ILCO','HLAN','TLSY','YHNF','UNMI','ISCD','ISCN','ISRA',
+  'ISRO','ISRS','LAHAV','LAPD','MISH','MVNE','MRIN','MTRX','MTAV','ISHI','MAXO','MSKE',
+  'NYAX','NOFR','NTML','SMT','CEL','SCOP','AMRM','FOX','FORTY','PAZ','FIBIH','PTNR',
+  'PRTC','PRSK','FTAL','TDHR','KSTN','KEN','CRSM','BLSR','RIT1','RMON','RMLI','RATI',
+  'SBEN','SAE','SKBN','TRPZ','TMRP'
 ]);
 function stockIndexName(id) { return TA35_IDS.has(id) ? 'ת"א 35' : TA90_IDS.has(id) ? 'ת"א 90' : ''; }
 function stockDescription(id) {
@@ -8043,7 +8069,25 @@ const companies = [
   {id: "FBRT", hebrewName: "אף.אם.אס מיגון", name: "אף.אם.אס מיגון", price: 147.6, changePercent: 1.44, marketCap: 1361146093.0, volume: 2446.0},
   {id: "MNRV", hebrewName: "מנרב", name: "מנרב", price: 17.4, changePercent: -1.98, marketCap: 1343133513.0, volume: 1070.0},
   {id: "GCT", hebrewName: "ג'י סיטי", name: "ג'י סיטי", price: 8.1, changePercent: 1.26, marketCap: 1324092392.0, volume: 303338.0},
-  {id: "JBNK", hebrewName: "בנק ירושלים", name: "בנק ירושלים", price: 18.4, changePercent: -0.54, marketCap: 1294000162.0, volume: 1099.0}
+  {id: "JBNK", hebrewName: "בנק ירושלים", name: "בנק ירושלים", price: 18.4, changePercent: -0.54, marketCap: 1294000162.0, volume: 1099.0},
+  {id: "CYBR", hebrewName: "פאלו אלטו נטוורקס", name: "פאלו אלטו נטוורקס", price: 1503.0, changePercent: -0.19, marketCap: 383086844634.0, volume: 28406.0},
+  {id: "AVSR", hebrewName: "אביסרור", name: "אביסרור", price: 10.8, changePercent: 1.98, marketCap: 0.0, volume: 38977.0},
+  {id: "OPK", hebrewName: "אופקו הלת'", name: "אופקו הלת'", price: 6.1, changePercent: -1.02, marketCap: 1284977653.0, volume: 118793.0},
+  {id: "DRTS", hebrewName: "אלפא תאו", name: "אלפא תאו", price: 39.9, changePercent: 1.19, marketCap: 1162378958.0, volume: 3322.0},
+  {id: "AMPA", hebrewName: "אמפא", name: "אמפא", price: 17.7, changePercent: -0.17, marketCap: 4451168418.0, volume: 66834.0},
+  {id: "ENOG", hebrewName: "אנרג'יאן", name: "אנרג'יאן", price: 27.7, changePercent: -0.79, marketCap: 1188153405.0, volume: 124856.0},
+  {id: "ECNR", hebrewName: "אקונרג'י", name: "אקונרג'י", price: 78.0, changePercent: 2.9, marketCap: 6018792325.0, volume: 217430.0},
+  {id: "RPOL", hebrewName: "אר פי אופטיקל", name: "אר פי אופטיקל", price: 39.7, changePercent: 0.56, marketCap: 2973854335.0, volume: 162957.0},
+  {id: "BGRA", hebrewName: "בגירה", name: "בגירה", price: 8.6, changePercent: 0.36, marketCap: 0.0, volume: 251381.0},
+  {id: "WESR", hebrewName: "ווישור גלובלטק", name: "ווישור גלובלטק", price: 13.9, changePercent: 3.49, marketCap: 2095415184.0, volume: 139852.0},
+  {id: "VRDS", hebrewName: "ורידיס", name: "ורידיס", price: 44.4, changePercent: -2.31, marketCap: 6821053548.0, volume: 152969.0},
+  {id: "TLSY", hebrewName: "טלסיס", name: "טלסיס", price: 355.0, changePercent: -3.01, marketCap: 3253400340.0, volume: 17587.0},
+  {id: "UNMI", hebrewName: "יוניברסל מוטורס", name: "יוניברסל מוטורס", price: 29.5, changePercent: 0.07, marketCap: 3719520000.0, volume: 16516.0},
+  {id: "LAHAV", hebrewName: "להב", name: "להב", price: 12.3, changePercent: 0.91, marketCap: 3590965000.0, volume: 144497.0},
+  {id: "TDHR", hebrewName: "קבוצת תדהר", name: "קבוצת תדהר", price: 177.5, changePercent: 0.57, marketCap: 8993644550.0, volume: 54418.0},
+  {id: "KSTN", hebrewName: "קיסטון אינפרא", name: "קיסטון אינפרא", price: 22.4, changePercent: 0.85, marketCap: 4832631276.0, volume: 147865.0},
+  {id: "RMON", hebrewName: "רימון", name: "רימון", price: 104.0, changePercent: -4.41, marketCap: 4094435280.0, volume: 83724.0},
+  {id: "SBEN", hebrewName: "שוב אנרגיה", name: "שוב אנרגיה", price: 4.2, changePercent: 0.24, marketCap: 4064715010.0, volume: 206529.0}
 ].map(item => ({
   ...item,
   sector: SECTOR_MAP[item.id] || 'כללי',
@@ -13157,7 +13201,7 @@ const TOUR_STEPS = {
 
   allStocks: {
     icon: '📊',
-    title: 'כל המניות: 125 מניות ת"א 125',
+    title: 'כל המניות: מניות ת"א 125',
     desc: 'כל מניות ת"א 125 במקום אחד, עם בחירה בין ת"א 35 לת"א 90, חיפוש, סינון לפי ענף ומיון לפי מה שחשוב לך.',
     howto: [
       { text: 'לחץ/י על <b>📊 מניות</b> בתפריט התחתון' },
