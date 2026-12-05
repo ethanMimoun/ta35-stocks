@@ -8166,13 +8166,25 @@ const REFRESH_OPEN = 60 * 1000;
 const REFRESH_CLOSED = 5 * 60 * 1000;
 let _refreshTimer = null, _lastFetchAt = 0, _fetchInFlight = null;
 
+// Days the exchange is closed on a weekday (Israel dates). Update once a year
+// from the exchange's calendar (tase.co.il → trading calendar).
+const TASE_HOLIDAYS = {
+  '2026-03-03': 'פורים', '2026-04-01': 'ערב פסח', '2026-04-02': 'פסח', '2026-04-07': 'ערב שביעי של פסח', '2026-04-08': 'שביעי של פסח',
+  '2026-04-21': 'יום הזיכרון', '2026-04-22': 'יום העצמאות', '2026-05-21': 'ערב שבועות', '2026-05-22': 'שבועות', '2026-07-23': 'תשעה באב',
+  '2026-09-11': 'ערב ראש השנה', '2026-09-21': 'יום כיפור', '2026-09-25': 'ערב סוכות', '2026-10-02': 'ערב שמחת תורה', '2026-10-27': 'יום הבחירות',
+  '2027-03-23': 'פורים', '2027-04-21': 'ערב פסח', '2027-04-22': 'פסח', '2027-04-27': 'ערב שביעי של פסח', '2027-04-28': 'שביעי של פסח',
+  '2027-05-11': 'יום הזיכרון', '2027-05-12': 'יום העצמאות', '2027-06-10': 'ערב שבועות', '2027-06-11': 'שבועות', '2027-08-12': 'תשעה באב',
+  '2027-10-01': 'ערב ראש השנה', '2027-10-11': 'יום כיפור', '2027-10-15': 'ערב סוכות', '2027-10-22': 'ערב שמחת תורה'
+};
 // Tel Aviv exchange hours (Israel time): Mon-Fri 10:00-17:35, Friday until 13:50
 function taseClock(d) {
   const il = new Date((d || new Date()).toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' }));
   const day = il.getDay(), mins = il.getHours() * 60 + il.getMinutes();
-  const tradingDay = day >= 1 && day <= 5;
+  const key = `${il.getFullYear()}-${String(il.getMonth() + 1).padStart(2, '0')}-${String(il.getDate()).padStart(2, '0')}`;
+  const holiday = TASE_HOLIDAYS[key] || '';
+  const tradingDay = day >= 1 && day <= 5 && !holiday;
   const close = day === 5 ? 13 * 60 + 50 : 17 * 60 + 35;
-  return { il, day, mins, open: tradingDay && mins >= 600 && mins < close, pre: tradingDay && mins >= 585 && mins < 600 };
+  return { il, day, mins, close, holiday, tradingDay, open: tradingDay && mins >= 600 && mins < close, pre: tradingDay && mins >= 585 && mins < 600 };
 }
 function scheduleRefresh() {
   clearTimeout(_refreshTimer);
@@ -8220,6 +8232,16 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 auth = firebase.auth();
 db = firebase.firestore();
+
+// Text into HTML. Defined in the first script, so screens drawn at start-up
+// (the home stations) can use them before the later scripts have loaded.
+function escapeHtml(str) {
+  if (str == null) return '';
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function escapeAttr(str) {
+  return escapeHtml(str);
+}
 
 // #admin in the address opens the admin page once signed in. Remembered now:
 // the app's own navigation rewrites the address soon after load.
@@ -11187,16 +11209,19 @@ function renderAvatarHTML(profile) {
 async function loadDiscussionCount(stockId) {
   if (!db) return;
   try {
-    // Single where clause to avoid needing composite index
-    const snapshot = await db.collection('stock_posts')
-      .where('stockId', '==', stockId)
-      .get();
-    // Filter hidden posts client-side
-    let count = 0;
-    snapshot.forEach(doc => {
-      const data = doc.data();
-      if (!data.hidden) count++;
-    });
+    // Counted, not read: all posts minus hidden ones (two equality filters
+    // need no extra index). Reading every post only if counting fails.
+    const [all, hidden] = await Promise.all([
+      fsCount('stock_posts', [['stockId', '==', stockId]]),
+      fsCount('stock_posts', [['stockId', '==', stockId], ['hidden', '==', true]])
+    ]);
+    let count;
+    if (all != null && hidden != null) count = all - hidden;
+    else {
+      const snapshot = await db.collection('stock_posts').where('stockId', '==', stockId).get();
+      count = 0;
+      snapshot.forEach(doc => { if (!doc.data().hidden) count++; });
+    }
     const badge = document.getElementById('sp-discuss-count-' + stockId);
     if (badge) badge.textContent = count > 0 ? `(${count})` : '';
   } catch(e) {
@@ -13952,91 +13977,38 @@ document.addEventListener('click', (e) => {
 // ===== GLOBAL MARKET TICKER =====
 
 // Israeli market 2026: Mon-Fri, 10:00-17:35 (Fri: 10:00-13:50)
-// Pre-market: 09:45-10:00, Closing: 17:15-17:35
-// Closed: Saturday & Sunday
+// Pre-market: 09:45-10:00. Closed Saturday, Sunday and exchange holidays
+// (TASE_HOLIDAYS, next to taseClock).
 function updateMarketStatus() {
   const bar = document.getElementById('market-status-bar');
   if (!bar) return;
-  
-  const now = new Date();
-  const ilNow = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' }));
-  const day = ilNow.getDay(); // 0=Sun, 6=Sat
-  const hours = ilNow.getHours();
-  const minutes = ilNow.getMinutes();
-  const timeInMinutes = hours * 60 + minutes;
-  
-  const preOpen = 9 * 60 + 45;    // 09:45
-  const openTime = 10 * 60;        // 10:00
-  const closeRegular = 17 * 60 + 35; // 17:35
-  const closeFriday = 13 * 60 + 50;  // 13:50
-  
-  const isTradingDay = day >= 1 && day <= 5; // Mon-Fri
-  const isFriday = day === 5;
-  const closeTime = isFriday ? closeFriday : closeRegular;
-  
-  const isPreMarket = isTradingDay && timeInMinutes >= preOpen && timeInMinutes < openTime;
-  const isOpen = isTradingDay && timeInMinutes >= openTime && timeInMinutes < closeTime;
-  
-  let statusHtml = '';
-  
-  if (isOpen) {
-    const minsLeft = closeTime - timeInMinutes;
-    const h = Math.floor(minsLeft / 60);
-    const m = minsLeft % 60;
-    const timeStr = h > 0 ? `${h} שע׳ ${m} דק׳` : `${m} דק׳`;
-    const fridayNote = isFriday ? ' (מקוצר)' : '';
-    statusHtml = `
-      <span style="width:6px;height:6px;border-radius:50%;background:#10b981;flex-shrink:0;animation:pulse 2s infinite"></span>
-      <span style="font-size:10px;font-weight:600;color:#10b981">השוק פתוח${fridayNote}</span>
+  const c = taseClock();
+  const dot = color => `<span style="width:6px;height:6px;border-radius:50%;background:${color};flex-shrink:0${color === '#ef4444' ? '' : ';animation:pulse 2s infinite'}"></span>`;
+  const line = (color, label, note) => `${dot(color)}
+      <span style="font-size:10px;font-weight:600;color:${color}">${label}</span>
       <span style="font-size:10px;color:var(--text-tertiary)">·</span>
-      <span style="font-size:10px;font-weight:600;font-family:var(--font-mono);color:var(--text-secondary)">נסגר בעוד ${timeStr}</span>
-    `;
-  } else if (isPreMarket) {
-    const minsUntil = openTime - timeInMinutes;
-    statusHtml = `
-      <span style="width:6px;height:6px;border-radius:50%;background:#f59e0b;flex-shrink:0;animation:pulse 2s infinite"></span>
-      <span style="font-size:10px;font-weight:600;color:#f59e0b">טרום פתיחה</span>
-      <span style="font-size:10px;color:var(--text-tertiary)">·</span>
-      <span style="font-size:10px;font-weight:600;font-family:var(--font-mono);color:var(--text-secondary)">נפתח בעוד ${minsUntil} דק׳</span>
-    `;
-  } else {
-    // Closed — calculate next open
-    const dayNames = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
-    let daysUntil = 0;
-    
-    if (isTradingDay && timeInMinutes >= closeTime) {
-      // After close — next trading day
-      daysUntil = isFriday ? 2 : 1; // Fri→Mon (skip Sat+Sun), else tomorrow
-    } else if (day === 6) {
-      daysUntil = 2; // Sat→Mon
-    } else if (day === 0) {
-      daysUntil = 1; // Sun→Mon
-    } else if (isTradingDay && timeInMinutes < preOpen) {
-      daysUntil = 0; // Before pre-market today
-    }
-    
-    let nextOpenStr = '';
-    if (daysUntil === 0) {
-      const minsUntil = preOpen - timeInMinutes;
-      const h = Math.floor(minsUntil / 60);
-      const m = minsUntil % 60;
-      nextOpenStr = h > 0 ? `טרום פתיחה בעוד ${h} שע׳ ${m} דק׳` : `טרום פתיחה בעוד ${m} דק׳`;
-    } else if (daysUntil === 1) {
-      nextOpenStr = 'נפתח מחר ב-10:00';
-    } else {
-      const nextDayIdx = (day + daysUntil) % 7;
-      nextOpenStr = `נפתח יום ${dayNames[nextDayIdx]} ב-10:00`;
-    }
-    
-    statusHtml = `
-      <span style="width:6px;height:6px;border-radius:50%;background:#ef4444;flex-shrink:0"></span>
-      <span style="font-size:10px;font-weight:600;color:#ef4444">השוק סגור</span>
-      <span style="font-size:10px;color:var(--text-tertiary)">·</span>
-      <span style="font-size:10px;font-weight:500;color:var(--text-secondary)">${nextOpenStr}</span>
-    `;
+      <span style="font-size:10px;font-weight:600;font-family:var(--font-mono);color:var(--text-secondary)">${note}</span>`;
+  const dur = mins => { const h = Math.floor(mins / 60), m = mins % 60; return h > 0 ? `${h} שע׳ ${m} דק׳` : `${m} דק׳`; };
+
+  if (c.open) {
+    bar.innerHTML = line('#10b981', 'השוק פתוח' + (c.day === 5 ? ' (מקוצר)' : ''), `נסגר בעוד ${dur(c.close - c.mins)}`);
+    return;
   }
-  
-  bar.innerHTML = statusHtml;
+  if (c.pre) {
+    bar.innerHTML = line('#f59e0b', 'טרום פתיחה', `נפתח בעוד ${600 - c.mins} דק׳`);
+    return;
+  }
+  // Closed: the next trading day, skipping weekends and holidays
+  const dayNames = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+  let note;
+  if (c.tradingDay && c.mins < 585) note = `טרום פתיחה בעוד ${dur(585 - c.mins)}`;
+  else {
+    let n = 1;
+    while (n < 15 && !taseClock(new Date(Date.now() + n * 864e5)).tradingDay) n++;
+    note = n === 1 ? 'נפתח מחר ב-10:00' : `נפתח ביום ${dayNames[(c.day + n) % 7]} ב-10:00`;
+  }
+  const label = c.holiday ? `השוק סגור · ${c.holiday}` : 'השוק סגור';
+  bar.innerHTML = line('#ef4444', label, note).replace('font-weight:600;font-family:var(--font-mono)', 'font-weight:500');
 }
 
 // Update every 30 seconds
@@ -18655,8 +18627,8 @@ function checkMarketAlerts() {
   const minutes = ilNow.getMinutes();
   const timeKey = `${ilNow.getFullYear()}-${ilNow.getMonth()}-${ilNow.getDate()}`;
   
-  const isTradingDay = day >= 1 && day <= 5;
-  if (!isTradingDay) return;
+  // No open/close notifications on weekends and exchange holidays
+  if (!taseClock().tradingDay) return;
   
   const isFriday = day === 5;
   
@@ -22461,13 +22433,6 @@ function processPostContent(text) {
 }
 
 // HTML escape helpers (assume external escapeHtml might exist; define safe versions)
-function escapeHtml(str) {
-  if (str == null) return '';
-  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
-function escapeAttr(str) {
-  return escapeHtml(str);
-}
 
 function formatPostTime(ts) {
   if (!ts) return 'עכשיו';
