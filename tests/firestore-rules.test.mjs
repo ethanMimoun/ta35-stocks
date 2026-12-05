@@ -108,5 +108,81 @@ await t('ph del new', no(A.doc('price_history/new').delete()));
 await t('exit own', ok(A.doc('exitTerminal/alice').set({x:1})));
 await t('exit other', no(A.doc('exitTerminal/bob').get()));
 await t('unknown coll', no(A.collection('random').add({x:1})));
+// ---- admins, traffic stats, the price-sample lock ----
+{
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const today = fmt.format(new Date()), slotNow = Math.floor(Date.now() / 3600000);
+  await env.withSecurityRulesDisabled(async c => {
+    const d = c.firestore();
+    await d.doc('admins/carol').set({ role: 'owner' });
+    await d.doc('stats/' + today + '_1').set({ d: today, k: { uv: 3 } });
+    await d.doc('stats_devices/oldbrowser123456').set({ first: '2026-11-01', last: today, days: 3, src: 'campus', dev: 'ios', pwa: false });
+    await d.doc('meta/price_history').set({ slot: slotNow - 1, at: new Date() });
+  });
+  const C = env.authenticatedContext('carol').firestore();
+  await t('admin reads own admin doc', ok(C.doc('admins/carol').get()));
+  await t('others cannot read admin doc', no(A.doc('admins/carol').get()));
+  await t('no one makes themselves admin', no(A.doc('admins/alice').set({ role: 'owner' })));
+  // stats counters: anyone writes, admins read
+  const S = 'stats/' + today + '_2';
+  await t('anon stats write', ok(anon.doc(S).set({ d: today, k: { uv: FV.increment(1), ses: FV.increment(1) }, pv: { market: FV.increment(2) }, hr: { '13': FV.increment(1) } }, { merge: true })));
+  await t('anon stats add more', ok(anon.doc(S).set({ d: today, ctl: { click_home_card: FV.increment(1) } }, { merge: true })));
+  await t('signed-in stats write', ok(A.doc(S).set({ d: today, k: { au: FV.increment(1) } }, { merge: true })));
+  await t('stats d must match id', no(anon.doc(S).set({ d: '2026-01-01' }, { merge: true })));
+  await t('stats old day', no(anon.doc('stats/2025-01-01_2').set({ d: '2025-01-01', k: { uv: 1 } })));
+  await t('stats bad id', no(anon.doc('stats/' + today + '_x').set({ d: today })));
+  await t('stats unknown group', no(anon.doc(S).set({ d: today, evil: { a: 1 } }, { merge: true })));
+  const big = {}; for (let i = 0; i < 81; i++) big['p' + i] = 1;
+  await t('stats map too big', no(anon.doc('stats/' + today + '_3').set({ d: today, pv: big })));
+  await t('stats no delete', no(C.doc(S).delete()));
+  await t('anon cannot read stats', no(anon.doc(S).get()));
+  await t('user cannot read stats', no(A.doc(S).get()));
+  await t('admin reads stats', ok(C.collection('stats').where('d', '>=', '2026-11-01').get()));
+  // device records
+  const dev = { first: today, last: today, days: 1, src: 'campus', dev: 'android', pwa: false };
+  await t('anon device create', ok(anon.doc('stats_devices/newbrowser123456').set(dev)));
+  await t('device bad id', no(anon.doc('stats_devices/NOPE').set(dev)));
+  await t('device create days 5', no(anon.doc('stats_devices/fakebrowser12345').set({ ...dev, days: 5 })));
+  await t('device extra key', no(anon.doc('stats_devices/fakebrowser12346').set({ ...dev, name: 'x' })));
+  await t('anon device acct', no(anon.doc('stats_devices/fakebrowser12347').set({ ...dev, acct: true })));
+  await t('device next day', ok(anon.doc('stats_devices/oldbrowser123456').set({ last: today, days: FV.increment(1), pwa: true }, { merge: true })));
+  await t('device days jump', no(anon.doc('stats_devices/oldbrowser123456').set({ days: 9 }, { merge: true })));
+  await t('device src change', no(anon.doc('stats_devices/oldbrowser123456').set({ src: 'spam' }, { merge: true })));
+  await t('signed-in device acct', ok(A.doc('stats_devices/oldbrowser123456').set({ acct: true }, { merge: true })));
+  await t('anon device acct flip', no(anon.doc('stats_devices/oldbrowser123456').set({ acct: false }, { merge: true })));
+  await t('user cannot read devices', no(A.collection('stats_devices').get()));
+  await t('admin reads devices', ok(C.collection('stats_devices').where('last', '>=', today).get()));
+  // price-sample lock and fixed sample ids
+  const L = 'meta/price_history';
+  await t('lock read', ok(A.doc(L).get()));
+  await t('lock anon', no(anon.doc(L).set({ slot: slotNow, at: FV.serverTimestamp() })));
+  await t('lock future slot', no(A.doc(L).set({ slot: slotNow + 5, at: FV.serverTimestamp() })));
+  await t('lock client time', no(A.doc(L).set({ slot: slotNow, at: new Date() })));
+  await t('lock take hour', ok(A.doc(L).set({ slot: slotNow, at: FV.serverTimestamp() })));
+  await t('lock same hour again', no(B.doc(L).set({ slot: slotNow, at: FV.serverTimestamp() })));
+  await t('lock backwards', no(B.doc(L).set({ slot: slotNow - 3, at: FV.serverTimestamp() })));
+  await t('ph hourly sample', ok(A.doc('price_history/TEVA_' + slotNow).set({ stockId: 'TEVA', price: 1, timestamp: Date.now() })));
+  await t('ph same hour twice', no(B.doc('price_history/TEVA_' + slotNow).set({ stockId: 'TEVA', price: 2, timestamp: Date.now() })));
+  // counting through the REST API, as the app does (fsCount)
+  const jwt = uid => { const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'); const now = Math.floor(Date.now() / 1000);
+    return b({ alg: 'none', typ: 'JWT' }) + '.' + b({ iss: 'https://securetoken.google.com/demo-ta35', aud: 'demo-ta35', auth_time: now, user_id: uid, sub: uid, iat: now, exp: now + 3600, firebase: { sign_in_provider: 'password' } }) + '.'; };
+  const count = async (uid, parent, collectionId, where) => {
+    const body = { structuredAggregationQuery: { structuredQuery: { from: [{ collectionId }], ...(where ? { where } : {}) }, aggregations: [{ alias: 'n', count: {} }] } };
+    const r = await fetch('http://127.0.0.1:8181/v1/projects/demo-ta35/databases/(default)/documents' + parent + ':runAggregationQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt(uid) }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const out = await r.json(); return Number(out.find(x => x.result).result.aggregateFields.n.integerValue);
+  };
+  await env.withSecurityRulesDisabled(async c => {
+    const d = c.firestore();
+    for (const [u, r] of [['u1', 12.5], ['u2', 3], ['u3', -2], ['alice', 1]]) await d.doc('leaderboard_s2/' + u).set({ userId: u, returnPercent: r });
+  });
+  const gt = v => ({ fieldFilter: { field: { fieldPath: 'returnPercent' }, op: 'GREATER_THAN', value: { doubleValue: v } } });
+  await t('count board (user)', count('alice', '', 'leaderboard_s2').then(n => { if (n !== 4) throw new Error('got ' + n); }));
+  await t('count above me (user)', count('alice', '', 'leaderboard_s2', gt(1)).then(n => { if (n !== 2) throw new Error('got ' + n); }));
+  await t('count followers (user)', count('alice', '/users/bob', 'followers'));
+  await t('count devices (admin)', count('carol', '', 'stats_devices', { fieldFilter: { field: { fieldPath: 'last' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: today } } }).then(n => { if (n !== 2) throw new Error('got ' + n); }));
+  await t('count devices (user refused)', count('alice', '', 'stats_devices').then(() => { throw new Error('allowed'); }, e => { if (!/403/.test(e.message)) throw e; }));
+  await t('count users (admin)', count('carol', '', 'users'));
+}
 console.log(`passed ${pass}, failed ${fail}`);
 await env.cleanup(); process.exit(fail?1:0);

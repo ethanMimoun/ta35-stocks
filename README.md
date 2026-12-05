@@ -107,6 +107,16 @@ cd ta35-stocks
 
 ---
 
+## 📊 דף מנהלים ותנועה
+
+האפליקציה סופרת שימוש באופן אנונימי (ביקורים, מסכים, מקור הגעה, סוג מכשיר, משפך החסות, Trader Academy).
+דף המנהלים נפתח מההגדרות או בכתובת `#admin`, ורק למשתמש שיש לו מסמך `admins/{uid}` ב-Firestore.
+
+כדי להפוך חשבון למנהל: Firebase Console ← Firestore ← Start collection בשם `admins`,
+Document ID = ה-UID של החשבון (מופיע בדף `#admin` למי שאינו מנהל), שדה `role` = `owner`.
+
+קישור לקמפיין: `?src=campus` בסוף כתובת האתר. בדף המנהלים יש מחולל קישורים וקודי QR.
+
 ## 🔒 אבטחה
 
 - **חוקי Firestore** נמצאים ב-`firestore.rules`. כדי לפרסם: Firebase Console → Firestore → Rules, להדביק ולפרסם (או `firebase deploy --only firestore:rules`).
