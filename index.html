@@ -7057,7 +7057,7 @@ setTimeout(() => {
       </div>
       <div style="width:1px;background:rgba(255,255,255,0.06)"></div>
       <div style="text-align:center;flex:1">
-        <div style="font-size:16px;font-weight:700;font-family:var(--font-mono);color:#6ef0be">35</div>
+        <div style="font-size:16px;font-weight:700;font-family:var(--font-mono);color:#6ef0be">125</div>
         <div style="font-size:8px;color:rgba(255,255,255,0.25);text-transform:uppercase;letter-spacing:0.08em;margin-top:2px">מניות</div>
       </div>
       <div style="width:1px;background:rgba(255,255,255,0.06)"></div>
@@ -7370,6 +7370,7 @@ setTimeout(() => {
     <label class="mk-search"><span class="sr-only">חיפוש מניה</span>
       <input type="search" id="mk-search" placeholder="חפש מניה לפי שם או טיקר" autocomplete="off" oninput="renderMarketRows()">
     </label>
+    <div class="mk-ixf" id="mk-ixf" role="group" aria-label="מדד"></div>
     <div class="pf-tabs mk-tabs" id="mk-tabs" role="tablist"></div>
     <div class="mk-sectors" id="mk-sectors" hidden></div>
     <div class="mk-rows" id="mk-rows"></div>
@@ -7489,6 +7490,9 @@ setTimeout(() => {
           <option value="בנייה ותשתיות">בנייה ותשתיות</option>
           <option value="תקשורת">תקשורת</option>
           <option value="כימיה וחומרים">כימיה וחומרים</option>
+          <option value="תיירות ותעופה">תיירות ותעופה</option>
+          <option value="אופנה וצריכה">אופנה וצריכה</option>
+          <option value="שירותים">שירותים</option>
         </select>
       </div>
       
@@ -7807,8 +7811,39 @@ const SECTOR_MAP = {
   'NWMD':'אנרגיה ותשתיות','NICE':'טכנולוגיה ותוכנה','NXSN':'טכנולוגיה ותוכנה',
   'AZRG':'נדל"ן','FTAL':'נדל"ן','CAMT':'טכנולוגיה וחצאים',
   'SAE':'קמעונאות','STRS':'מזון ומשקאות','SPEN':'בנייה ותשתיות',
-  'ARYT':'תעשייה','ASHO':'אנרגיה ותשתיות','IMCO':'תעשייה',
-  'ARDM':'תעשייה','RSEL':'טכנולוגיה וחצאים'
+  'ARYT':'תעשייה ביטחונית','ASHO':'תעשייה ביטחונית','IMCO':'תעשייה',
+  'ARDM':'תעשייה','RSEL':'טכנולוגיה וחצאים',
+  // ת"א 90
+  'MGOR':'נדל"ן','DORL':'אנרגיה ותשתיות','TASE':'ביטוח ופיננסים',
+  'ENRG':'אנרגיה ותשתיות','ELAL':'תיירות ותעופה','MTRX':'טכנולוגיה ותוכנה',
+  'SKBN':'בנייה ותשתיות','FIBIH':'בנקאות','MTAV':'ביטוח ופיננסים',
+  'PAZ':'אנרגיה ותשתיות','ELTR':'בנייה ותשתיות','ISRO':'תיירות ותעופה',
+  'GVYM':'נדל"ן','AFPR':'נדל"ן','MSKE':'אנרגיה ותשתיות',
+  'BSEN':'תעשייה ביטחונית','PTNR':'תקשורת','FORTY':'טכנולוגיה ותוכנה',
+  'NYAX':'טכנולוגיה ותוכנה','ALHE':'נדל"ן','ARPT':'נדל"ן',
+  'CEL':'תקשורת','ISRA':'אנרגיה ותשתיות','ORL':'אנרגיה ותשתיות',
+  'RATI':'אנרגיה ותשתיות','HLAN':'טכנולוגיה ותוכנה','ILCO':'כימיה וחומרים',
+  'ONE':'טכנולוגיה ותוכנה','DELG':'אופנה וצריכה','TRPZ':'כימיה וחומרים',
+  'NOFR':'אנרגיה ותשתיות','ASHG':'בנייה ותשתיות','IBI':'ביטוח ופיננסים',
+  'MAXO':'קמעונאות','GNRS':'ביטוח ופיננסים','ISCN':'נדל"ן',
+  'AURA':'נדל"ן','YHNF':'קמעונאות','RMLI':'קמעונאות',
+  'AYAL':'ביטוח ופיננסים','LAPD':'אנרגיה ותשתיות','RIT1':'נדל"ן',
+  'FOX':'אופנה וצריכה','INRM':'בנייה ותשתיות','IES':'ביטוח ופיננסים',
+  'IDIN':'ביטוח ופיננסים','DNYA':'בנייה ותשתיות','EQTL':'אנרגיה ותשתיות',
+  'BLSR':'נדל"ן','AFHL':'בנייה ותשתיות','MISH':'ביטוח ופיננסים',
+  'SCOP':'תעשייה','ISRS':'נדל"ן','ISCD':'ביטוח ופיננסים',
+  'MRIN':'ביטוח ופיננסים','AZRM':'בנייה ותשתיות','KEN':'אנרגיה ותשתיות',
+  'ARGO':'נדל"ן','VILR':'נדל"ן','ISHI':'תעשייה ביטחונית',
+  'PRTC':'טכנולוגיה וחצאים','DLTI':'אופנה וצריכה','SMT':'נדל"ן',
+  'PRSK':'בנייה ותשתיות','ELCO':'בנייה ותשתיות','TMRP':'אנרגיה ותשתיות',
+  'DANE':'שירותים','AMRM':'בנייה ותשתיות','ARIN':'נדל"ן',
+  'AFRE':'בנייה ותשתיות','NTML':'מזון ומשקאות','MDTR':'שירותים',
+  'CRSM':'קמעונאות','LUZN':'בנייה ותשתיות','SLARL':'נדל"ן',
+  'DUNI':'בנייה ותשתיות','TDRN':'תעשייה','DLEA':'קמעונאות',
+  'QLTU':'טכנולוגיה וחצאים','ISTA':'תיירות ותעופה','NAWI':'ביטוח ופיננסים',
+  'ACKR':'בנייה ותשתיות','ILDC':'נדל"ן','PLSN':'תעשייה',
+  'MNIF':'ביטוח ופיננסים','FBRT':'תעשייה ביטחונית','MNRV':'בנייה ותשתיות',
+  'GCT':'נדל"ן','JBNK':'בנקאות'
 };
 
 const DESCRIPTION_MAP = {
@@ -7847,9 +7882,99 @@ const DESCRIPTION_MAP = {
   'SAE':'רשת סופרמרקטים מובילה, מציעה מגוון רחב של מוצרי מזון ומוצרי צריכה',
   'STRS':'קבוצת מזון בינלאומית, מייצרת ומשווקת מוצרי מזון, משקאות וקפה',
   'SPEN':'חברת בנייה ותשתיות, פועלת בפרויקטי תשתית, דיור ובנייה ציבורית',
-  'ARYT':'חברת תעשייה, מייצרת וממסחרת מוצרי פלסטיק, אריזות ומוצרי צריכה',
-  'ASHO':'חברת זיקוק נפט ופטרוכימיה, מפעילה בית זיקוק באשקלון',
-  'IMCO':'חברת תעשייה, מייצרת מוצרי מתכת, ציוד תעשייתי ומערכות'
+  'ARYT':'מפתחת ומייצרת מרעומים ומערכות אלקטרוניות לתעשייה הביטחונית',
+  'ASHO':'מייצרת מכלולים וחלקים מדויקים לתעשיית התעופה והביטחון',
+  'IMCO':'חברת תעשייה, מייצרת מוצרי מתכת, ציוד תעשייתי ומערכות',
+  // ת"א 90
+  'MGOR':'מפתחת ומשכירה מרכזי מסחר ולוגיסטיקה בישראל',
+  'DORL':'מקימה ומפעילה מתקנים סולאריים ואגירת אנרגיה בישראל ובעולם',
+  'TASE':'מפעילת הבורסה בתל אביב: מסחר, סליקה ונתוני שוק',
+  'ENRG':'יזמית אנרגיה מתחדשת: שמש ורוח בישראל, ארה"ב ופולין',
+  'ELAL':'חברת התעופה הלאומית של ישראל',
+  'MTRX':'קבוצת שירותי מחשוב, תוכנה ואינטגרציה',
+  'SKBN':'חברת בנייה, תשתיות ונדל"ן בישראל ובעולם',
+  'FIBIH':'חברת אחזקות שמחזיקה בשליטה בבנק הבינלאומי',
+  'MTAV':'בית השקעות: גמל, פנסיה, קרנות נאמנות וקרנות סל',
+  'PAZ':'רשת תחנות דלק, חנויות נוחות וקמעונאות מזון',
+  'ELTR':'קבוצת קבלנות, מערכות אלקטרו-מכניות ותשתיות',
+  'ISRO':'רשת בתי מלון בישראל',
+  'GVYM':'מפתחת ומשכירה פארקי הייטק ומשרדים',
+  'AFPR':'נדל"ן מניב: משרדים, מסחר ודיור להשכרה בישראל ובאירופה',
+  'MSKE':'מפתחת ומפעילה תחנות כוח ומתקני אנרגיה מתחדשת',
+  'BSEN':'מייצרת חלקים ומכלולים למנועי מטוסים',
+  'PTNR':'חברת תקשורת: סלולר, אינטרנט סיבים וטלוויזיה',
+  'FORTY':'קבוצת חברות תוכנה ושירותי מחשוב',
+  'NYAX':'מערכות תשלום ללא מגע למכונות אוטומטיות ולקמעונאות',
+  'ALHE':'חברת השקעות בנדל"ן מניב ובאנרגיה מתחדשת',
+  'ARPT':'מפתחת ומשכירה פארקי תעסוקה ומשרדים',
+  'CEL':'חברת תקשורת: סלולר, אינטרנט וטלוויזיה',
+  'ISRA':'שותפות גז טבעי, בעלת זכויות במאגר תמר',
+  'ORL':'בתי הזיקוק במפרץ חיפה: דלקים ופטרוכימיה',
+  'RATI':'שותפות גז טבעי, בעלת זכויות במאגר לוויתן',
+  'HLAN':'תוכנות שכר, משאבי אנוש ושירותי מחשוב',
+  'ILCO':'חברת אחזקות, בעלת השליטה ב-ICL',
+  'ONE':'שירותי תוכנה, תשתיות מחשוב ואינטגרציה',
+  'DELG':'מעצבת ומייצרת הלבשה תחתונה וביגוד למותגים בעולם',
+  'TRPZ':'מפתחת ומייצרת תמציות טעם וריח',
+  'NOFR':'יזמית מתקנים סולאריים ואגירת אנרגיה',
+  'ASHG':'קבלנות, ייזום נדל"ן ותשתיות',
+  'IBI':'בית השקעות: ניהול נכסים, ברוקראז\' וחיתום',
+  'MAXO':'רשת חנויות לבית ולמוצרי צריכה במחירים נמוכים',
+  'GNRS':'קרן השקעות בתשתיות',
+  'ISCN':'ייזום ובנייה של פרויקטי מגורים ומשרדים',
+  'AURA':'ייזום פרויקטים של התחדשות עירונית',
+  'YHNF':'רשת סופרמרקטים',
+  'RMLI':'רשת סופרמרקטים, וגם תקשורת סלולרית',
+  'AYAL':'חברת ביטוח: חיים, בריאות ורכוש',
+  'LAPD':'חברת אחזקות בתחומי חיפושי נפט, אנרגיה ותשתיות',
+  'RIT1':'קרן ריט: נכסים מניבים להשכרה',
+  'FOX':'רשתות אופנה ולייף סטייל',
+  'INRM':'מוצרי בנייה וגמר',
+  'IES':'חברת אחזקות והשקעות',
+  'IDIN':'חברת ביטוח ישיר: רכב, דירה וחיים',
+  'DNYA':'חברת בנייה וקבלנות ביצוע',
+  'EQTL':'חברת אחזקות בנדל"ן ובחיפושי נפט וגז',
+  'BLSR':'נדל"ן מניב: מרכזי מסחר ומשרדים',
+  'AFHL':'מערכות חשמל, בקרה ותשתיות',
+  'MISH':'חברת אחזקות והשקעות',
+  'SCOP':'שיווק והפצה של מתכות ומוצרי פלדה',
+  'ISRS':'נדל"ן מניב: משרדים, מסחר ותעשייה',
+  'ISCD':'חברת כרטיסי אשראי ותשלומים',
+  'MRIN':'בית השקעות: קרנות, גמל ופנסיה',
+  'AZRM':'ייזום ובנייה של פרויקטי מגורים',
+  'KEN':'חברת אחזקות, בעלת השליטה ב-OPC',
+  'ARGO':'דיור להשכרה בגרמניה',
+  'VILR':'נדל"ן מניב וייזום',
+  'ISHI':'בונה ומתקנת כלי שיט, גם לצי ולביטחון',
+  'PRTC':'חברת אחזקות בתחום מוליכים למחצה, בעלת שליטה בקמטק',
+  'DLTI':'רשתות אופנה והלבשה בישראל',
+  'SMT':'נדל"ן מניב בישראל ובגרמניה',
+  'PRSK':'ייזום ובנייה של פרויקטי מגורים',
+  'ELCO':'חברת אחזקות: מוצרי צריכה, תשתיות ונדל"ן',
+  'TMRP':'בעלת זכויות במאגר הגז תמר',
+  'DANE':'שירותי סיעוד ורווחה',
+  'AMRM':'ייזום ובנייה של פרויקטי מגורים',
+  'ARIN':'נדל"ן מניב והתחדשות עירונית',
+  'AFRE':'ייזום ובנייה של פרויקטי מגורים',
+  'NTML':'יבוא, ייצור ושיווק מוצרי מזון',
+  'MDTR':'דיור מוגן לגיל השלישי',
+  'CRSM':'יבוא ושיווק רכב',
+  'LUZN':'ייזום נדל"ן, בנייה ואנרגיה',
+  'SLARL':'קרן ריט: נכסים מניבים להשכרה',
+  'DUNI':'חברת בנייה וייזום',
+  'TDRN':'מזגנים, מוצרי חשמל ואנרגיה סולארית',
+  'DLEA':'יבוא ושיווק רכב',
+  'QLTU':'מערכות בדיקה לאמינות של שבבים',
+  'ISTA':'סוכנות נסיעות ותיירות',
+  'NAWI':'מימון ואשראי לעסקים ולמשקי בית',
+  'ACKR':'מוצרי בטון ופיתוח',
+  'ILDC':'ייזום נדל"ן, מגורים ומלונאות',
+  'PLSN':'מוצרי פלסטיק לחקלאות ולתשתיות',
+  'MNIF':'אשראי חוץ-בנקאי לעסקים ולנדל"ן',
+  'FBRT':'מוצרי מיגון ושריון אישי',
+  'MNRV':'חברת בנייה וקבלנות ביצוע',
+  'GCT':'נדל"ן מניב: מרכזי מסחר בעולם (לשעבר גזית גלוב)',
+  'JBNK':'בנק למשכנתאות ולחיסכון'
 };
 
 const WEBSITE_MAP = {
@@ -7871,6 +7996,31 @@ const WEBSITE_MAP = {
   'ARYT':'https://www.arit-ind.com','ASHO':'https://www.oci.nl',
   'IMCO':'https://www.imco.co.il'
 };
+
+// Index membership. The sheet holds the TA-35, the 90 shares after them
+// (TA-90; together the TA-125) and a few smaller shares that portfolios
+// may still hold. The TA-90 list follows market cap and is refreshed
+// in the sheet when the exchange updates its indices.
+const TA35_IDS = new Set([
+  'OPCE','ORA','ICL','ESLT','AMOT','ENLT','BEZQ','BIG','FIBI','DSCT','DLEKG','DIMRI',
+  'PHOE','HARL','TSEM','TEVA','CLIS','LUMI','MVNE','MGDL','MZTF','MLSR','MMHD','NVPT',
+  'NVMI','NWMD','NICE','NXSN','AZRG','POLI','FTAL','CAMT','SAE','STRS','SPEN'
+]);
+const TA90_IDS = new Set([
+  'MGOR','DORL','TASE','ENRG','ELAL','MTRX','SKBN','FIBIH','MTAV','PAZ','ELTR','ISRO',
+  'GVYM','AFPR','MSKE','BSEN','PTNR','FORTY','NYAX','ALHE','ARPT','CEL','ISRA','ORL',
+  'RATI','HLAN','ILCO','ONE','DELG','TRPZ','NOFR','ASHG','IBI','MAXO','GNRS','ISCN',
+  'AURA','YHNF','RMLI','AYAL','LAPD','RIT1','FOX','INRM','IES','IDIN','DNYA','EQTL',
+  'BLSR','AFHL','MISH','SCOP','ISRS','ISCD','MRIN','AZRM','KEN','ARGO','VILR','ISHI',
+  'PRTC','DLTI','SMT','PRSK','ELCO','TMRP','DANE','AMRM','ARIN','AFRE','NTML','MDTR',
+  'CRSM','LUZN','SLARL','DUNI','TDRN','DLEA','QLTU','ISTA','NAWI','ACKR','ILDC','PLSN',
+  'MNIF','FBRT','MNRV','GCT','JBNK','ASHO'
+]);
+function stockIndexName(id) { return TA35_IDS.has(id) ? 'ת"א 35' : TA90_IDS.has(id) ? 'ת"א 90' : ''; }
+function stockDescription(id) {
+  const ix = stockIndexName(id);
+  return DESCRIPTION_MAP[id] || (ix ? `חברה ציבורית במדד ${ix}` : 'חברה ציבורית בבורסת תל אביב');
+}
 
 const companies = [
   {id: "OPCE", hebrewName: "או.פי.סי אנרגיה", name: "או.פי.סי אנרגיה", price: 114.1, changePercent: 0.71, marketCap: 35405579430.0, volume: 69408.0},
@@ -7912,11 +8062,101 @@ const companies = [
   {id: "ASHO", hebrewName: "עשות אשקלון", name: "עשות אשקלון", price: 105.1, changePercent: 1.53, marketCap: 2663446302.0, volume: 2502.0},
   {id: "IMCO", hebrewName: "אימקו", name: "אימקו", price: 74.3, changePercent: -3.88, marketCap: 371839257.0, volume: 3376.0},
   {id: "ARDM", hebrewName: "אירודרום", name: "אירודרום", price: 2.7, changePercent: 15.56, marketCap: 326478600.0, volume: 7560915.0},
-  {id: "RSEL", hebrewName: "ר.ס.ל. אלקטרוניקה", name: "ר.ס.ל. אלקטרוניקה", price: 17.6, changePercent: 2.33, marketCap: 177754085.0, volume: 7425.0}
+  {id: "RSEL", hebrewName: "ר.ס.ל. אלקטרוניקה", name: "ר.ס.ל. אלקטרוניקה", price: 17.6, changePercent: 2.33, marketCap: 177754085.0, volume: 7425.0},
+  {id: "MGOR", hebrewName: "מגה אור", name: "מגה אור", price: 495.1, changePercent: -0.08, marketCap: 18888451178.0, volume: 33982.0},
+  {id: "DORL", hebrewName: "דוראל אנרגיה", name: "דוראל אנרגיה", price: 68.5, changePercent: 1.32, marketCap: 15453876061.0, volume: 788994.0},
+  {id: "TASE", hebrewName: "הבורסה לניירות ערך", name: "הבורסה לניירות ערך", price: 143.5, changePercent: 0.0, marketCap: 13304971295.0, volume: 207276.0},
+  {id: "ENRG", hebrewName: "אנרג'יקס", name: "אנרג'יקס", price: 20.6, changePercent: 1.28, marketCap: 12330573471.0, volume: 492431.0},
+  {id: "ELAL", hebrewName: "אל על", name: "אל על", price: 20.6, changePercent: 1.38, marketCap: 12222420419.0, volume: 1123830.0},
+  {id: "MTRX", hebrewName: "מטריקס", name: "מטריקס", price: 123.5, changePercent: 0.49, marketCap: 11431403295.0, volume: 35017.0},
+  {id: "SKBN", hebrewName: "שיכון ובינוי", name: "שיכון ובינוי", price: 18.3, changePercent: -2.03, marketCap: 10666916280.0, volume: 680396.0},
+  {id: "FIBIH", hebrewName: "פיבי החזקות", name: "פיבי החזקות", price: 278.5, changePercent: 0.14, marketCap: 9873560240.0, volume: 35743.0},
+  {id: "MTAV", hebrewName: "מיטב בית השקעות", name: "מיטב בית השקעות", price: 114.3, changePercent: -1.72, marketCap: 9739099521.0, volume: 43921.0},
+  {id: "PAZ", hebrewName: "פז קמעונאות ואנרגיה", name: "פז קמעונאות ואנרגיה", price: 865.5, changePercent: -0.52, marketCap: 9322689975.0, volume: 4527.0},
+  {id: "ELTR", hebrewName: "אלקטרה", name: "אלקטרה", price: 116.9, changePercent: -0.09, marketCap: 8962582720.0, volume: 37877.0},
+  {id: "ISRO", hebrewName: "ישרוטל", name: "ישרוטל", price: 141.5, changePercent: -0.91, marketCap: 8506005065.0, volume: 18798.0},
+  {id: "GVYM", hebrewName: "גב-ים", name: "גב-ים", price: 37.7, changePercent: -0.34, marketCap: 8369608000.0, volume: 60916.0},
+  {id: "AFPR", hebrewName: "אפי נכסים", name: "אפי נכסים", price: 195.8, changePercent: 0.41, marketCap: 8195851224.0, volume: 7781.0},
+  {id: "MSKE", hebrewName: "משק אנרגיה", name: "משק אנרגיה", price: 10.6, changePercent: 2.42, marketCap: 7832922044.0, volume: 287078.0},
+  {id: "BSEN", hebrewName: "בית שמש מנועים", name: "בית שמש מנועים", price: 809.8, changePercent: -0.02, marketCap: 7756461991.0, volume: 4809.0},
+  {id: "PTNR", hebrewName: "פרטנר", name: "פרטנר", price: 36.6, changePercent: 1.5, marketCap: 6876491292.0, volume: 171458.0},
+  {id: "FORTY", hebrewName: "פורמולה מערכות", name: "פורמולה מערכות", price: 429.2, changePercent: -0.07, marketCap: 6600911444.0, volume: 7823.0},
+  {id: "NYAX", hebrewName: "נאייקס", name: "נאייקס", price: 170.7, changePercent: -1.44, marketCap: 6525813204.0, volume: 19448.0},
+  {id: "ALHE", hebrewName: "אלוני חץ", name: "אלוני חץ", price: 28.6, changePercent: 0.6, marketCap: 6475735782.0, volume: 171215.0},
+  {id: "ARPT", hebrewName: "איירפורט סיטי", name: "איירפורט סיטי", price: 62.0, changePercent: 0.65, marketCap: 6450461400.0, volume: 80734.0},
+  {id: "CEL", hebrewName: "סלקום", name: "סלקום", price: 37.7, changePercent: 2.06, marketCap: 6363218134.0, volume: 350415.0},
+  {id: "ISRA", hebrewName: "ישראמקו", name: "ישראמקו", price: 2.4, changePercent: 0.54, marketCap: 6302434830.0, volume: 912557.0},
+  {id: "ORL", hebrewName: "בזן", name: "בזן", price: 2.0, changePercent: 0.25, marketCap: 6288914532.0, volume: 3689657.0},
+  {id: "RATI", hebrewName: "רציו", name: "רציו", price: 5.6, changePercent: -0.79, marketCap: 6256054350.0, volume: 745558.0},
+  {id: "HLAN", hebrewName: "חילן", name: "חילן", price: 270.7, changePercent: 0.26, marketCap: 6216446838.0, volume: 11475.0},
+  {id: "ILCO", hebrewName: "החברה לישראל", name: "החברה לישראל", price: 81.1, changePercent: 0.6, marketCap: 6159576629.0, volume: 41667.0},
+  {id: "ONE", hebrewName: "וואן טכנולוגיות", name: "וואן טכנולוגיות", price: 82.2, changePercent: 0.23, marketCap: 6053415141.0, volume: 79918.0},
+  {id: "DELG", hebrewName: "דלתא גליל", name: "דלתא גליל", price: 229.0, changePercent: -0.43, marketCap: 6027552510.0, volume: 15663.0},
+  {id: "TRPZ", hebrewName: "טורפז", name: "טורפז", price: 54.8, changePercent: 1.93, marketCap: 5989963320.0, volume: 193543.0},
+  {id: "NOFR", hebrewName: "נופר אנרגיה", name: "נופר אנרגיה", price: 149.1, changePercent: -0.47, marketCap: 5922016422.0, volume: 90240.0},
+  {id: "ASHG", hebrewName: "אשטרום קבוצה", name: "אשטרום קבוצה", price: 53.0, changePercent: -0.93, marketCap: 5911021100.0, volume: 91420.0},
+  {id: "IBI", hebrewName: "אי.בי.אי בית השקעות", name: "אי.בי.אי בית השקעות", price: 378.5, changePercent: -1.07, marketCap: 5365835530.0, volume: 22216.0},
+  {id: "MAXO", hebrewName: "מקס סטוק", name: "מקס סטוק", price: 38.1, changePercent: -0.76, marketCap: 5333289148.0, volume: 149575.0},
+  {id: "GNRS", hebrewName: "ג'נריישן קפיטל", name: "ג'נריישן קפיטל", price: 2.4, changePercent: -1.03, marketCap: 5319308880.0, volume: 2010456.0},
+  {id: "ISCN", hebrewName: "ישראל קנדה", name: "ישראל קנדה", price: 12.0, changePercent: -1.89, marketCap: 5183551044.0, volume: 225939.0},
+  {id: "AURA", hebrewName: "אאורה", name: "אאורה", price: 17.8, changePercent: -0.56, marketCap: 5048702226.0, volume: 123746.0},
+  {id: "YHNF", hebrewName: "יוחננוף", name: "יוחננוף", price: 345.2, changePercent: -0.43, marketCap: 5001209272.0, volume: 2946.0},
+  {id: "RMLI", hebrewName: "רמי לוי", name: "רמי לוי", price: 359.2, changePercent: 1.18, marketCap: 4948188336.0, volume: 22173.0},
+  {id: "AYAL", hebrewName: "איילון ביטוח", name: "איילון ביטוח", price: 167.1, changePercent: 0.18, marketCap: 4740989607.0, volume: 23258.0},
+  {id: "LAPD", hebrewName: "לפידות קפיטל", name: "לפידות קפיטל", price: 79.0, changePercent: 3.96, marketCap: 4707568130.0, volume: 14905.0},
+  {id: "RIT1", hebrewName: "ריט 1", name: "ריט 1", price: 22.8, changePercent: -1.08, marketCap: 4618488840.0, volume: 131009.0},
+  {id: "FOX", hebrewName: "פוקס", name: "פוקס", price: 325.3, changePercent: -0.52, marketCap: 4524474086.0, volume: 8700.0},
+  {id: "INRM", hebrewName: "אינרום", name: "אינרום", price: 30.1, changePercent: 1.65, marketCap: 4501237241.0, volume: 131400.0},
+  {id: "IES", hebrewName: "איי.אי.אס החזקות", name: "איי.אי.אס החזקות", price: 735.5, changePercent: -0.61, marketCap: 4277378948.0, volume: 5501.0},
+  {id: "IDIN", hebrewName: "ביטוח ישיר", name: "ביטוח ישיר", price: 284.0, changePercent: 1.83, marketCap: 4200360000.0, volume: 16906.0},
+  {id: "DNYA", hebrewName: "דניה סיבוס", name: "דניה סיבוס", price: 127.0, changePercent: 0.24, marketCap: 4180340890.0, volume: 13996.0},
+  {id: "EQTL", hebrewName: "אקויטל", name: "אקויטל", price: 111.0, changePercent: 1.28, marketCap: 4032745440.0, volume: 18608.0},
+  {id: "BLSR", hebrewName: "רבוע כחול נדל\"ן", name: "רבוע כחול נדל\"ן", price: 326.3, changePercent: 0.49, marketCap: 3980585908.0, volume: 33886.0},
+  {id: "AFHL", hebrewName: "אפקון החזקות", name: "אפקון החזקות", price: 617.5, changePercent: 0.67, marketCap: 3745482682.0, volume: 3530.0},
+  {id: "MISH", hebrewName: "מבטח שמיר", name: "מבטח שמיר", price: 383.0, changePercent: -1.29, marketCap: 3725534452.0, volume: 11161.0},
+  {id: "SCOP", hebrewName: "סקופ", name: "סקופ", price: 281.0, changePercent: -0.28, marketCap: 3718265060.0, volume: 6238.0},
+  {id: "ISRS", hebrewName: "ישרס", name: "ישרס", price: 753.0, changePercent: -0.26, marketCap: 3684446319.0, volume: 956.0},
+  {id: "ISCD", hebrewName: "ישראכרט", name: "ישראכרט", price: 11.3, changePercent: -0.88, marketCap: 3664715625.0, volume: 655652.0},
+  {id: "MRIN", hebrewName: "מור השקעות", name: "מור השקעות", price: 48.5, changePercent: -0.29, marketCap: 3539780481.0, volume: 50192.0},
+  {id: "AZRM", hebrewName: "אזורים", name: "אזורים", price: 15.5, changePercent: -1.9, marketCap: 3398553248.0, volume: 68780.0},
+  {id: "KEN", hebrewName: "קנון", name: "קנון", price: 216.4, changePercent: 2.03, marketCap: 3326656318.0, volume: 28611.0},
+  {id: "ARGO", hebrewName: "ארגו נכסים", name: "ארגו נכסים", price: 139.9, changePercent: 0.07, marketCap: 3286832984.0, volume: 24139.0},
+  {id: "VILR", hebrewName: "וילאר", name: "וילאר", price: 183.1, changePercent: 0.38, marketCap: 3218213206.0, volume: 3471.0},
+  {id: "ISHI", hebrewName: "מספנות ישראל", name: "מספנות ישראל", price: 122.5, changePercent: -1.05, marketCap: 3062500000.0, volume: 5432.0},
+  {id: "PRTC", hebrewName: "פריורטק", name: "פריורטק", price: 251.7, changePercent: -0.63, marketCap: 2993362386.0, volume: 24693.0},
+  {id: "DLTI", hebrewName: "דלתא ישראל מותגים", name: "דלתא ישראל מותגים", price: 118.1, changePercent: 1.72, marketCap: 2955802076.0, volume: 13183.0},
+  {id: "SMT", hebrewName: "סאמיט", name: "סאמיט", price: 39.7, changePercent: -1.22, marketCap: 2936134429.0, volume: 40104.0},
+  {id: "PRSK", hebrewName: "פרשקובסקי", name: "פרשקובסקי", price: 130.9, changePercent: -2.09, marketCap: 2800373807.0, volume: 16995.0},
+  {id: "ELCO", hebrewName: "אלקו", name: "אלקו", price: 103.8, changePercent: 0.19, marketCap: 2713267644.0, volume: 10644.0},
+  {id: "TMRP", hebrewName: "תמר פטרוליום", name: "תמר פטרוליום", price: 30.1, changePercent: 0.2, marketCap: 2701994920.0, volume: 33518.0},
+  {id: "DANE", hebrewName: "דנאל", name: "דנאל", price: 449.3, changePercent: 1.31, marketCap: 2680090674.0, volume: 4474.0},
+  {id: "AMRM", hebrewName: "עמרם אברהם", name: "עמרם אברהם", price: 33.9, changePercent: -4.32, marketCap: 2671472889.0, volume: 50811.0},
+  {id: "ARIN", hebrewName: "ארי נדל\"ן", name: "ארי נדל\"ן", price: 5.6, changePercent: 2.55, marketCap: 2581644660.0, volume: 394416.0},
+  {id: "AFRE", hebrewName: "אפריקה מגורים", name: "אפריקה מגורים", price: 202.7, changePercent: -1.6, marketCap: 2568056975.0, volume: 20999.0},
+  {id: "NTML", hebrewName: "נטו מלינדה", name: "נטו מלינדה", price: 121.5, changePercent: -0.9, marketCap: 2536403625.0, volume: 11901.0},
+  {id: "MDTR", hebrewName: "מגדלי הים התיכון", name: "מגדלי הים התיכון", price: 15.8, changePercent: 0.96, marketCap: 2402508500.0, volume: 54427.0},
+  {id: "CRSM", hebrewName: "כרסו מוטורס", name: "כרסו מוטורס", price: 25.0, changePercent: 1.59, marketCap: 2368836163.0, volume: 91138.0},
+  {id: "LUZN", hebrewName: "קבוצת לוזון", name: "קבוצת לוזון", price: 5.0, changePercent: 0.4, marketCap: 2199782137.0, volume: 42906.0},
+  {id: "SLARL", hebrewName: "סלע נדל\"ן", name: "סלע נדל\"ן", price: 8.8, changePercent: 1.14, marketCap: 2192366462.0, volume: 678769.0},
+  {id: "DUNI", hebrewName: "דוניץ", name: "דוניץ", price: 216.9, changePercent: -1.41, marketCap: 1945804260.0, volume: 1385.0},
+  {id: "TDRN", hebrewName: "תדיראן גרופ", name: "תדיראן גרופ", price: 215.2, changePercent: -1.47, marketCap: 1847707200.0, volume: 1034.0},
+  {id: "DLEA", hebrewName: "דלק רכב", name: "דלק רכב", price: 17.2, changePercent: 0.59, marketCap: 1666046992.0, volume: 63317.0},
+  {id: "QLTU", hebrewName: "קוואליטאו", name: "קוואליטאו", price: 340.2, changePercent: 3.88, marketCap: 1638474642.0, volume: 26628.0},
+  {id: "ISTA", hebrewName: "איסתא", name: "איסתא", price: 97.0, changePercent: -0.84, marketCap: 1615479472.0, volume: 2752.0},
+  {id: "NAWI", hebrewName: "נאוי", name: "נאוי", price: 50.1, changePercent: -1.18, marketCap: 1623190994.0, volume: 3986.0},
+  {id: "ACKR", hebrewName: "אקרשטיין", name: "אקרשטיין", price: 5.6, changePercent: -2.81, marketCap: 1618486683.0, volume: 62762.0},
+  {id: "ILDC", hebrewName: "קבוצת נמרודי", name: "קבוצת נמרודי", price: 37.8, changePercent: -1.36, marketCap: 1527630760.0, volume: 13830.0},
+  {id: "PLSN", hebrewName: "פלסאון", name: "פלסאון", price: 158.1, changePercent: -1.0, marketCap: 1509531843.0, volume: 1370.0},
+  {id: "MNIF", hebrewName: "מניף", name: "מניף", price: 22.5, changePercent: -1.66, marketCap: 1373542872.0, volume: 14388.0},
+  {id: "FBRT", hebrewName: "אף.אם.אס מיגון", name: "אף.אם.אס מיגון", price: 147.6, changePercent: 1.44, marketCap: 1361146093.0, volume: 2446.0},
+  {id: "MNRV", hebrewName: "מנרב", name: "מנרב", price: 17.4, changePercent: -1.98, marketCap: 1343133513.0, volume: 1070.0},
+  {id: "GCT", hebrewName: "ג'י סיטי", name: "ג'י סיטי", price: 8.1, changePercent: 1.26, marketCap: 1324092392.0, volume: 303338.0},
+  {id: "JBNK", hebrewName: "בנק ירושלים", name: "בנק ירושלים", price: 18.4, changePercent: -0.54, marketCap: 1294000162.0, volume: 1099.0}
 ].map(item => ({
   ...item,
   sector: SECTOR_MAP[item.id] || 'כללי',
-  description: DESCRIPTION_MAP[item.id] || 'חברה ציבורית במדד ת"א 35',
+  index: stockIndexName(item.id),
+  description: stockDescription(item.id),
   change: parseFloat((item.price * item.changePercent / 100).toFixed(2)),
   yearHigh: parseFloat((item.price * 1.3).toFixed(2)),
   yearLow: parseFloat((item.price * 0.7).toFixed(2)),
@@ -8590,7 +8830,8 @@ function parseSheetData(csvText) {
       id: symbol,
       name: parts[1].trim(),
       sector: SECTOR_MAP[symbol] || 'כללי',
-      description: DESCRIPTION_MAP[symbol] || 'חברה ציבורית במדד ת"א 35',
+      index: stockIndexName(symbol),
+      description: stockDescription(symbol),
       price,
       change: parseFloat((price * changePercent / 100).toFixed(2)),
       changePercent,
@@ -9525,6 +9766,9 @@ function renderPortfolioPieChart() {
     'בנייה ותשתיות': '#7fa585',
     'תקשורת': '#5aa9a5',
     'כימיה וחומרים': '#3e7f6c',
+    'תיירות ותעופה': '#6fa8c9',
+    'אופנה וצריכה': '#c98fb0',
+    'שירותים': '#a59ad6',
     'כללי': '#b0bdb7'
   };
   
@@ -10475,7 +10719,7 @@ function openModal(id) {
     <div class="sp-hero ${up ? 'up' : 'down'}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
         <div class="sp-hero-badge">${c.id}</div>
-        <div class="sp-hero-sector">${c.sector}</div>
+        <div class="sp-hero-sector">${c.sector}${c.index ? ' · ' + c.index : ''}</div>
       </div>
       <div class="sp-hero-price">₪${c.price.toFixed(2)}</div>
       <div class="sp-hero-change" style="color:${color}">${sign}${c.change.toFixed(2)} (${sign}${c.changePercent.toFixed(2)}%)</div>
@@ -13013,7 +13257,7 @@ const TOUR_STEPS = {
     howto: [
       { text: 'לחץ/י על <b>🏠 בית</b> בתפריט התחתון בכל זמן' },
       { text: 'תראה/י 4 כפתורים מהירים: <b>כל המניות</b>, <b>פונקציות</b>, <b>שוק</b>, <b>תיק</b>' },
-      { text: 'Ticker עם ת"א 35, זהב, נפט, ודולר יופיע למעלה' },
+      { text: 'Ticker עם ת"א 35, ת"א 125, זהב, נפט ודולר יופיע למעלה' },
       { text: 'גלגל/י למטה לראות את כל המודולים' }
     ],
     tip: 'דף הבית מתעדכן אוטומטית עם נתונים חדשים - תמיד התחלה טובה לבדוק מה קורה.'
@@ -13021,8 +13265,8 @@ const TOUR_STEPS = {
 
   allStocks: {
     icon: '📊',
-    title: 'כל המניות - 39 מניות ת"א 35',
-    desc: 'כל 39 המניות של מדד ת"א 35 במקום אחד - עם חיפוש, סינון לפי סקטור, ומיון לפי מה שחשוב לך.',
+    title: 'כל המניות: 125 מניות ת"א 125',
+    desc: 'כל מניות ת"א 125 במקום אחד, עם בחירה בין ת"א 35 לת"א 90, חיפוש, סינון לפי ענף ומיון לפי מה שחשוב לך.',
     howto: [
       { text: 'לחץ/י על <b>📊 מניות</b> בתפריט התחתון' },
       { text: 'השתמש/י ב<b>שורת החיפוש</b> למציאה מהירה' },
@@ -13626,6 +13870,7 @@ pulseStyle.textContent = '@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}';
 document.head.appendChild(pulseStyle);
 const TICKER_SYMBOLS = [
   { name: 'ת"א 35', symbol: 'TA35', price: 0, change: 0, currency: '₪' },
+  { name: 'ת"א 125', symbol: 'TA125', price: 0, change: 0, currency: '₪' },
   { name: 'זהב', symbol: 'GOLD', price: 0, change: 0, currency: '$' },
   { name: 'נפט', symbol: 'OIL', price: 0, change: 0, currency: '$' },
   { name: 'USD/ILS', symbol: 'USDILS', price: 0, change: 0, currency: '₪' },
@@ -13679,16 +13924,18 @@ function parseGlobalDataFromCSV(csvText) {
   const mapping = {
     // ת"א 35
     'מדד תל אביב 35': 0, 'ת"א 35': 0, 'TA35': 0, 'תל אביב 35': 0,
+    // ת"א 125
+    'מדד תל אביב 125': 1, 'ת"א 125': 1, 'TA125': 1, 'תל אביב 125': 1,
     // זהב
-    'הזהב': 1, 'זהב': 1, 'Gold': 1, 'GOLD': 1, 'XAU': 1,
+    'הזהב': 2, 'זהב': 2, 'Gold': 2, 'GOLD': 2, 'XAU': 2,
     // נפט
-    'נפט': 2, 'Oil': 2, 'WTI': 2, 'Crude Oil': 2, 'Brent': 2,
+    'נפט': 3, 'Oil': 3, 'WTI': 3, 'Crude Oil': 3, 'Brent': 3,
     // דולר
-    'דולר לשקל': 3, 'USD/ILS': 3, 'דולר': 3, 'USD': 3, 'Dollar': 3,
+    'דולר לשקל': 4, 'USD/ILS': 4, 'דולר': 4, 'USD': 4, 'Dollar': 4,
     // S&P
-    'S&P 500': 4, 'SP500': 4, 'SPX': 4, 'S&P500': 4,
+    'S&P 500': 5, 'SP500': 5, 'SPX': 5, 'S&P500': 5,
     // VIX
-    'VIX': 5, 'מדד פחד': 5, 'Fear Index': 5,
+    'VIX': 6, 'מדד פחד': 6, 'Fear Index': 6,
   };
   
   let updated = 0;
@@ -17013,19 +17260,46 @@ async function viewFriendPortfolio(uid, username) {
 // ===== "שוק" screen (layout המסלול): one quote board =====
 window._mkFilter = window._mkFilter || 'all';
 window._mkSector = window._mkSector || '';
+window._mkIndex = window._mkIndex || 'all';
 function setMkFilter(f) { window._mkFilter = f; if (f !== 'sectors') window._mkSector = ''; renderMarketView(); }
 function setMkSector(sec) { window._mkSector = window._mkSector === sec ? '' : sec; renderMarketView(); }
+function setMkIndex(ix) { window._mkIndex = ix; window._mkSector = ''; renderMarketView(); }
+// The shares of the chosen index: TA-125, TA-35 or TA-90. Shares outside
+// the indices are found by search, in the watchlist and in the portfolio.
+function mkUniverse() {
+  const ix = window._mkIndex;
+  return companies.filter(c => ix === '35' ? TA35_IDS.has(c.id) : ix === '90' ? TA90_IDS.has(c.id) : (TA35_IDS.has(c.id) || TA90_IDS.has(c.id)));
+}
+// Today's move: the official index from the sheet when there is one,
+// otherwise the market-cap weighted average of its shares
+function mkIndexMove(ix) {
+  const sym = ix === '35' ? 'TA35' : ix === 'all' ? 'TA125' : '';
+  const t = sym && TICKER_SYMBOLS.find(x => x.symbol === sym);
+  if (t && t.price > 0) return { v: t.change, official: true };
+  const list = companies.filter(c => ix === '35' ? TA35_IDS.has(c.id) : ix === '90' ? TA90_IDS.has(c.id) : (TA35_IDS.has(c.id) || TA90_IDS.has(c.id)));
+  const cap = list.reduce((t, c) => t + (c.marketCap || 0), 0);
+  return { v: cap > 0 ? list.reduce((t, c) => t + (c.changePercent || 0) * (c.marketCap || 0), 0) / cap : 0, official: false };
+}
+function mkPct(v) { return `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}%`; }
 
 function renderMarketView() {
   const idx = document.getElementById('mk-index');
   if (!idx) return;
-  const cap = companies.reduce((t, c) => t + (c.marketCap || 0), 0);
-  const avg = cap > 0 ? companies.reduce((t, c) => t + (c.changePercent || 0) * (c.marketCap || 0), 0) / cap : 0;
-  const ups = companies.filter(c => c.changePercent > 0).length, downs = companies.filter(c => c.changePercent < 0).length;
+  const ix = window._mkIndex;
+  const names = { all: 'ת"א 125', '35': 'ת"א 35', '90': 'ת"א 90' };
+  const uni = mkUniverse();
+  const main = mkIndexMove(ix);
+  const others = ['all', '35', '90'].filter(k => k !== ix);
+  const ups = uni.filter(c => c.changePercent > 0).length, downs = uni.filter(c => c.changePercent < 0).length;
   idx.innerHTML = `
-    <div><span class="td-label">מניות ת"א 35, ממוצע משוקלל</span>
-      <div class="mk-avg ${avg >= 0 ? 'up' : 'dn'}">${avg >= 0 ? '+' : '−'}${Math.abs(avg).toFixed(2)}%</div></div>
+    <div><span class="td-label">${names[ix]} היום${main.official ? '' : ', ממוצע משוקלל'}</span>
+      <div class="mk-avg ${main.v >= 0 ? 'up' : 'dn'}">${mkPct(main.v)}</div>
+      <span class="mk-ix2">${others.map(k => { const m = mkIndexMove(k); return `${names[k]} <b class="${m.v >= 0 ? 'up' : 'dn'}">${mkPct(m.v)}</b>`; }).join(' · ')}</span></div>
     <div class="mk-breadth"><span><b class="up">${ups}</b> עולות</span><span><b class="dn">${downs}</b> יורדות</span></div>`;
+
+  const ixf = document.getElementById('mk-ixf');
+  if (ixf) ixf.innerHTML = [['all', 'ת"א 125'], ['35', 'ת"א 35'], ['90', 'ת"א 90']].map(([k, l]) =>
+    `<button type="button" class="${ix === k ? 'on' : ''}" aria-pressed="${ix === k}" onclick="setMkIndex('${k}')">${l}</button>`).join('');
 
   const f = window._mkFilter;
   const tabs = [['all', 'הכל'], ['fav', 'במעקב'], ['up', 'עולות'], ['down', 'יורדות'], ['sectors', 'ענפים']];
@@ -17036,7 +17310,7 @@ function renderMarketView() {
   secBox.hidden = f !== 'sectors';
   if (f === 'sectors') {
     const secs = {};
-    companies.forEach(c => { const k = c.sector || 'כללי'; (secs[k] = secs[k] || []).push(c.changePercent || 0); });
+    uni.forEach(c => { const k = c.sector || 'כללי'; (secs[k] = secs[k] || []).push(c.changePercent || 0); });
     secBox.innerHTML = Object.entries(secs).map(([k, arr]) => [k, arr.reduce((a, b) => a + b, 0) / arr.length, arr.length])
       .sort((a, b) => b[1] - a[1]).map(([k, v, n]) =>
         `<button type="button" class="${window._mkSector === k ? 'on' : ''}" onclick="setMkSector('${escapeAttr(k)}')">${escapeHtml(k)} <em class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%</em></button>`).join('');
@@ -17049,7 +17323,8 @@ function renderMarketRows() {
   if (!box) return;
   const q = (document.getElementById('mk-search') || {}).value?.trim().toLowerCase() || '';
   const f = window._mkFilter;
-  let list = companies.slice();
+  // Search and the watchlist look at every share; the other filters at the chosen index
+  let list = q || f === 'fav' ? companies.slice() : mkUniverse();
   if (q) list = list.filter(c => (c.hebrewName || c.name || '').toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
   if (f === 'fav') list = list.filter(c => favorites.includes(c.id));
   if (f === 'up') list = list.filter(c => c.changePercent > 0).sort((a, b) => b.changePercent - a.changePercent);
@@ -17066,7 +17341,7 @@ function renderMarketRows() {
     return `<div class="mk-row">
       <button type="button" class="mk-star${fav ? ' on' : ''}" aria-label="${fav ? 'הסר ממעקב' : 'הוסף למעקב'}" aria-pressed="${fav}" onclick="toggleFavorite('${escapeAttr(c.id)}', event)">${fav ? '★' : '☆'}</button>
       <button type="button" class="mk-main" onclick="previousPage='market'; openModal('${escapeAttr(c.id)}')">
-        <span class="mk-name"><b>${escapeHtml(c.hebrewName || c.name)}</b><span>${escapeHtml(c.id)}${held.has(c.id) ? ' · בתיק שלך' : ''}</span></span>
+        <span class="mk-name"><b>${escapeHtml(c.hebrewName || c.name)}</b><span>${escapeHtml(c.id)}${c.index ? ` · <i>${escapeHtml(c.index)}</i>` : ''}${held.has(c.id) ? ' · בתיק שלך' : ''}</span></span>
         <span class="mk-px">${c.price >= 100 ? Math.round(c.price).toLocaleString('he-IL') : c.price.toFixed(2)}</span>
         <span class="mk-ch ${up ? 'up' : 'dn'}">${up ? '+' : '−'}${Math.abs(c.changePercent).toFixed(2)}%</span>
       </button>
@@ -18004,7 +18279,7 @@ function showAbout() {
       <div style="font-size:13px;color:var(--text-tertiary);margin-bottom:12px">The Israeli Bourse · חינוך פיננסי</div>
       <div style="font-size:12px;color:var(--text-secondary);line-height:1.7;text-align:right;max-width:400px;margin:0 auto">
         <b>מגמת צמיחה</b> היא אפליקציית חינוך פיננסי המיועדת לתלמידים ומשקיעים מתחילים.<br><br>
-        האפליקציה מאפשרת לעקוב אחר מניות הבורסה הישראלית (ת"א 35), לנהל תיק דמה וירטואלי, ללמוד מושגים פיננסיים, ולתרגל החלטות השקעה דרך סימולציות אינטראקטיביות.<br><br>
+        האפליקציה מאפשרת לעקוב אחר מניות הבורסה הישראלית (ת"א 125), לנהל תיק דמה וירטואלי, ללמוד מושגים פיננסיים, ולתרגל החלטות השקעה דרך סימולציות אינטראקטיביות.<br><br>
         <b>הפיצ'רים:</b> מעקב מניות בזמן אמת, תיק דמה עם ₪30,000 וירטואליים, Trader Academy (משחק קריאת שוק עם 5 שלבים ומשחק יומי), מילון 26 מושגים, 15 אתגרים ומשימות, השוואת מניות, חיפוש חברים, ניהול תקציב, ועוד.
       </div>
     </div>
@@ -18204,7 +18479,7 @@ function showOnboarding() {
         
         <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
           <div style="width:32px;height:32px;border-radius:6px;background:rgba(14,165,233,0.08);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#0ea5e9"><i data-lucide="trending-up" style="width:16px;height:16px"></i></div>
-          <div><div style="font-size:13px;font-weight:600;color:var(--text-primary)">מעקב מניות ת״א 35</div><div style="font-size:11px;color:var(--text-tertiary);line-height:1.4">מחירים בזמן אמת, גרפים, וניתוח ביצועים</div></div>
+          <div><div style="font-size:13px;font-weight:600;color:var(--text-primary)">מעקב מניות ת״א 125</div><div style="font-size:11px;color:var(--text-tertiary);line-height:1.4">מחירים בזמן אמת, גרפים, וניתוח ביצועים</div></div>
         </div>
         
         <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
@@ -27045,7 +27320,7 @@ function taStartClock() {
   function openMarketBoard(filter, page) {
     viewMode = 'stocks';
     switchView();
-    showPageHeader('שוק', '📊', 'כל מניות ת"א 35, במקום אחד', 'green');
+    showPageHeader('שוק', '📊', 'כל מניות ת"א 125, במקום אחד', 'green');
     if (filter) window._mkFilter = filter;
     previousPage = null;
     if (typeof scrollToTop === 'function') scrollToTop();
@@ -27739,6 +28014,13 @@ body[data-page="market"] .holdings-summary, body[data-page="market"] #watchlist-
 .mk-sectors button { padding: 2px 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ba-ink-2); cursor: pointer; border-bottom: 1px solid transparent; }
 .mk-sectors button.on { color: var(--ba-ink); border-bottom-color: var(--ba-ink); }
 .mk-sectors em { font-style: normal; font-size: 12px; }
+.mk-ix2 { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ba-ink-2); }
+.mk-ix2 b { font-weight: 500; }
+.mk-ix2 b.up { color: var(--ba-up); } .mk-ix2 b.dn { color: var(--ba-down); }
+.mk-ixf { display: flex; gap: 6px; margin: 10px 0 2px; }
+.mk-ixf button { flex: 1; padding: 8px 6px; border: 1px solid var(--ba-rule); border-radius: 4px; background: none; color: var(--ba-ink-2); font: inherit; font-size: 14px; cursor: pointer; }
+.mk-ixf button.on { border-color: var(--ba-ink); color: var(--ba-ink); font-weight: 600; }
+.mk-name span i { font-style: normal; letter-spacing: 0; }
 .mk-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--ba-rule); }
 .mk-star { flex: 0 0 34px; border: 0; background: none; font-size: 18px; color: var(--ba-ink-2); cursor: pointer; padding: 0; }
 .mk-star.on { color: var(--ba-down); }
