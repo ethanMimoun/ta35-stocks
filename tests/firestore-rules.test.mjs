@@ -56,8 +56,8 @@ await t('lb_state set', ok(A.doc('leaderboard_state/current').set({topUserId:'bo
 await t('lb_state merge', ok(A.doc('leaderboard_state/current').set({topUserId:'bob', crownDays:2, lastCheckDate:'e'},{merge:true})));
 await t('lb_state junk', no(A.doc('leaderboard_state/current').set({evil:1},{merge:true})));
 // season 2 leaderboard
-await t('s2 own create', ok(A.doc('leaderboard_s2/alice').set({userId:'alice', returnPercent:0, seasonStartValue:30000})));
-await t('s2 own update', ok(A.doc('leaderboard_s2/alice').set({returnPercent:4.2, portfolioValue:31260},{merge:true})));
+await t('s2 own create', ok(A.doc('leaderboard_s2/alice').set({userId:'alice', returnPercent:0, portfolioValue:30000, seasonStartValue:30000, updatedAt: FV.serverTimestamp()})));
+await t('s2 own update', ok(A.doc('leaderboard_s2/alice').set({userId:'alice', returnPercent:4.2, portfolioValue:31260, updatedAt: FV.serverTimestamp()},{merge:true})));
 await t('s2 move own start', no(A.doc('leaderboard_s2/alice').set({seasonStartValue:1},{merge:true})));
 await t('s2 other writes', no(B.doc('leaderboard_s2/alice').set({returnPercent:999},{merge:true})));
 await t('s2 crown by other', ok(B.doc('leaderboard_s2/alice').update({crownDays:1})));
@@ -183,6 +183,42 @@ await t('unknown coll', no(A.collection('random').add({x:1})));
   await t('count devices (admin)', count('carol', '', 'stats_devices', { fieldFilter: { field: { fieldPath: 'last' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: today } } }).then(n => { if (n !== 2) throw new Error('got ' + n); }));
   await t('count devices (user refused)', count('alice', '', 'stats_devices').then(() => { throw new Error('allowed'); }, e => { if (!/403/.test(e.message)) throw e; }));
   await t('count users (admin)', count('carol', '', 'users'));
+}
+// ---- season board: no instant cheating ----
+{
+  const LB = 'leaderboard_s2/';
+  const entry = (uid, start, value, extra) => ({ userId: uid, displayName: uid, portfolioValue: value, seasonStartValue: start,
+    returnPercent: (value - start) / start * 100, stockCount: 1, updatedAt: FV.serverTimestamp(), ...extra });
+  const Dd = env.authenticatedContext('dave').firestore(), Ee = env.authenticatedContext('erin').firestore();
+  await t('lb new entry at 0%', ok(Dd.doc(LB + 'dave').set(entry('dave', 30000, 30000, { seasonStartedAt: FV.serverTimestamp() }))));
+  await t('lb new entry not at 0%', no(Ee.doc(LB + 'erin').set(entry('erin', 30000, 60000))));
+  await t('lb tiny start', no(Ee.doc(LB + 'erin').set(entry('erin', 10, 10))));
+  await t('lb fake return', no(Dd.doc(LB + 'dave').set({ ...entry('dave', 30000, 31000), returnPercent: 250 }, { merge: true })));
+  await t('lb normal move', ok(Dd.doc(LB + 'dave').set(entry('dave', 30000, 32400), { merge: true })));
+  await t('lb jump +100%', no(Dd.doc(LB + 'dave').set(entry('dave', 30000, 62400), { merge: true })));
+  await t('lb move season start', no(Dd.doc(LB + 'dave').set(entry('dave', 1000, 3000), { merge: true })));
+  await t('lb client time', no(Dd.doc(LB + 'dave').set({ ...entry('dave', 30000, 32500), updatedAt: new Date() }, { merge: true })));
+  await t('lb a fall is fine', ok(Dd.doc(LB + 'dave').set(entry('dave', 30000, 20000), { merge: true })));
+  await t('lb other user', no(Ee.doc(LB + 'dave').set(entry('dave', 30000, 30000), { merge: true })));
+  await t('lb crown by others', ok(Ee.doc(LB + 'dave').update({ crownDays: 3, currentMedal: 'gold' })));
+  // after a week away, a bigger move is allowed
+  await env.withSecurityRulesDisabled(c => c.firestore().doc(LB + 'dave').update({ updatedAt: new Date(Date.now() - 7 * 864e5) }));
+  await t('lb week later +60%', ok(Dd.doc(LB + 'dave').set(entry('dave', 30000, 38000), { merge: true })));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc(LB + 'dave').update({ updatedAt: new Date(Date.now() - 300 * 864e5) }));
+  await t('lb over 300% cap', no(Dd.doc(LB + 'dave').set(entry('dave', 30000, 130000), { merge: true })));
+  // an entry from before the rules, without a season start, may set one at 0%
+  await env.withSecurityRulesDisabled(c => c.firestore().doc(LB + 'erin').set({ userId: 'erin', returnPercent: 4 }));
+  await t('lb old entry gets a start', ok(Ee.doc(LB + 'erin').set(entry('erin', 30000, 30000), { merge: true })));
+  await t('lb delete own', ok(Ee.doc(LB + 'erin').delete()));
+  // counting with two equality filters, as the stock page does
+  await env.withSecurityRulesDisabled(async c => { const d = c.firestore();
+    await d.doc('stock_posts/q1').set({ userId: 'u1', stockId: 'TEVA' }); await d.doc('stock_posts/q2').set({ userId: 'u1', stockId: 'TEVA', hidden: true }); });
+  const jwt = uid => { const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'); const now = Math.floor(Date.now() / 1000);
+    return b({ alg: 'none', typ: 'JWT' }) + '.' + b({ iss: 'https://securetoken.google.com/demo-ta35', aud: 'demo-ta35', auth_time: now, user_id: uid, sub: uid, iat: now, exp: now + 3600, firebase: { sign_in_provider: 'password' } }) + '.'; };
+  const eq = (f, v) => ({ fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: v } });
+  const body = { structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: 'stock_posts' }], where: { compositeFilter: { op: 'AND', filters: [eq('stockId', { stringValue: 'TEVA' }), eq('hidden', { booleanValue: true })] } } }, aggregations: [{ alias: 'n', count: {} }] } };
+  await t('count hidden posts of a stock', fetch('http://127.0.0.1:8181/v1/projects/demo-ta35/databases/(default)/documents:runAggregationQuery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt('alice') }, body: JSON.stringify(body) })
+    .then(r => r.json()).then(o => { const n = Number(o.find(x => x.result).result.aggregateFields.n.integerValue); if (n !== 1) throw new Error('got ' + n); }));
 }
 console.log(`passed ${pass}, failed ${fail}`);
 await env.cleanup(); process.exit(fail?1:0);
