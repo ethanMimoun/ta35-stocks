@@ -7180,6 +7180,7 @@ setTimeout(() => {
     <div class="tos-section-title">6. פרטיות והגנת מידע</div>
     <div class="tos-section-text">
       בעלי האפליקציה מתחייבים לשמור על פרטיות המידע האישי. המידע נשמר במאגר Firebase של Google ומוגן בהתאם לתקני אבטחה מקובלים. למידע נוסף - ראה מדיניות הפרטיות.
+      כדי לשפר את האפליקציה אנחנו סופרים שימוש באופן אנונימי: כמה ביקורים היו, באילו מסכים, מאיזה סוג מכשיר ומאיזה קישור הגעת. הספירה לא כוללת שם, שם משתמש או תוכן שכתבת.
     </div>
 
     <div class="tos-section-title">7. גיל מינימלי</div>
@@ -8154,7 +8155,37 @@ let db = null;
 let auth = null;
 
 const SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQ2LehOqxokrErTsaaKs3AdUMpbQ6sD6syzz9WoFYQf_npXQcQe_760VD7ODqaRYD3jwcAgIfPhh70k/pub?gid=0&single=true&output=csv';
-const REFRESH_INTERVAL = 10 * 1000; // 10 שניות
+
+// Market data refresh. Prices in the sheet move every few minutes at most
+// (GOOGLEFINANCE quotes are delayed), so polling every 10 seconds from every
+// open app only added load, and on a shared campus network it risks Google
+// throttling the published sheet. Now: every minute while the market is open
+// and the app is on screen, every 5 minutes when it is closed, and not at all
+// while the app is in the background (it catches up when it comes back).
+const REFRESH_OPEN = 60 * 1000;
+const REFRESH_CLOSED = 5 * 60 * 1000;
+let _refreshTimer = null, _lastFetchAt = 0, _fetchInFlight = null;
+
+// Tel Aviv exchange hours (Israel time): Mon-Fri 10:00-17:35, Friday until 13:50
+function taseClock(d) {
+  const il = new Date((d || new Date()).toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' }));
+  const day = il.getDay(), mins = il.getHours() * 60 + il.getMinutes();
+  const tradingDay = day >= 1 && day <= 5;
+  const close = day === 5 ? 13 * 60 + 50 : 17 * 60 + 35;
+  return { il, day, mins, open: tradingDay && mins >= 600 && mins < close, pre: tradingDay && mins >= 585 && mins < 600 };
+}
+function scheduleRefresh() {
+  clearTimeout(_refreshTimer);
+  if (document.hidden) return;
+  const c = taseClock();
+  const every = c.open || c.pre ? REFRESH_OPEN : REFRESH_CLOSED;
+  const wait = Math.max(1000, every - (Date.now() - _lastFetchAt));
+  _refreshTimer = setTimeout(() => { fetchData().catch(() => {}); }, wait);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearTimeout(_refreshTimer);
+  else scheduleRefresh();
+});
 
 // ===== COUNT-UP ANIMATION =====
 function animateValue(el, start, end, duration, prefix, suffix) {
@@ -8189,6 +8220,167 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 auth = firebase.auth();
 db = firebase.firestore();
+
+// ===== TRAFFIC STATS (read on the admin page) =====
+// Anonymous counts only: no names, no user ids, nothing typed. Each browser
+// gets a random id. Counts collect in memory and go out together, a few writes
+// per visit, as increments into one of 10 documents per day (so a crowd of
+// students doesn't queue on one document).
+//   stats/{YYYY-MM-DD}_{0-9}  { d, k:{uv,nv,ses,au,su,login}, hr:{'13':n}, pv:{market:n},
+//                               src, nsrc, susrc, dev, ctl, game, act, sys }
+//   stats_devices/{id}        { first, last, days, src, dev, pwa, acct }  one write a day
+// Groups: k = core counts (uv unique visitors, nv new visitors, ses visits,
+// au signed-in users, su sign-ups); src = where today's visitors came from;
+// nsrc = where new visitors came from; susrc = where sign-ups came from.
+const Track = (() => {
+  const SHARDS = 10, MAX_WRITES = 40, SESSION_GAP = 30 * 60 * 1000;
+  const store = (o) => ({
+    get(k) { try { return o.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { o.setItem(k, v); } catch (e) {} }
+  });
+  let LS, SS;
+  try { LS = store(window.localStorage); SS = store(window.sessionStorage); } catch (e) { LS = SS = store({ getItem: () => null, setItem: () => {} }); }
+  const clean = k => String(k == null ? '' : k).toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, 32) || 'other';
+  const ilFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+  function il(d) {
+    const p = {}; ilFmt.formatToParts(d || new Date()).forEach(x => { p[x.type] = x.value; });
+    return { day: `${p.year}-${p.month}-${p.day}`, hour: String(Number(p.hour) % 24) };
+  }
+  const off = () => LS.get('stats_off') === '1';
+
+  function rid(n) {
+    const a = new Uint8Array(n); (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.from(a, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+  }
+  function deviceId() {
+    let id = LS.get('stats_id');
+    if (!id || !/^[a-z0-9]{12,32}$/.test(id)) { id = rid(20); LS.set('stats_id', id); }
+    return id;
+  }
+  // Where this visit came from: ?src=campus (or utm_source), else the referring site
+  function arrival() {
+    const keep = SS.get('stats_src');
+    if (keep) return keep;
+    let s = '';
+    try {
+      const q = new URLSearchParams(location.search);
+      s = q.get('src') || q.get('utm_source') || '';
+      if (!s && document.referrer) {
+        const h = new URL(document.referrer).hostname.replace(/^www\./, '');
+        if (h && h !== location.hostname) {
+          const known = { instagram: 'instagram', facebook: 'facebook', 'fb.': 'facebook', whatsapp: 'whatsapp', 'wa.me': 'whatsapp',
+            't.co': 'x', twitter: 'x', 'x.com': 'x', linkedin: 'linkedin', tiktok: 'tiktok', google: 'google', bing: 'bing', 't.me': 'telegram', telegram: 'telegram', youtube: 'youtube', reddit: 'reddit' };
+          s = Object.keys(known).find(k => h.includes(k)); s = s ? known[s] : 'other_site';
+        }
+      }
+    } catch (e) {}
+    s = s ? clean(s) : 'direct';
+    SS.set('stats_src', s);
+    return s;
+  }
+  function devType() {
+    const ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/Android/i.test(ua)) return 'android';
+    return /Mobi/i.test(ua) ? 'other_mobile' : 'desktop';
+  }
+  const standalone = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
+
+  let pending = {}, timer = null, writes = 0, firstDone = false, shard = null;
+  function bump(group, key, n) {
+    if (off()) return;
+    const g = clean(group), k = clean(key);
+    (pending[g] = pending[g] || {})[k] = (pending[g][k] || 0) + (n || 1);
+    if (!timer) timer = setTimeout(flush, firstDone ? 90 * 1000 : 4000);
+  }
+  async function flush() {
+    clearTimeout(timer); timer = null;
+    if (!db || !Object.keys(pending).length || writes >= MAX_WRITES) return;
+    firstDone = true;
+    const data = pending; pending = {};
+    const inc = firebase.firestore.FieldValue.increment;
+    const today = il().day;
+    if (shard === null) { shard = Number(SS.get('stats_shard')); if (!(shard >= 0 && shard < SHARDS)) { shard = Math.floor(Math.random() * SHARDS); SS.set('stats_shard', String(shard)); } }
+    const doc = { d: today };
+    for (const g in data) { doc[g] = {}; for (const k in data[g]) doc[g][k] = inc(data[g][k]); }
+    writes++;
+    try { await db.collection('stats').doc(today + '_' + shard).set(doc, { merge: true }); } catch (e) { /* stats are optional */ }
+  }
+  // Once a day per browser: the visitor counts and the device's own record
+  function visitDay() {
+    const today = il().day;
+    if (LS.get('stats_day') === today) return;
+    LS.set('stats_day', today);
+    const src = arrival(), dev = devType(), pwa = standalone();
+    // Browsers that used the app before the stats started are not new visitors
+    const isNew = !LS.get('stats_first') && !LS.get('tos_accepted') && !LS.get('disclaimer_accepted');
+    if (!LS.get('stats_first')) LS.set('stats_first', today);
+    if (!LS.get('stats_src0')) LS.set('stats_src0', src);
+    bump('k', 'uv'); bump('src', src); bump('dev', dev); if (pwa) bump('dev', 'pwa');
+    if (isNew) { bump('k', 'nv'); bump('nsrc', src); }
+    const ref = db && db.collection('stats_devices').doc(deviceId());
+    if (!ref) return;
+    const again = () => ref.set({ last: today, days: firebase.firestore.FieldValue.increment(1), pwa }, { merge: true });
+    const saved = () => LS.set('stats_dev_saved', '1');
+    if (LS.get('stats_dev_saved') === '1') again().catch(() => {});
+    else ref.set({ first: LS.get('stats_first') || today, last: today, days: 1, src: LS.get('stats_src0') || src, dev, pwa })
+      .then(saved, () => again().then(saved))  // already there (an earlier save that wasn't noted)
+      .catch(() => {});
+  }
+  // A visit = a page load, or coming back after 30 minutes away
+  function visit() {
+    const now = Date.now(), last = Number(SS.get('stats_seen') || 0);
+    SS.set('stats_seen', String(now));
+    if (now - last < SESSION_GAP) return;
+    bump('k', 'ses'); bump('hr', il().hour);
+  }
+  const once = new Set();
+  const api = {
+    ev(group, key, n) { try { visit(); bump(group, key, n); } catch (e) {} },
+    // counted once per page load
+    once(group, key) { const id = group + ':' + key; if (once.has(id)) return; once.add(id); api.ev(group, key); },
+    page(name) { if (name && name !== api._page) { api._page = name; api.ev('pv', name); } },
+    signedIn(uid) {
+      try {
+        if (!uid || off()) return;
+        const today = il().day, k = 'stats_au_' + uid;
+        if (LS.get(k) !== today) { LS.set(k, today); bump('k', 'au'); }
+        if (LS.get('stats_acct') !== '1' && LS.get('stats_dev_saved') === '1' && db) {
+          LS.set('stats_acct', '1');
+          db.collection('stats_devices').doc(deviceId()).set({ acct: true }, { merge: true }).catch(() => {});
+        }
+      } catch (e) {}
+    },
+    signedUp() { try { bump('k', 'su'); bump('susrc', LS.get('stats_src0') || arrival()); flush(); } catch (e) {} },
+    optOut(on) { LS.set('stats_off', on ? '1' : '0'); },
+    isOff: off,
+    flush,
+    day: () => il().day,
+    hour: () => il().hour
+  };
+  try {
+    if (!off()) {
+      visitDay(); visit();
+      // Track the screen the app is showing
+      const watch = () => api.page(document.body && document.body.dataset.page);
+      document.addEventListener('DOMContentLoaded', () => {
+        try { new MutationObserver(watch).observe(document.body, { attributes: true, attributeFilter: ['data-page'] }); } catch (e) {}
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) flush();
+        else { try { visitDay(); visit(); } catch (e) {} }
+      });
+      window.addEventListener('pagehide', () => flush());
+      // How often the app breaks for people (a few distinct errors per visit at most)
+      const errs = new Set();
+      window.addEventListener('error', e => {
+        const m = String((e && e.message) || 'error').slice(0, 60);
+        if (errs.size < 5 && !errs.has(m)) { errs.add(m); bump('sys', 'js_error'); }
+      });
+    }
+  } catch (e) {}
+  return api;
+})();
 
 // ===== USER MANAGEMENT WITH FIREBASE =====
 async function loadUserData(uid) {
@@ -8338,8 +8530,9 @@ async function saveUserData() {
       await docRef.update(dataToSave);
     } catch (updateErr) {
       if (updateErr.code === 'not-found') {
-        // Document doesn't exist - first save, use set
-        await docRef.set(dataToSave, { merge: true });
+        // Document doesn't exist - first save, use set. createdAt lets the
+        // admin page count sign-ups.
+        await docRef.set(Object.assign({ createdAt: firebase.firestore.FieldValue.serverTimestamp() }, dataToSave), { merge: true });
       } else {
         throw updateErr;
       }
@@ -8482,6 +8675,7 @@ async function handleRegister() {
     // יצירת חשבון חדש ב-Firebase Authentication
     const userCredential = await auth.createUserWithEmailAndPassword(email, password);
     currentUser = userCredential.user.uid;
+    try { if (typeof Track !== 'undefined') Track.signedUp(); } catch (e) {}
     
     // אתחול נתוני משתמש חדש
     favorites = [];
@@ -8532,6 +8726,8 @@ auth.onAuthStateChanged(async (user) => {
     try {
       currentUser = user.uid;
       userName = user.email.split('@')[0];
+      try { if (typeof Track !== 'undefined') Track.signedIn(user.uid); } catch (e) {}
+      try { adminCheck(); } catch (e) {}
       
       // === SHOW APP IMMEDIATELY ===
       const loginScreen = document.getElementById('login-screen');
@@ -8582,6 +8778,7 @@ auth.onAuthStateChanged(async (user) => {
     
   } else {
     // No user — show login screen
+    try { if (typeof Track !== 'undefined') Track.page('login'); } catch (e) {}
     const loginScreen = document.getElementById('login-screen');
     const appContainer = document.getElementById('app-container');
     const bottomNav = document.getElementById('bottom-nav');
@@ -8598,8 +8795,9 @@ auth.onAuthStateChanged(async (user) => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Firebase יטפל בהתחברות דרך onAuthStateChanged
-  setInterval(fetchData, REFRESH_INTERVAL);
+  // Firebase יטפל בהתחברות דרך onAuthStateChanged (it fetches right after
+  // sign-in). Visitors on the login screen get their first data here.
+  setTimeout(() => { if (!_lastFetchAt) fetchData(); }, 2500);
 
   // Zoom is locked: when the page is zoomed, iOS detaches fixed elements
   // (the bottom nav) from the screen edge. Pinch is blocked here; double-tap
@@ -8944,7 +9142,16 @@ function checkFavoriteAlerts(newCompanies) {
   });
 }
 
-async function fetchData() {
+// One request at a time: a pull-to-refresh during a scheduled refresh shares it
+function fetchData() {
+  if (_fetchInFlight) return _fetchInFlight;
+  _lastFetchAt = Date.now();
+  clearTimeout(_refreshTimer);
+  _fetchInFlight = fetchSheetData().finally(() => { _fetchInFlight = null; scheduleRefresh(); });
+  return _fetchInFlight;
+}
+
+async function fetchSheetData() {
   const btn = document.getElementById('refresh-btn');
   if (btn) {
     btn.textContent = '🔄';
@@ -8959,11 +9166,13 @@ async function fetchData() {
   ];
 
   for (const proxy of PROXIES) {
+    const viaProxy = proxy !== PROXIES[0];
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10000);
       
-      const res = await fetch(proxy(SHEET_URL + '&t=' + Date.now()), {
+      // A per-minute key: fresh data every minute without a new URL per request
+      const res = await fetch(proxy(SHEET_URL + '&t=' + Math.floor(Date.now() / 60000)), {
         signal: controller.signal
       });
       clearTimeout(timeoutId);
@@ -8974,6 +9183,8 @@ async function fetchData() {
       window._rawCSV = text;
       const parsed = parseSheetData(text);
       if (parsed.length > 0) {
+        // The admin page shows how often the sheet failed and a proxy had to help
+        if (viaProxy) try { if (typeof Track !== 'undefined') Track.ev('sys', 'sheet_proxy'); } catch (e) {}
         // עדכן את מערך החברות
         companies.length = 0;
         companies.push(...parsed);
@@ -9031,6 +9242,7 @@ async function fetchData() {
   }
 
   // אם כל ה-proxies נכשלו - הצג הודעת שגיאה או נתוני גיבוי
+  try { if (typeof Track !== 'undefined') Track.ev('sys', 'sheet_fail'); } catch (e) {}
   if (companies.length === 0) {
     // אין נתונים בכלל - הצג שגיאת רשת
     const grid = document.getElementById('cards-grid');
@@ -9513,6 +9725,8 @@ async function confirmAddToPortfolio() {
     }
   } catch(e) { /* non-critical */ }
 
+  try { if (typeof Track !== 'undefined') Track.ev('act', 'buy'); } catch (e) {}
+
   // Cocktailisimo promo trigger - shows celebration modal for purchases ≥ ₪1000
   try {
     if (window.CocktailisimoPromo && typeof window.CocktailisimoPromo.triggerOnPurchase === 'function') {
@@ -9616,6 +9830,7 @@ async function confirmSell() {
   if (tax === 0) {
     showToast(`💰 נמכרו ${quantity} מניות ${company.name} ${profitText}`, netProfit >= 0 ? 'success' : 'warning');
   }
+  try { if (typeof Track !== 'undefined') Track.ev('act', 'sell'); } catch (e) {}
 
   // Log activity (sell event for activity feed)
   try {
@@ -9877,7 +10092,7 @@ async function resetInitialCashOnly() {
     showToast('✅ סכום התחלתי אופס ל-₪30,000 - כל המניות נשמרו', 'success');
 
     // Update leaderboard with new return percent
-    try { saveMyPerformance(); } catch(e) {}
+    try { saveMyPerformance(true); } catch(e) {}
 
     // Refresh views
     try { renderSettings(); } catch(e) {}
@@ -10588,6 +10803,7 @@ function refreshPeriodBoxes(stockId) {
 function openModal(id) {
   const c = companies.find(x => x.id === id);
   if (!c) return;
+  try { if (typeof Track !== 'undefined') Track.ev('pv', 'stock'); } catch (e) {}
   setTimeout(() => { try { ensureHistoricalChanges(id); } catch (e) {} }, 300);
   
   window.currentModalStock = c;
@@ -11963,12 +12179,17 @@ async function openUserProfile(userId) {
     let isFollowing = false;
     let followerCount = 0;
     try {
-      const followersSnap = await db.collection('users').doc(userId)
-        .collection('followers').get();
-      followerCount = followersSnap.size;
-      followersSnap.forEach(doc => {
-        if (doc.id === currentUser) isFollowing = true;
-      });
+      // A count and one document, instead of reading every follower
+      const [n, mine] = await Promise.all([
+        fsCount('users/' + userId + '/followers'),
+        db.collection('users').doc(userId).collection('followers').doc(currentUser).get()
+      ]);
+      isFollowing = mine.exists;
+      if (n != null) followerCount = n;
+      else {
+        const followersSnap = await db.collection('users').doc(userId).collection('followers').get();
+        followerCount = followersSnap.size;
+      }
     } catch(e) { /* ignore */ }
 
     // Joined date
@@ -14330,13 +14551,10 @@ async function loadCompetition() {
     await saveMyPerformance();
     await checkAndUpdateCrown();
 
-    // Load all competitors
-    const snapshot = await db.collection(LEADERBOARD)
-      .orderBy('returnPercent', 'desc')
-      .limit(100)
-      .get();
+    // The top 100 (shared, cached for a few minutes)
+    const top = await lbTop();
 
-    if (snapshot.empty) {
+    if (!top.length) {
       content.innerHTML = `
         <div class="comp-arena-banner">
           <div class="comp-arena-title">🏆 זירת התחרות</div>
@@ -14351,8 +14569,7 @@ async function loadCompetition() {
       return;
     }
 
-    _competitionData = [];
-    snapshot.forEach(doc => _competitionData.push({ id: doc.id, ...doc.data() }));
+    _competitionData = top.map(e => Object.assign({ userId: e.id }, e));
 
     renderCompetition();
   } catch(e) {
@@ -14968,7 +15185,10 @@ const SEASON_ID = 'season2';
 const LEADERBOARD = 'leaderboard_s2';
 
 // Save current user's performance to leaderboard (auto-registration)
-async function saveMyPerformance() {
+// Several screens call this on open. The season start is read once per
+// session, and the same numbers are not saved again within 5 minutes.
+let _lbMine = { uid: null, start: null, key: '', at: 0 };
+async function saveMyPerformance(force) {
   if (!currentUser || !db) return;
   // Until live prices arrive the list holds stale placeholder prices; a season
   // baseline taken from them would skew the player's return for the whole season
@@ -14978,13 +15198,18 @@ async function saveMyPerformance() {
   const profile = getCurrentUserProfile();
   const worth = stats.totalPortfolioWorth;
   const ref = db.collection(LEADERBOARD).doc(currentUser);
+  if (_lbMine.uid !== currentUser) _lbMine = { uid: currentUser, start: null, key: '', at: 0 };
+  const key = Math.round(worth) + ':' + portfolio.length + ':' + (profile.name || '') + ':' + (profile.avatar || '');
+  if (!force && key === _lbMine.key && Date.now() - _lbMine.at < 5 * 60 * 1000) return;
 
   try {
-    let start = null;
-    try {
-      const mine = await ref.get();
-      if (mine.exists && mine.data().seasonStartValue > 0) start = mine.data().seasonStartValue;
-    } catch (e) { /* first save of the season */ }
+    let start = _lbMine.start;
+    if (!start) {
+      try {
+        const mine = await ref.get();
+        if (mine.exists && mine.data().seasonStartValue > 0) start = mine.data().seasonStartValue;
+      } catch (e) { /* first save of the season */ }
+    }
 
     const entry = {
       userId: currentUser,
@@ -15001,9 +15226,126 @@ async function saveMyPerformance() {
       entry.seasonStartedAt = firebase.firestore.FieldValue.serverTimestamp();
     }
     await ref.set(entry, { merge: true });
+    Object.assign(_lbMine, { start: start || worth, key, at: Date.now() });
+    // A plain copy for the cached board and the rank (no server timestamps)
+    window._myLbEntry = { userId: currentUser, displayName: entry.displayName, userAvatar: entry.userAvatar,
+      userProfilePic: entry.userProfilePic, portfolioValue: worth, returnPercent: entry.returnPercent, stockCount: entry.stockCount };
+    if (window._homeRank === null) window._homeRank = undefined;  // allow one more rank lookup
   } catch(e) {
     console.warn('saveMyPerformance failed:', e);
   }
+}
+
+// ---- Counting without reading every document ----
+// The compat SDK has no count(), so counts go through Firestore's REST API
+// with the user's own sign-in token. Security rules apply as usual, and a
+// count costs one read per 1,000 matching documents instead of one per document.
+const FS_REST = 'https://firestore.googleapis.com/v1/projects/' + firebaseConfig.projectId + '/databases/(default)/documents';
+const FS_OPS = { '<': 'LESS_THAN', '<=': 'LESS_THAN_OR_EQUAL', '>': 'GREATER_THAN', '>=': 'GREATER_THAN_OR_EQUAL', '==': 'EQUAL' };
+function fsValue(v) {
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (v instanceof Date) return { timestampValue: v.toISOString() };
+  return { stringValue: String(v) };
+}
+// fsCount('users') or fsCount('daily_lm/2026-12-05/scores', [['stars', '>=', 2]]); null when it fails
+async function fsCount(path, filters) {
+  const user = auth && auth.currentUser;
+  if (!user) return null;
+  const parts = path.split('/'), collectionId = parts.pop();
+  const parent = FS_REST + (parts.length ? '/' + parts.map(encodeURIComponent).join('/') : '');
+  const where = (filters || []).map(([f, op, v]) => ({ fieldFilter: { field: { fieldPath: f }, op: FS_OPS[op], value: fsValue(v) } }));
+  const structuredQuery = { from: [{ collectionId }] };
+  if (where.length === 1) structuredQuery.where = where[0];
+  else if (where.length > 1) structuredQuery.where = { compositeFilter: { op: 'AND', filters: where } };
+  try {
+    const token = await user.getIdToken();
+    const res = await fetch(parent + ':runAggregationQuery', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ structuredAggregationQuery: { structuredQuery, aggregations: [{ alias: 'n', count: {} }] } })
+    });
+    if (!res.ok) return null;
+    const out = await res.json();
+    const row = Array.isArray(out) ? out.find(r => r && r.result) : null;
+    const n = row && row.result.aggregateFields && row.result.aggregateFields.n;
+    return n ? Number(n.integerValue || 0) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// ---- The top of the season board, shared ----
+// Community ranking, the competition screen and the top-investors list used
+// to read the board on every visit. Now one read of 100 entries serves them
+// all for 3 minutes (also across reloads, in this tab).
+const LB_TOP_N = 100, LB_TTL = 3 * 60 * 1000;
+let _lbTop = null;
+async function lbTop(force) {
+  const k = 'lb_top_' + LEADERBOARD;
+  if (!force && !_lbTop) {
+    try { const c = JSON.parse(sessionStorage.getItem(k) || 'null'); if (c && Array.isArray(c.list) && Date.now() - c.at < LB_TTL) _lbTop = c; } catch (e) {}
+  }
+  if (force || !_lbTop || Date.now() - _lbTop.at > LB_TTL) {
+    const snap = await db.collection(LEADERBOARD).orderBy('returnPercent', 'desc').limit(LB_TOP_N).get();
+    const list = [];
+    snap.forEach(d => {
+      const e = { id: d.id };
+      const data = d.data();
+      // keep plain values only, so the copy survives JSON
+      for (const f in data) if (data[f] === null || typeof data[f] !== 'object' || Array.isArray(data[f])) e[f] = data[f];
+      list.push(e);
+    });
+    _lbTop = { at: Date.now(), list };
+    try { sessionStorage.setItem(k, JSON.stringify(_lbTop)); } catch (e) {}
+  }
+  // My own row as just saved, so it is current even when the rest is cached
+  let list = _lbTop.list.slice();
+  const me = window._myLbEntry;
+  if (me && me.userId === currentUser) {
+    const old = list.find(e => e.id === me.userId);
+    list = list.filter(e => e.id !== me.userId);
+    const last = list[list.length - 1];
+    if (old || list.length < LB_TOP_N || (last && me.returnPercent > (last.returnPercent || 0))) list.push(Object.assign({}, old, me, { id: me.userId }));
+    list.sort((a, b) => (b.returnPercent || 0) - (a.returnPercent || 0));
+    if (list.length > LB_TOP_N) list.length = LB_TOP_N;
+  }
+  return list;
+}
+
+// ---- My place on the board ----
+// Two counts and one read, instead of reading the whole board. Cached 5 minutes.
+async function lbMyRank() {
+  if (!db || !currentUser) return null;
+  const key = 'lb_rank_' + LEADERBOARD + '_' + currentUser;
+  try { const c = JSON.parse(sessionStorage.getItem(key) || 'null'); if (c && Date.now() - c.at < 5 * 60 * 1000) return c; } catch (e) {}
+  let ret = window._myLbEntry && window._myLbEntry.userId === currentUser ? window._myLbEntry.returnPercent : null;
+  if (ret == null) {
+    const d = await db.collection(LEADERBOARD).doc(currentUser).get();
+    if (!d.exists) return null;
+    ret = d.data().returnPercent || 0;
+  }
+  const [above, total, next] = await Promise.all([
+    fsCount(LEADERBOARD, [['returnPercent', '>', ret]]),
+    fsCount(LEADERBOARD),
+    db.collection(LEADERBOARD).where('returnPercent', '>', ret).orderBy('returnPercent', 'asc').limit(1).get().catch(() => null)
+  ]);
+  let r;
+  if (above != null && total != null) {
+    const n = next && !next.empty ? next.docs[0].data() : null;
+    r = { rank: above + 1, total: Math.max(total, above + 1), ret, gap: n ? (n.returnPercent || 0) - ret : 0, nextName: n ? (n.displayName || 'משקיע') : '' };
+  } else {
+    // Counting is unavailable: fall back to the shared top 100
+    const list = await lbTop();
+    const i = list.findIndex(e => e.id === currentUser);
+    if (i < 0) return null;
+    const prev = list[i - 1];
+    r = { rank: i + 1, total: list.length, ret: list[i].returnPercent || 0,
+      gap: prev ? (prev.returnPercent || 0) - (list[i].returnPercent || 0) : 0, nextName: prev ? (prev.displayName || 'משקיע') : '', partial: list.length >= LB_TOP_N };
+  }
+  r.at = Date.now();
+  try { sessionStorage.setItem(key, JSON.stringify(r)); } catch (e) {}
+  return r;
 }
 
 // Called after login to ensure user is in leaderboard + check for crown changes
@@ -15018,8 +15360,12 @@ async function initLeaderboardEntry() {
 }
 
 // Check who's currently #1 and update their crown days counter
+let _crownCheckedAt = 0;
 async function checkAndUpdateCrown() {
   if (!db) return;
+  // Every visit to the competition used to check; the crown moves once a day
+  if (Date.now() - _crownCheckedAt < 10 * 60 * 1000) return;
+  _crownCheckedAt = Date.now();
 
   try {
     // Get top 1 entry (sorted by RETURN PERCENT - the competitive metric)
@@ -16582,51 +16928,43 @@ function loadTVChart(stockId, rangeDays) {
 // ========== PRICE HISTORY COLLECTION ==========
 
 // שמירת מחירים היסטוריים ל-Firebase
+// One shared sample an hour, during trading hours only. Before, every open app
+// tried to save every share each 15 minutes, around the clock: about 12,000
+// writes a day, more than half of Firebase's free daily writes, and duplicates
+// when two apps saved at once. Now a lock document taken in a transaction lets
+// one app save each hour, and each sample has a fixed id for its hour.
+const PRICE_SAMPLE_MS = 60 * 60 * 1000;
+let _priceSlotDone = 0;
 async function savePriceHistory() {
-  if (!db || !currentUser || !companies.length) return;
-
-  // Every signed-in user used to write all stocks every 15 minutes. One fresh
-  // sample is enough for everyone: skip if someone saved in the last 14 min.
+  if (!db || !currentUser || !window._lastUpdateTime || !taseClock().open) return;
+  const slot = Math.floor(Date.now() / PRICE_SAMPLE_MS);
+  if (_priceSlotDone >= slot) return;
+  const live = companies.filter(c => !c.retired && c.price > 0);
+  if (!live.length) return;
   try {
-    const recent = await db.collection('price_history')
-      .where('stockId', '==', companies[0].id)
-      .where('timestamp', '>', Date.now() - 14 * 60 * 1000)
-      .limit(1)
-      .get();
-    if (!recent.empty) return;
-  } catch (e) { /* if the check fails, fall through and save */ }
-
-  try {
-    const timestamp = Date.now();
-    const batch = [];
-    
-    // שמור את כל המניות
-    for (const company of companies) {
-      if (company.retired) continue;
-      const priceData = {
-        stockId: company.id,
-        price: company.price,
-        changePercent: company.changePercent,
-        volume: company.volume,
-        timestamp: timestamp,
-        date: new Date().toISOString()
-      };
-      
-      batch.push(
-        db.collection('price_history').add(priceData)
-      );
-    }
-    
-    // שמור הכל בבת אחת
-    await Promise.all(batch);
-
+    const lock = db.collection('meta').doc('price_history');
+    const mine = await db.runTransaction(async tx => {
+      const cur = await tx.get(lock);
+      if (cur.exists && (cur.data().slot || 0) >= slot) return false;
+      tx.set(lock, { slot, at: firebase.firestore.FieldValue.serverTimestamp() });
+      return true;
+    });
+    _priceSlotDone = slot;
+    if (!mine) return;
+    const timestamp = Date.now(), date = new Date(timestamp).toISOString();
+    const batch = db.batch();
+    live.forEach(c => batch.set(db.collection('price_history').doc(c.id + '_' + slot), {
+      stockId: c.id,
+      price: c.price,
+      changePercent: c.changePercent,
+      volume: c.volume,
+      timestamp,
+      date
+    }));
+    await batch.commit();
   } catch (error) {
-    // Silently fail - price_history is optional and requires Firestore Rules
-    // If you want to enable this, add to Firestore Rules:
-    //   match /price_history/{docId} { allow read, write: if request.auth != null; }
-    if (error.code !== 'permission-denied') {
-      console.warn('Price history save (non-critical):', error.message);
-    }
+    // Optional data: the app works without it
+    if (error.code !== 'permission-denied') console.warn('Price history save (non-critical):', error.message);
   }
 }
 
@@ -16667,18 +17005,11 @@ async function getHistoricalData(stockId, days) {
 
 // התחל/עצור איסוף נתונים היסטוריים
 function startPriceHistoryCollection() {
-  if (priceHistoryTimer) {
-    clearInterval(priceHistoryTimer);
-  }
-  
-  // First sample once market data is in (the list starts as a placeholder)
-  setTimeout(() => savePriceHistory(), 20000);
-  
-  // שמור כל 15 דקות (לא כל 10 שניות — חיסכון קריטי ב-Firebase)
-  priceHistoryTimer = setInterval(() => {
-    savePriceHistory();
-  }, 15 * 60 * 1000);
-  
+  if (priceHistoryTimer) clearInterval(priceHistoryTimer);
+  // First try once market data is in; then a cheap local check every 10
+  // minutes (it only reaches Firebase once an hour, while the market is open)
+  setTimeout(() => savePriceHistory(), 30000);
+  priceHistoryTimer = setInterval(() => savePriceHistory(), 10 * 60 * 1000);
 }
 
 function stopPriceHistoryCollection() {
@@ -17510,18 +17841,14 @@ function renderHomeStations() {
       ${st.action ? `<button type="button" class="td-cta" onclick="${st.action}">${st.cta || 'לפתוח'}</button>` : ''}
     </div>`).join('');
 
-  if (!window._homeRankLoading && !window._homeRank && db && currentUser) {
+  // Looked up once per session (null = not on the board yet; a save retries).
+  // Before, a player outside the top 200 re-read 200 entries on every refresh.
+  if (!window._homeRankLoading && window._homeRank === undefined && db && currentUser) {
     window._homeRankLoading = true;
-    db.collection(LEADERBOARD).orderBy('returnPercent', 'desc').limit(200).get().then(snap => {
-      const list = []; snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-      const i = list.findIndex(e => e.id === currentUser);
-      if (i >= 0) {
-        const prev = list[i - 1];
-        window._homeRank = { rank: i + 1, total: list.length, ret: list[i].returnPercent || 0,
-          gap: prev ? (prev.returnPercent || 0) - (list[i].returnPercent || 0) : 0, nextName: prev ? (prev.displayName || 'משקיע') : '' };
-        renderHomeStations();
-      }
-    }).catch(() => {}).finally(() => { window._homeRankLoading = false; });
+    lbMyRank().then(r => {
+      window._homeRank = r || null;
+      if (r) renderHomeStations();
+    }).catch(() => { window._homeRank = null; }).finally(() => { window._homeRankLoading = false; });
   }
   const dt = document.getElementById('td-date-text');
   if (dt) dt.textContent = new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -17779,27 +18106,19 @@ async function renderProfile() {
     } catch(e) { /* ignore */ }
 
     // Count followers / following
-    let followerCount = 0;
-    let followingCount = 0;
-    try {
-      const followersSnap = await db.collection('users').doc(currentUser).collection('followers').get();
-      followerCount = followersSnap.size;
-    } catch(e) { /* ignore */ }
-    try {
-      const followingSnap = await db.collection('users').doc(currentUser).collection('following').get();
-      followingCount = followingSnap.size;
-    } catch(e) { /* ignore */ }
+    // Counted, not read (the whole board and both lists were read here before)
+    const countSub = async sub => {
+      const n = await fsCount('users/' + currentUser + '/' + sub);
+      return n != null ? n : (await db.collection('users').doc(currentUser).collection(sub).get()).size;
+    };
+    const [followerCount, followingCount, lbRank] = await Promise.all([
+      countSub('followers').catch(() => 0),
+      countSub('following').catch(() => 0),
+      lbMyRank().catch(() => null)
+    ]);
 
-    // Get leaderboard rank
-    let myRank = null;
-    try {
-      const lbSnap = await db.collection(LEADERBOARD).get();
-      const allUsers = [];
-      lbSnap.forEach(doc => allUsers.push({ id: doc.id, ...doc.data() }));
-      allUsers.sort((a, b) => (b.returnPercent || 0) - (a.returnPercent || 0));
-      const myIdx = allUsers.findIndex(u => u.id === currentUser);
-      if (myIdx >= 0) myRank = { position: myIdx + 1, total: allUsers.length };
-    } catch(e) { /* ignore */ }
+    // Leaderboard rank
+    const myRank = lbRank ? { position: lbRank.rank, total: lbRank.total } : null;
 
     // Avatar HTML
     const avatarHTML = profilePic
@@ -18076,6 +18395,9 @@ function renderSettings() {
       <button onclick="showAbout()" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
         <span style="color:var(--accent)"><i data-lucide="info" style="width:16px;height:16px"></i></span> אודות מגמת צמיחה
       </button>
+      ${window._isAdmin ? `<button onclick="openAdmin()" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
+        <span style="color:var(--accent)"><i data-lucide="bar-chart-3" style="width:16px;height:16px"></i></span> דף מנהלים · תנועה באפליקציה
+      </button>` : ''}
       <button onclick="showOnboarding()" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
         <span style="color:var(--accent)"><i data-lucide="graduation-cap" style="width:16px;height:16px"></i></span> מדריך למשתמש חדש
       </button>
@@ -19904,7 +20226,7 @@ if ('serviceWorker' in navigator) {
   const FOLD_DAYS = 3;
   const foldKey = () => 'ctl_fold_' + uid();
   function folded() { try { return Date.now() - Number(localStorage.getItem(foldKey()) || 0) < FOLD_DAYS * 864e5; } catch (e) { return false; } }
-  function fold(on) { try { if (on) localStorage.setItem(foldKey(), String(Date.now())); else localStorage.removeItem(foldKey()); } catch (e) {} renderCard(); }
+  function fold(on) { try { if (typeof Track !== 'undefined') Track.ev('ctl', on ? 'fold' : 'unfold'); if (on) localStorage.setItem(foldKey(), String(Date.now())); else localStorage.removeItem(foldKey()); } catch (e) {} renderCard(); }
   function link(place) { return `${CTL.url}?coupon=${CTL.coupon}&utm_source=megamat-tzmcha&utm_medium=app&utm_campaign=${place}`; }
 
   // ---- the offer, shared by the home card and the purchase popup ----
@@ -19944,6 +20266,9 @@ if ('serviceWorker' in navigator) {
     const a = age();
     if (a === 'minor') { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
+    // The funnel on the admin page: what was on screen, once per visit
+    const seen = k => { try { if (typeof Track !== 'undefined') Track.once('ctl', k); } catch (e) {} };
+    seen(folded() ? 'view_strip' : a === 'adult' ? 'view_card' : 'view_gate');
     if (folded()) {
       box.className = 'ctl-sp slim';
       box.innerHTML = a === 'adult'
@@ -19961,12 +20286,16 @@ if ('serviceWorker' in navigator) {
     }
   }
 
+  const track = k => { try { if (typeof Track !== 'undefined') Track.ev('ctl', k); } catch (e) {} };
   async function copy() {
+    track('copy');
     try { await navigator.clipboard.writeText(CTL.coupon); if (typeof showToast === 'function') showToast(`הקוד ${CTL.coupon} הועתק`, 'success'); }
     catch (e) { if (typeof showToast === 'function') showToast(`קוד ההנחה: ${CTL.coupon}`, 'info'); }
   }
   // How many times each place sent someone to the site (on this device)
   function clicked(place) {
+    track('click_' + place);
+    try { if (typeof Track !== 'undefined') Track.flush(); } catch (e) {}  // the tab may close
     try { const k = 'ctl_clicks'; const c = JSON.parse(localStorage.getItem(k) || '{}'); c[place] = (c[place] || 0) + 1; localStorage.setItem(k, JSON.stringify(c)); } catch (e) {}
     const pop = document.querySelector('.ctl-pop');
     if (pop) setTimeout(() => closePopup(false), 300);
@@ -20004,6 +20333,7 @@ if ('serviceWorker' in navigator) {
         <button type="button" class="ctl-pop-later" onclick="CocktailisimoPromo.close(true)">אולי בפעם אחרת</button>
       </div>`;
     document.body.appendChild(pop);
+    track('popup');
     fillPopup();
     document.addEventListener('keydown', onKey);
     pop.addEventListener('click', e => { if (e.target === pop) closePopup(true); });
@@ -20025,6 +20355,7 @@ if ('serviceWorker' in navigator) {
     const first = box.querySelector('button, a'); if (first) setTimeout(() => { try { first.focus({ preventScroll: true }); } catch (e) {} }, 60);
   }
   function answer(v, where) {
+    track(v + '_' + where);
     setAge(v);
     if (where === 'popup') { if (v === 'minor') closePopup(false); else fillPopup(); }
   }
@@ -20053,6 +20384,403 @@ if ('serviceWorker' in navigator) {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderCard); else renderCard();
 })();
+</script>
+
+<script>
+// ===== ADMIN: traffic page =====
+// Opens from Settings (admins only) or with #admin in the address. Admins are
+// the users with a document admins/{uid}, created by hand in the Firebase
+// console; for anyone else the security rules refuse the stats, and the page
+// explains how to become an admin. One visit costs about 300 reads at most
+// (30 days × 10 counters) plus a dozen counts.
+window._isAdmin = null;
+async function adminCheck() {
+  if (!db || !currentUser) return false;
+  if (window._isAdmin !== null) return window._isAdmin;
+  try { window._isAdmin = (await db.collection('admins').doc(currentUser).get()).exists; }
+  catch (e) { window._isAdmin = false; }
+  if (window._isAdmin) {
+    // The admin's own visits would skew the numbers: not counted unless chosen
+    try { if (localStorage.getItem('stats_off') === null) Track.optOut(true); } catch (e) {}
+    if (location.hash === '#admin') openAdmin();
+  }
+  return window._isAdmin;
+}
+
+const ADM = { data: null, range: 7, charts: [], loading: false };
+const ADM_PAGES = { dashboard: 'בית', watchlist: 'רשימות מעקב', market: 'שוק', all: 'כל המניות', compare: 'השוואה', stock: 'דף מניה',
+  portfolio: 'התיק', calc: 'מחשבון', budget: 'תקציב', learn: 'מסלול למידה', functions: 'למידה', lessons: 'שיעורים',
+  simulator: 'Trader Academy', challenges: 'אתגרים', community: 'קהילה', feed: 'פיד', competition: 'זירת התחרות',
+  profile: 'פרופיל', settings: 'הגדרות', login: 'מסך כניסה' };
+const ADM_SRC = { direct: 'ישיר', instagram: 'אינסטגרם', whatsapp: 'וואטסאפ', facebook: 'פייסבוק', x: 'X (טוויטר)',
+  linkedin: 'לינקדאין', tiktok: 'טיקטוק', google: 'גוגל', bing: 'Bing', telegram: 'טלגרם', youtube: 'יוטיוב', reddit: 'Reddit', other_site: 'אתר אחר' };
+const ADM_DEV = { ios: 'iPhone / iPad', android: 'אנדרואיד', desktop: 'מחשב', other_mobile: 'נייד אחר' };
+
+function admEl(id) { return document.getElementById(id); }
+function admNum(n) { return n == null || isNaN(n) ? '–' : Number(n).toLocaleString('he-IL'); }
+function admPct(a, b) { return b ? Math.round(a / b * 100) + '%' : '–'; }
+// The last n days, oldest first, in Israel time
+function admDays(n) {
+  const [y, m, d] = Track.day().split('-').map(Number);
+  const base = Date.UTC(y, m - 1, d, 12);
+  return Array.from({ length: n }, (_, i) => new Date(base - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
+}
+function admDayLabel(k, long) {
+  const [y, m, d] = k.split('-').map(Number);
+  return long ? new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }) : `${d}.${m}`;
+}
+// Add up the counters of several days: { k: {uv: 5}, pv: {...}, ... }
+function admSum(keys) {
+  const out = {};
+  keys.forEach(k => {
+    const day = ADM.data.days[k]; if (!day) return;
+    for (const g in day) { const o = out[g] = out[g] || {}; for (const f in day[g]) o[f] = (o[f] || 0) + (Number(day[g][f]) || 0); }
+  });
+  return out;
+}
+const admG = (sum, g, k) => (sum[g] && sum[g][k]) || 0;
+const admTotal = (sum, g, prefix) => Object.keys(sum[g] || {}).filter(k => !prefix || k.startsWith(prefix)).reduce((t, k) => t + sum[g][k], 0);
+
+function openAdmin() {
+  if (admEl('adm')) return;
+  const el = document.createElement('section');
+  el.id = 'adm'; el.className = 'adm'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'adm-title');
+  el.innerHTML = `
+    <div class="adm-in">
+      <header class="adm-top">
+        <div class="adm-head"><span class="adm-k">מגמת צמיחה · מנהלים</span><h1 id="adm-title">תנועה באפליקציה</h1></div>
+        <button type="button" class="adm-btn" id="adm-refresh" onclick="admLoad(true)">רענון</button>
+        <button type="button" class="adm-btn adm-x" onclick="closeAdmin()" aria-label="סגירת דף המנהלים">✕</button>
+      </header>
+      <div id="adm-body" aria-live="polite"><p class="adm-note">טוען…</p></div>
+    </div>`;
+  document.body.appendChild(el);
+  document.documentElement.classList.add('adm-open');
+  if (location.hash !== '#admin') history.pushState({ page: document.body.dataset.page || 'dashboard', admin: true }, '', '#admin');
+  document.addEventListener('keydown', admKey);
+  admEl('adm-refresh').focus({ preventScroll: true });
+  admStart();
+}
+function admKey(e) { if (e.key === 'Escape') closeAdmin(); }
+function closeAdmin(fromHistory) {
+  const el = admEl('adm'); if (!el) return;
+  ADM.charts.forEach(c => { try { c.destroy(); } catch (e) {} }); ADM.charts = [];
+  el.remove();
+  document.documentElement.classList.remove('adm-open');
+  document.removeEventListener('keydown', admKey);
+  if (!fromHistory && location.hash === '#admin') history.replaceState(history.state, '', location.pathname + location.search);
+}
+window.addEventListener('popstate', () => { if (admEl('adm') && location.hash !== '#admin') closeAdmin(true); });
+
+async function admStart() {
+  const body = admEl('adm-body');
+  if (!currentUser) { body.innerHTML = '<p class="adm-note">צריך להתחבר קודם.</p>'; return; }
+  const ok = await adminCheck();
+  if (!ok) {
+    const uid = escapeHtml(currentUser);
+    body.innerHTML = `
+      <section class="adm-sec">
+        <h2>הדף הזה למנהלים בלבד</h2>
+        <p class="adm-sub">כדי להפוך את החשבון הזה למנהל, צריך ליצור לו מסמך ב-Firebase (פעם אחת):</p>
+        <ol class="adm-steps">
+          <li>Firebase Console ← Firestore Database ← <b>Start collection</b>, בשם <code>admins</code></li>
+          <li>ב-Document ID להדביק את המזהה של החשבון הזה:
+            <span class="adm-uid"><code dir="ltr">${uid}</code><button type="button" class="adm-btn" onclick="admCopy('${uid}')">העתקה</button></span></li>
+          <li>להוסיף שדה <code>role</code> עם הערך <code>owner</code>, לשמור, ולרענן את הדף.</li>
+        </ol>
+        <p class="adm-sub">צריך גם לפרסם את חוקי Firestore המעודכנים (הקובץ firestore.rules), אחרת גם מנהל לא יוכל לקרוא את הנתונים.</p>
+      </section>`;
+    return;
+  }
+  admLoad(false);
+}
+
+async function admLoad(force) {
+  const body = admEl('adm-body'); if (!body || ADM.loading) return;
+  if (ADM.data && !force && Date.now() - ADM.data.at < 2 * 60 * 1000) { admRender(); return; }
+  ADM.loading = true;
+  const btn = admEl('adm-refresh'); if (btn) { btn.disabled = true; btn.textContent = 'טוען…'; }
+  if (!ADM.data) body.innerHTML = '<p class="adm-note">טוען את הנתונים…</p>';
+  try {
+    const d30 = admDays(30), ago = n => new Date(Date.now() - n * 864e5);
+    const statsP = db.collection('stats').where('d', '>=', d30[0]).get();
+    const c = (path, f) => fsCount(path, f);
+    const [snap, users, players, act1, act7, act30, dev, dev7, dev30, back, acct, daily] = await Promise.all([
+      statsP,
+      c('users'), c(LEADERBOARD),
+      c(LEADERBOARD, [['updatedAt', '>=', ago(1)]]), c(LEADERBOARD, [['updatedAt', '>=', ago(7)]]), c(LEADERBOARD, [['updatedAt', '>=', ago(30)]]),
+      c('stats_devices'), c('stats_devices', [['last', '>=', admDays(7)[0]]]), c('stats_devices', [['last', '>=', d30[0]]]),
+      c('stats_devices', [['days', '>=', 2]]), c('stats_devices', [['acct', '==', true]]),
+      c('daily_lm/' + lmToday() + '/scores')
+    ]);
+    const days = {};
+    snap.forEach(doc => {
+      const x = doc.data(), day = days[x.d] = days[x.d] || {};
+      for (const g in x) {
+        if (g === 'd' || !x[g] || typeof x[g] !== 'object') continue;
+        const o = day[g] = day[g] || {};
+        for (const f in x[g]) o[f] = (o[f] || 0) + (Number(x[g][f]) || 0);
+      }
+    });
+    ADM.data = { at: Date.now(), days, docs: snap.size, counts: { users, players, act1, act7, act30, dev, dev7, dev30, back, acct, daily } };
+    admRender();
+  } catch (e) {
+    body.innerHTML = `<section class="adm-sec"><h2>לא הצלחנו לטעון</h2><p class="adm-sub">${e && e.code === 'permission-denied'
+      ? 'Firebase סירב לקריאה. כנראה שחוקי Firestore המעודכנים עוד לא פורסמו.'
+      : 'נסה לרענן בעוד רגע.'}</p></section>`;
+  } finally {
+    ADM.loading = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'רענון'; }
+  }
+}
+
+function admSetRange(r) { ADM.range = r; admRender(); }
+
+function admKpi(value, label, note) {
+  return `<div class="adm-kpi"><b>${value}</b><span>${label}</span>${note ? `<small>${note}</small>` : ''}</div>`;
+}
+// A ranked list with a bar per row (one ink, the length is the number)
+function admRows(entries, labelOf, total, extra) {
+  if (!entries.length) return '<p class="adm-note">עוד אין נתונים לתקופה הזו.</p>';
+  const max = Math.max(...entries.map(e => e[1]), 1);
+  return `<ul class="adm-rows">${entries.map(([k, v]) => `
+    <li class="adm-row">
+      <span class="adm-row-l">${labelOf(k)}</span>
+      <span class="adm-row-v">${admNum(v)}${total ? ` <small>${admPct(v, total)}</small>` : ''}${extra ? extra(k) : ''}</span>
+      <span class="adm-bar" aria-hidden="true"><i style="width:${Math.max(2, v / max * 100)}%"></i></span>
+    </li>`).join('')}</ul>`;
+}
+const admSorted = (obj, n) => Object.entries(obj || {}).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, n || 50);
+const admLabel = (map, k) => map[k] ? escapeHtml(map[k]) : `<code dir="ltr">${escapeHtml(k)}</code>`;
+
+function admRender() {
+  const body = admEl('adm-body'); if (!body || !ADM.data) return;
+  ADM.charts.forEach(c => { try { c.destroy(); } catch (e) {} }); ADM.charts = [];
+  const C = ADM.data.counts, today = Track.day(), yest = admDays(2)[0];
+  const T = admSum([today]), Y = admSum([yest]);
+  const rangeKeys = ADM.range === 1 ? [today] : admDays(ADM.range);
+  const R = admSum(rangeKeys);
+  const rangeName = ADM.range === 1 ? 'היום' : `${ADM.range} הימים האחרונים`;
+  const vs = (g, k) => `אתמול: ${admNum(admG(Y, g, k))}`;
+  const empty = !Object.keys(ADM.data.days).length;
+
+  // sponsor funnel
+  const views = admTotal(R, 'ctl', 'view_');
+  const adult = admTotal(R, 'ctl', 'adult_'), minor = admTotal(R, 'ctl', 'minor_');
+  const clicks = admTotal(R, 'ctl', 'click_'), copies = admG(R, 'ctl', 'copy');
+  // health
+  const sheetFail = admG(R, 'sys', 'sheet_fail'), sheetProxy = admG(R, 'sys', 'sheet_proxy'), jsErr = admG(R, 'sys', 'js_error');
+  const visits = admG(R, 'k', 'ses');
+  const health = (n, okText, badText) => n
+    ? `<span class="adm-st warn"><i aria-hidden="true">!</i>${badText}</span>`
+    : `<span class="adm-st ok"><i aria-hidden="true">✓</i>${okText}</span>`;
+
+  // sources: visitors, new, sign-ups
+  const srcKeys = [...new Set([...Object.keys(R.src || {}), ...Object.keys(R.nsrc || {}), ...Object.keys(R.susrc || {})])]
+    .sort((a, b) => admG(R, 'src', b) - admG(R, 'src', a) || admG(R, 'susrc', b) - admG(R, 'susrc', a)).slice(0, 30);
+  const srcMax = Math.max(1, ...srcKeys.map(k => admG(R, 'src', k)));
+
+  const passes = [1, 2, 3, 4, 5].map(n => admG(R, 'game', 'pass_s' + n));
+  const offNow = Track.isOff();
+
+  body.innerHTML = `
+    ${empty ? `<p class="adm-note adm-first">הספירה מתחילה מהרגע שהגרסה הזו עלתה, אז בהתחלה יהיו כאן מעט נתונים. "משתמשים רשומים" ו"מחוברים פעילים" למטה נספרים כבר מכל הזמן.</p>` : ''}
+
+    <section class="adm-sec" aria-labelledby="adm-h-today">
+      <h2 id="adm-h-today">היום</h2>
+      <p class="adm-sub">${escapeHtml(admDayLabel(today, true))} · עד עכשיו</p>
+      <div class="adm-kpis">
+        ${admKpi(admNum(admG(T, 'k', 'uv')), 'מבקרים', vs('k', 'uv'))}
+        ${admKpi(admNum(admG(T, 'k', 'ses')), 'ביקורים', vs('k', 'ses'))}
+        ${admKpi(admNum(admG(T, 'k', 'au')), 'משתמשים מחוברים', vs('k', 'au'))}
+        ${admKpi(admNum(admG(T, 'k', 'su')), 'נרשמו', vs('k', 'su'))}
+        ${admKpi(admNum(admG(T, 'k', 'nv')), 'מבקרים חדשים', vs('k', 'nv'))}
+        ${admKpi(admNum(C.daily), 'שיחקו במשחק היומי')}
+      </div>
+    </section>
+
+    <section class="adm-sec" aria-labelledby="adm-h-all">
+      <h2 id="adm-h-all">כל המשתמשים</h2>
+      <p class="adm-sub">נספרים ישירות מהמאגר, כולל מלפני שהספירה התחילה</p>
+      <div class="adm-kpis">
+        ${admKpi(admNum(C.users), 'משתמשים רשומים')}
+        ${admKpi(admNum(C.players), 'בתחרות העונה')}
+        ${admKpi(admNum(C.act1), 'מחוברים ב-24 שעות')}
+        ${admKpi(admNum(C.act7), 'מחוברים ב-7 ימים')}
+        ${admKpi(admNum(C.act30), 'מחוברים ב-30 ימים')}
+        ${admKpi(admNum(C.dev7), 'מכשירים ב-7 ימים', `ב-30 ימים: ${admNum(C.dev30)}`)}
+        ${admKpi(admPct(C.back || 0, C.dev), 'חזרו יותר מיום אחד', `${admNum(C.back)} מתוך ${admNum(C.dev)} מכשירים`)}
+        ${admKpi(admPct(C.acct || 0, C.dev), 'מכשירים שהתחברו לחשבון')}
+      </div>
+    </section>
+
+    <div class="adm-range" role="group" aria-label="תקופה">
+      ${[[1, 'היום'], [7, '7 ימים'], [30, '30 ימים']].map(([r, t]) => `<button type="button" class="adm-chip" aria-pressed="${ADM.range === r}" onclick="admSetRange(${r})">${t}</button>`).join('')}
+    </div>
+
+    <section class="adm-sec" aria-labelledby="adm-h-range">
+      <h2 id="adm-h-range">${rangeName}</h2>
+      <div class="adm-kpis">
+        ${admKpi(admNum(ADM.range === 1 ? admG(R, 'k', 'uv') : C['dev' + ADM.range]), ADM.range === 1 ? 'מבקרים' : 'מבקרים שונים', ADM.range === 1 ? '' : 'מכשירים שנכנסו בתקופה')}
+        ${admKpi(admNum(visits), 'ביקורים')}
+        ${admKpi(admNum(admG(R, 'k', 'su')), 'הרשמות', admPct(admG(R, 'k', 'su'), admG(R, 'k', 'nv')) !== '–' ? `${admPct(admG(R, 'k', 'su'), admG(R, 'k', 'nv'))} מהמבקרים החדשים` : '')}
+        ${admKpi(admNum(admTotal(R, 'act', 'buy')), 'קניות בתיק הדמה', `מכירות: ${admNum(admG(R, 'act', 'sell'))}`)}
+      </div>
+      ${ADM.range > 1 ? `
+      <h3 class="adm-h3">מבקרים ביום</h3>
+      <div class="adm-chart"><canvas id="adm-c-days" role="img" aria-label="מבקרים ביום, ${rangeName}"></canvas></div>
+      <details class="adm-table"><summary>הנתונים בטבלה</summary>
+        <table><thead><tr><th>יום</th><th>מבקרים</th><th>ביקורים</th><th>הרשמות</th></tr></thead><tbody>
+        ${rangeKeys.slice().reverse().map(k => { const s = admSum([k]); return `<tr><td>${escapeHtml(admDayLabel(k, true))}</td><td>${admNum(admG(s, 'k', 'uv'))}</td><td>${admNum(admG(s, 'k', 'ses'))}</td><td>${admNum(admG(s, 'k', 'su'))}</td></tr>`; }).join('')}
+        </tbody></table></details>` : ''}
+      <h3 class="adm-h3">ביקורים לפי שעה <small>שעון ישראל</small></h3>
+      <div class="adm-chart short"><canvas id="adm-c-hours" role="img" aria-label="ביקורים לפי שעה, ${rangeName}"></canvas></div>
+    </section>
+
+    <section class="adm-sec" aria-labelledby="adm-h-src">
+      <h2 id="adm-h-src">מאיפה הגיעו</h2>
+      <p class="adm-sub">לפי הקישור שדרכו נכנסו. קישור עם <code dir="ltr">?src=</code> (למטה) מסמן קמפיין.</p>
+      ${srcKeys.length ? `
+      <table class="adm-src"><thead><tr><th>מקור</th><th>מבקרים</th><th>חדשים</th><th>נרשמו</th></tr></thead><tbody>
+        ${srcKeys.map(k => `<tr><td>${admLabel(ADM_SRC, k)}<span class="adm-bar" aria-hidden="true"><i style="width:${Math.max(2, admG(R, 'src', k) / srcMax * 100)}%"></i></span></td>
+          <td>${admNum(admG(R, 'src', k))}</td><td>${admNum(admG(R, 'nsrc', k))}</td><td>${admNum(admG(R, 'susrc', k))}</td></tr>`).join('')}
+      </tbody></table>` : '<p class="adm-note">עוד אין נתונים לתקופה הזו.</p>'}
+    </section>
+
+    <section class="adm-sec" aria-labelledby="adm-h-pages">
+      <h2 id="adm-h-pages">מסכים</h2>
+      <p class="adm-sub">כמה פעמים כל מסך נפתח</p>
+      ${admRows(admSorted(R.pv, 14), k => admLabel(ADM_PAGES, k))}
+    </section>
+
+    <section class="adm-sec" aria-labelledby="adm-h-dev">
+      <h2 id="adm-h-dev">מכשירים</h2>
+      <p class="adm-sub">מבקרים לפי סוג מכשיר${admG(R, 'dev', 'pwa') ? ` · ${admNum(admG(R, 'dev', 'pwa'))} פתחו את האפליקציה המותקנת` : ''}</p>
+      ${admRows(admSorted(Object.fromEntries(Object.entries(R.dev || {}).filter(e => e[0] !== 'pwa'))), k => admLabel(ADM_DEV, k), admG(R, 'k', 'uv'))}
+    </section>
+
+    <section class="adm-sec" aria-labelledby="adm-h-ctl">
+      <h2 id="adm-h-ctl">חסות Cocktailisimo</h2>
+      <p class="adm-sub">מהכרטיס באפליקציה ועד המעבר לאתר. הזמנות בפועל רואים באתר הקוקטיילים (קוד BURSA20).</p>
+      <ol class="adm-funnel">
+        <li><b>${admNum(views)}</b><span>ראו את הכרטיס</span></li>
+        <li><b>${admNum(adult)}</b><span>אישרו שהם מעל 18</span><small>${admNum(minor)} ענו שהם מתחת ל-18 והכרטיס הוסתר להם</small></li>
+        <li><b>${admNum(copies)}</b><span>העתיקו את קוד ההנחה</span></li>
+        <li><b>${admNum(clicks)}</b><span>עברו לאתר</span><small>${admPct(clicks, views)} ממי שראו את הכרטיס</small></li>
+      </ol>
+      ${clicks ? `<h3 class="adm-h3">מאיפה עברו לאתר</h3>${admRows(admSorted(Object.fromEntries(Object.entries(R.ctl || {}).filter(e => e[0].startsWith('click_')).map(([k, v]) => [k.slice(6), v]))),
+        k => ({ home_card: 'הכרטיס בדף הבית', home_strip: 'הפס המכווץ בדף הבית', purchase_popup: 'החלון אחרי קנייה' }[k] || escapeHtml(k)), clicks)}` : ''}
+      <p class="adm-sub">החלון אחרי קנייה הוצג ${admNum(admG(R, 'ctl', 'popup'))} פעמים · הכרטיס כווץ ${admNum(admG(R, 'ctl', 'fold'))} פעמים</p>
+    </section>
+
+    <section class="adm-sec" aria-labelledby="adm-h-game">
+      <h2 id="adm-h-game">Trader Academy</h2>
+      <div class="adm-kpis">
+        ${admKpi(admNum(admG(R, 'game', 'daily_start')), 'התחילו את המשחק היומי', `סיימו: ${admNum(admG(R, 'game', 'daily_done'))}`)}
+        ${admKpi(admNum(admTotal(R, 'game', 'start_s')), 'התחילו שלב בקריירה', `סיימו: ${admNum(admG(R, 'game', 'stage_done'))}`)}
+        ${admKpi(admNum(admG(R, 'game', 'free_start')), 'אימון חופשי')}
+      </div>
+      <h3 class="adm-h3">עברו שלב</h3>
+      <ul class="adm-steps-row">${passes.map((v, i) => `<li><b>${admNum(v)}</b><span>שלב ${i + 1}</span></li>`).join('')}</ul>
+    </section>
+
+    <section class="adm-sec" aria-labelledby="adm-h-health">
+      <h2 id="adm-h-health">תקינות</h2>
+      <ul class="adm-health">
+        <li>${health(sheetFail, 'נתוני המניות נטענו בכל הביקורים', `נתוני המניות לא נטענו ${admNum(sheetFail)} פעמים`)}<small>הגיליון של Google לא ענה ${admNum(sheetProxy + sheetFail)} פעמים, ו-${admNum(sheetProxy)} מהן נטענו דרך שרת גיבוי. אם המספר גדל כשיש הרבה משתמשים, Google מגביל את הגיליון.</small></li>
+        <li>${health(jsErr, 'לא נרשמו שגיאות באפליקציה', `${admNum(jsErr)} שגיאות באפליקציה`)}<small>${visits ? `ב-${admNum(visits)} ביקורים` : ''}</small></li>
+      </ul>
+    </section>
+
+    <section class="adm-sec" aria-labelledby="adm-h-link">
+      <h2 id="adm-h-link">קישור לקמפיין</h2>
+      <p class="adm-sub">קישור עם שם משלו לכל פרסום (שלט בקמפוס, סטורי, קבוצת וואטסאפ). כך רואים כאן כמה הגיעו מכל אחד וכמה נרשמו.</p>
+      <div class="adm-link">
+        <label for="adm-src-in">שם המקור (אותיות באנגלית)</label>
+        <div class="adm-link-row">
+          <input id="adm-src-in" dir="ltr" placeholder="campus-library" autocomplete="off" oninput="admLink()" value="${escapeHtml(ADM.srcDraft || '')}">
+          <button type="button" class="adm-btn" onclick="admCopy(admEl('adm-link-out').textContent)">העתקה</button>
+        </div>
+        <code id="adm-link-out" class="adm-link-out" dir="ltr"></code>
+        <div class="adm-qr" id="adm-qr"></div>
+      </div>
+    </section>
+
+    <section class="adm-sec adm-foot">
+      <label class="adm-check"><input type="checkbox" ${offNow ? 'checked' : ''} onchange="Track.optOut(this.checked)"> לא לספור ביקורים מהמכשיר הזה</label>
+      <p class="adm-note">המספרים אנונימיים: אין בהם שמות או שמות משתמש. עודכן ${new Date(ADM.data.at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })} · ${admNum(ADM.data.docs)} מסמכי ספירה נקראו.</p>
+    </section>`;
+
+  admLink();
+  requestAnimationFrame(() => admCharts(rangeKeys, R));
+}
+
+function admCharts(rangeKeys, R) {
+  if (typeof Chart === 'undefined') return;
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue('--ba-ink').trim() || '#1d3b4f';
+  const ink2 = css.getPropertyValue('--ba-ink-2').trim() || '#5a7282';
+  const rule = css.getPropertyValue('--ba-rule').trim() || 'rgba(0,0,0,.15)';
+  const font = { family: css.getPropertyValue('--ba-sans').trim() || 'sans-serif', size: 12 };
+  const base = (title, unit) => ({
+    responsive: true, maintainAspectRatio: false, animation: false,
+    plugins: { legend: { display: false }, tooltip: { rtl: true, textDirection: 'rtl', displayColors: false, titleFont: font, bodyFont: font,
+      callbacks: { title: title, label: i => `${admNum(i.parsed.y)} ${unit}` } } },
+    scales: {
+      x: { grid: { display: false }, border: { color: rule }, ticks: { color: ink2, font, maxRotation: 0, autoSkip: true, autoSkipPadding: 8 } },
+      y: { beginAtZero: true, grid: { color: rule }, border: { display: false }, ticks: { color: ink2, font, precision: 0, maxTicksLimit: 5 } }
+    }
+  });
+  const bar = (data, colors) => ({ data, backgroundColor: colors || ink, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'start', maxBarThickness: 26, categoryPercentage: 0.8, barPercentage: 0.9 });
+  const daysEl = admEl('adm-c-days');
+  if (daysEl) {
+    const today = Track.day();
+    // Today is not over yet: a lighter bar
+    const colors = rangeKeys.map(k => k === today ? ink2 : ink);
+    ADM.charts.push(new Chart(daysEl, { type: 'bar', data: { labels: rangeKeys.map(k => admDayLabel(k)), datasets: [bar(rangeKeys.map(k => admG(admSum([k]), 'k', 'uv')), colors)] },
+      options: base(items => { const k = rangeKeys[items[0].dataIndex]; return admDayLabel(k, true) + (k === today ? ' (עד עכשיו)' : ''); }, 'מבקרים') }));
+  }
+  const hoursEl = admEl('adm-c-hours');
+  if (hoursEl) {
+    const hrs = Array.from({ length: 24 }, (_, h) => admG(R, 'hr', String(h)));
+    ADM.charts.push(new Chart(hoursEl, { type: 'bar', data: { labels: hrs.map((_, h) => String(h)), datasets: [bar(hrs)] },
+      options: base(items => `${items[0].dataIndex}:00–${items[0].dataIndex}:59`, 'ביקורים') }));
+  }
+}
+
+function admLink() {
+  const input = admEl('adm-src-in'), out = admEl('adm-link-out'); if (!input || !out) return;
+  ADM.srcDraft = input.value;
+  const src = input.value.toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
+  const url = location.origin + location.pathname + (src ? '?src=' + src : '');
+  out.textContent = url;
+  admQr(src ? url : '');
+}
+// The QR code library loads only when an admin makes a campaign link
+let _qrLib = null;
+function admQr(url) {
+  const box = admEl('adm-qr'); if (!box) return;
+  if (!url) { box.innerHTML = ''; return; }
+  if (!_qrLib) {
+    _qrLib = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+      s.onload = res; s.onerror = () => { _qrLib = null; rej(); };
+      document.head.appendChild(s);
+    });
+  }
+  _qrLib.then(() => {
+    if (admEl('adm-link-out').textContent !== url) return;
+    const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+    const name = 'qr-' + (url.split('src=')[1] || 'app') + '.gif';
+    box.innerHTML = `${qr.createSvgTag({ cellSize: 5, margin: 3, scalable: true, alt: 'קוד QR לקישור' })}
+      <a class="adm-btn" href="${qr.createDataURL(10, 4)}" download="${escapeHtml(name)}">הורדת קוד QR להדפסה</a>`;
+  }).catch(() => { box.innerHTML = '<p class="adm-note">לא הצלחנו לטעון את יוצר קוד ה-QR. אפשר להעתיק את הקישור לכל אתר QR.</p>'; });
+}
+async function admCopy(text) {
+  try { await navigator.clipboard.writeText(text); showToast('הועתק', 'success'); }
+  catch (e) { showToast(text, 'info'); }
+}
 </script>
 
 
@@ -21382,8 +22110,7 @@ async function renderCommunityRanking() {
   let list = [];
   try {
     try { await saveMyPerformance(); } catch (e) {}
-    const snap = await db.collection(LEADERBOARD).orderBy('returnPercent', 'desc').limit(100).get();
-    snap.forEach(d => list.push({ id: d.id, userId: d.id, ...d.data() }));
+    list = (await lbTop()).map(e => Object.assign({}, e, { userId: e.id }));
   } catch (e) {
     content.innerHTML = `<p class="pf-empty">לא הצלחנו לטעון את הדירוג. ${e.code === 'permission-denied' ? 'צריך לפרסם את חוקי Firestore המעודכנים.' : 'נסה שוב בעוד רגע.'}</p>`;
     return;
@@ -22635,12 +23362,7 @@ async function loadTopInvestors() {
   const target = document.getElementById('discover-top-investors');
   if (!target) return;
   try {
-    const snap = await db.collection(LEADERBOARD)
-      .orderBy('returnPercent', 'desc')
-      .limit(10)
-      .get();
-    const investors = [];
-    snap.forEach(d => investors.push({ id: d.id, ...d.data() }));
+    const investors = (await lbTop()).slice(0, 10);
 
     if (investors.length === 0) {
       target.innerHTML = `<div style="text-align:center;padding:20px;color:var(--text-tertiary);font-size:12px">אין נתונים עדיין</div>`;
@@ -22801,7 +23523,7 @@ async function doDiscoverSearch() {
   try {
     // Use cached all-users if recent, else fetch top 100 by leaderboard
     let users = window._socialState.cachedAllUsers;
-    if (!users || (Date.now() - window._socialState.cachedAllUsersAt) > 60000) {
+    if (!users || (Date.now() - window._socialState.cachedAllUsersAt) > 5 * 60 * 1000) {
       const snap = await db.collection(LEADERBOARD).limit(200).get();
       users = [];
       snap.forEach(d => users.push({ id: d.id, ...d.data() }));
@@ -25506,6 +26228,7 @@ function lmStart(mode, stage, fresh) {
   const rnd = lmRng(lmHash(seedStr));
   const rules = lmRulesFor(mode, stage);
   const months = lmDeck(rules, rnd);
+  try { if (typeof Track !== 'undefined') Track.ev('game', mode === 'stage' ? 'start_s' + stage : mode + '_start'); } catch (e) {}
   lm = {
     mode, stage, rules, date: today, months, month: 0, startMonth: Math.floor(rnd() * 12),
     paths: months.map(ev => { const fx = lmFx(ev); return Object.fromEntries(LM_ASSETS.map(a => [a.k, lmPath(fx[a.k] || 0, a.vol, rnd)])); }),
@@ -26246,6 +26969,7 @@ async function lmFinal() {
   lm.log.forEach(l => { l.reads.forEach(x => { g.readsTotal++; if (x) g.readsOk++; }); if (l.neutral) { g.neutralTotal++; if (l.ok) g.neutralOk++; } });
   const acc = g.readsTotal ? g.readsOk / g.readsTotal : 0;
   const got = lmStars(R, g), stars = got.filter(Boolean).length, passed = got[0];
+  try { if (typeof Track !== 'undefined') { Track.ev('game', lm.mode + '_done'); if (stage && passed) Track.ev('game', 'pass_s' + R.n); } } catch (e) {}
   const okMonths = lm.log.filter(l => l.ok).length;
   let run = 0, bestRun = 0; lm.log.forEach(l => { run = l.ok ? run + 1 : 0; bestRun = Math.max(bestRun, run); });
   const title = stage
@@ -27378,6 +28102,81 @@ button[style*="linear-gradient(135deg,#0ea5e9"], [style*="linear-gradient(135deg
 .ctl-pop-later { display: block; margin: 12px auto 0; padding: 4px; border: 0; background: none; color: var(--ba-ink-2); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .ctl-pop, .ctl-pop-card { transition: none; } }
 .td-legal { margin: 12px 0 0; font-size: 12px; color: var(--ba-ink-2); cursor: pointer; }
+
+/* ============================================================
+   Admin: traffic page (#admin)
+   ============================================================ */
+html.adm-open, html.adm-open body { overflow: hidden; }
+.adm { position: fixed; inset: 0; z-index: 100004; background: var(--ba-paper); color: var(--ba-ink); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; font-family: var(--ba-sans); }
+.adm-in { max-width: 760px; margin: 0 auto; padding: 0 16px calc(env(safe-area-inset-bottom) + 40px); }
+.adm-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top) + 12px) 0 12px; background: var(--ba-paper); border-bottom: 1px solid var(--ba-rule); }
+.adm-head { flex: 1; min-width: 0; }
+.adm-k { display: block; font-size: 12px; color: var(--ba-ink-2); letter-spacing: .02em; }
+.adm-top h1 { margin: 0; font-family: var(--ba-serif); font-size: 26px; line-height: 1.15; color: var(--ba-ink); }
+.adm-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 12px; border: 1px solid var(--ba-rule); border-radius: 4px; background: transparent; color: var(--ba-ink); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+.adm-btn:hover { border-color: var(--ba-ink-2); }
+.adm-btn:focus-visible, .adm-chip:focus-visible, .adm input:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+.adm-btn[disabled] { opacity: .6; cursor: default; }
+.adm-x { width: 40px; padding: 0; font-size: 16px; }
+.adm-sec { padding: 20px 0; border-bottom: 1px solid var(--ba-rule); }
+.adm-sec h2 { margin: 0 0 4px; font-family: var(--ba-serif); font-size: 21px; color: var(--ba-ink); }
+.adm-h3 { margin: 18px 0 8px; font-family: var(--ba-serif); font-size: 16px; color: var(--ba-ink); }
+.adm-h3 small { font-family: var(--ba-sans); font-size: 12px; font-weight: 400; color: var(--ba-ink-2); }
+.adm-sub { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--ba-ink-2); }
+.adm-note { margin: 12px 0; font-size: 13px; line-height: 1.5; color: var(--ba-ink-2); }
+.adm-first { padding: 10px 12px; border-inline-start: 3px solid var(--ba-ink); background: var(--ba-paper-2); color: var(--ba-ink); }
+.adm code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.adm-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); border-top: 1px solid var(--ba-rule); }
+.adm-kpi { padding: 12px 0 12px 12px; border-bottom: 1px solid var(--ba-rule); min-width: 0; }
+.adm-kpi b { display: block; font-family: var(--ba-serif); font-size: 30px; line-height: 1.1; color: var(--ba-ink); font-variant-numeric: tabular-nums; }
+.adm-kpi span { display: block; margin-top: 2px; font-size: 13px; color: var(--ba-ink); }
+.adm-kpi small { display: block; margin-top: 2px; font-size: 12px; color: var(--ba-ink-2); }
+.adm-range { display: flex; gap: 6px; padding: 18px 0 0; }
+.adm-chip { min-height: 36px; padding: 6px 14px; border: 1px solid var(--ba-rule); border-radius: 99px; background: transparent; color: var(--ba-ink); font: inherit; font-size: 14px; cursor: pointer; }
+.adm-chip[aria-pressed="true"] { background: var(--ba-ink); border-color: var(--ba-ink); color: var(--ba-paper); }
+.adm-chart { position: relative; height: 210px; }
+.adm-chart.short { height: 160px; }
+.adm-table { margin-top: 8px; font-size: 13px; }
+.adm-table summary { cursor: pointer; color: var(--ba-ink-2); padding: 6px 0; }
+.adm table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.adm th { text-align: start; font-size: 12px; font-weight: 500; color: var(--ba-ink-2); padding: 6px 8px 6px 0; border-bottom: 1px solid var(--ba-rule); }
+.adm td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--ba-rule); font-size: 14px; vertical-align: top; }
+.adm-src td:first-child { width: 55%; }
+.adm-src th:not(:first-child), .adm-src td:not(:first-child) { text-align: end; white-space: nowrap; }
+.adm-rows { list-style: none; margin: 0; padding: 0; }
+.adm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--ba-rule); font-size: 14px; }
+.adm-row-v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adm-row-v small { color: var(--ba-ink-2); font-size: 12px; margin-inline-start: 4px; }
+.adm-bar { grid-column: 1 / -1; display: block; height: 6px; margin-top: 4px; }
+.adm-bar i { display: block; height: 100%; background: var(--ba-ink); border-start-end-radius: 3px; border-end-end-radius: 3px; }
+.adm-funnel { list-style: none; margin: 0; padding: 0; counter-reset: f; }
+.adm-funnel li { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 0 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--ba-rule); }
+.adm-funnel b { font-family: var(--ba-serif); font-size: 26px; font-variant-numeric: tabular-nums; grid-row: span 2; }
+.adm-funnel span { font-size: 14px; }
+.adm-funnel small { grid-column: 2; font-size: 12px; color: var(--ba-ink-2); }
+.adm-steps-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--ba-rule); }
+.adm-steps-row li { padding: 10px 0; border-bottom: 1px solid var(--ba-rule); text-align: center; }
+.adm-steps-row b { display: block; font-family: var(--ba-serif); font-size: 22px; }
+.adm-steps-row span { font-size: 12px; color: var(--ba-ink-2); }
+.adm-health { list-style: none; margin: 0; padding: 0; }
+.adm-health li { padding: 10px 0; border-bottom: 1px solid var(--ba-rule); }
+.adm-health small { display: block; margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--ba-ink-2); }
+.adm-st { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.adm-st i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-style: normal; font-size: 12px; color: var(--ba-paper); }
+.adm-st.ok i { background: var(--ba-up); }
+.adm-st.warn i { background: var(--ba-down); }
+.adm-steps { margin: 0 0 12px; padding-inline-start: 20px; font-size: 14px; line-height: 1.7; }
+.adm-uid { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.adm-uid code { padding: 4px 6px; background: var(--ba-paper-2); word-break: break-all; }
+.adm-link label { display: block; font-size: 13px; color: var(--ba-ink-2); margin-bottom: 6px; }
+.adm-link-row { display: flex; gap: 8px; }
+.adm-link input { flex: 1; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--ba-rule); border-radius: 4px; background: transparent; color: var(--ba-ink); font: inherit; font-size: 16px; }
+.adm-link-out { display: block; margin-top: 10px; padding: 8px 10px; background: var(--ba-paper-2); word-break: break-all; text-align: left; }
+.adm-qr { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.adm-qr svg { width: 148px; height: 148px; background: #fff; }
+.adm-foot { border-bottom: 0; }
+.adm-check { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 40px; }
+.adm-check input { width: 18px; height: 18px; accent-color: var(--ba-ink); }
 
 /* ============================================================
    "התיק" screen (layout המסלול)
