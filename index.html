@@ -8221,6 +8221,10 @@ firebase.initializeApp(firebaseConfig);
 auth = firebase.auth();
 db = firebase.firestore();
 
+// #admin in the address opens the admin page once signed in. Remembered now:
+// the app's own navigation rewrites the address soon after load.
+window._admWanted = location.hash === '#admin';
+
 // ===== TRAFFIC STATS (read on the admin page) =====
 // Anonymous counts only: no names, no user ids, nothing typed. Each browser
 // gets a random id. Counts collect in memory and go out together, a few writes
@@ -20402,8 +20406,10 @@ async function adminCheck() {
   if (window._isAdmin) {
     // The admin's own visits would skew the numbers: not counted unless chosen
     try { if (localStorage.getItem('stats_off') === null) Track.optOut(true); } catch (e) {}
-    if (location.hash === '#admin') openAdmin();
   }
+  // #admin opens the page for everyone: admins see the numbers, others see
+  // how to become an admin (with their user id to copy)
+  if (window._admWanted) { window._admWanted = false; setTimeout(openAdmin, 600); }
   return window._isAdmin;
 }
 
@@ -20777,6 +20783,9 @@ function admQr(url) {
       <a class="adm-btn" href="${qr.createDataURL(10, 4)}" download="${escapeHtml(name)}">הורדת קוד QR להדפסה</a>`;
   }).catch(() => { box.innerHTML = '<p class="adm-note">לא הצלחנו לטעון את יוצר קוד ה-QR. אפשר להעתיק את הקישור לכל אתר QR.</p>'; });
 }
+// The sign-in can finish before this script has loaded; check again here
+try { auth.onAuthStateChanged(u => { if (u && window._admWanted) adminCheck(); }); } catch (e) {}
+
 async function admCopy(text) {
   try { await navigator.clipboard.writeText(text); showToast('הועתק', 'success'); }
   catch (e) { showToast(text, 'info'); }
