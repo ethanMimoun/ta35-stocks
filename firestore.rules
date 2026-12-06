@@ -89,15 +89,36 @@ service cloud.firestore {
         || (signedIn() && onlyChanges(['crownDays', 'currentMedal', 'lastMedal', 'lastDaysHeld']));
       allow delete: if isUser(uid);
     }
+    // The return is still computed in the browser, so these rules make
+    // cheating slow and bounded instead of instant:
+    //   * the return must match the portfolio value and the season start
+    //   * a new entry starts at 0%; the season start never moves
+    //   * at most +15% per save plus 2% per hour since the last save
+    //   * at most +300% in a season
+    // Deleting your entry and starting again only brings you back to 0%.
+    function lbEntryOk(uid) {
+      let d = request.resource.data;
+      return d.userId == uid
+        && d.portfolioValue is number && d.seasonStartValue is number && d.returnPercent is number
+        && d.seasonStartValue >= 1000 && d.seasonStartValue <= 10000000
+        && d.returnPercent >= -100 && d.returnPercent <= 300
+        && math.abs(d.returnPercent - (d.portfolioValue - d.seasonStartValue) * 100.0 / d.seasonStartValue) < 0.01
+        && d.updatedAt == request.time
+        && (!('displayName' in d) || (d.displayName is string && d.displayName.size() <= 60));
+    }
     match /leaderboard_s2/{uid} {
       allow read: if signedIn();
-      allow create: if isUser(uid);
-      // Others may only move the crown. The owner may not move their own
-      // season starting point once it is set.
-      allow update: if (isUser(uid)
-          && (!('seasonStartValue' in resource.data)
-              || request.resource.data.seasonStartValue == resource.data.seasonStartValue))
-        || (signedIn() && onlyChanges(['crownDays', 'currentMedal', 'lastMedal', 'lastDaysHeld']));
+      allow create: if isUser(uid) && lbEntryOk(uid)
+        && request.resource.data.returnPercent == 0;
+      // Others may only move the crown (the owner too, when they hold it)
+      allow update: if (signedIn() && onlyChanges(['crownDays', 'currentMedal', 'lastMedal', 'lastDaysHeld']))
+        || (isUser(uid) && lbEntryOk(uid)
+          && (('seasonStartValue' in resource.data)
+              ? request.resource.data.seasonStartValue == resource.data.seasonStartValue
+              : request.resource.data.returnPercent == 0)
+          && (!('updatedAt' in resource.data) || !('returnPercent' in resource.data)
+              || request.resource.data.returnPercent - resource.data.returnPercent
+                 <= 15 + (request.time.toMillis() - resource.data.updatedAt.toMillis()) / 3600000.0 * 2));
       allow delete: if isUser(uid);
     }
 
