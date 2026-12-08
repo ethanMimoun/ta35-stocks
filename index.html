@@ -27549,6 +27549,12 @@ function taStartClock() {
     }
     renderSectionTabs(page);
     document.body.dataset.page = page;
+    // Leaving a stock page by any route (the bottom bar, a section tab, back):
+    // close it, or it stays open under the next screen
+    if (page !== 'stock') {
+      const spv = document.getElementById('stock-page-view');
+      if (spv && spv.style.display !== 'none') spv.style.display = 'none';
+    }
     const mkv = document.getElementById('mk-view');
     if (mkv) {
       mkv.hidden = !(page === 'market' || page === 'all' || page === 'watchlist');
@@ -28060,6 +28066,12 @@ button[style*="linear-gradient(135deg,#0ea5e9"], [style*="linear-gradient(135deg
 
 /* ---- Bottom nav: paper with a rule; the active tab gets a short line ---- */
 .bottom-nav, [data-theme="dark"] .bottom-nav { background: var(--ba-paper) !important; border-top: 1px solid var(--ba-rule) !important; box-shadow: none !important; }
+/* iOS 26 Safari keeps fixed bars above its own bottom bar and lets the page
+   scroll in the strip between them, so the nav seemed to float over the
+   content. Its paper now continues down behind that strip (off screen on
+   every other browser). */
+.bottom-nav::before { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 50vh; background: var(--ba-paper); pointer-events: none; }
+html { background: var(--ba-paper); }
 .bottom-nav-item { color: var(--ba-ink-2); }
 .bottom-nav-item.active { color: var(--ba-ink); }
 .bottom-nav-item.active .bottom-nav-icon { background: transparent; }
