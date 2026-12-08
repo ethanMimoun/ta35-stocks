@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" class="signed-out">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -7943,130 +7943,130 @@ function stockDescription(id) {
 }
 
 const companies = [
-  {id: "OPCE", hebrewName: "או.פי.סי אנרגיה", name: "או.פי.סי אנרגיה", price: 114.1, changePercent: 0.71, marketCap: 35405579430.0, volume: 69408.0},
-  {id: "ORA", hebrewName: "אורמת טכנולוגיות", name: "אורמת טכנולוגיות", price: 343.1, changePercent: -0.12, marketCap: 6735586701.0, volume: 20833.0},
-  {id: "ICL", hebrewName: "ICL- כימיקלים לישראל", name: "ICL- כימיקלים לישראל", price: 16.0, changePercent: 1.01, marketCap: 20673339120.0, volume: 339693.0},
-  {id: "ESLT", hebrewName: "אלביט מערכות", name: "אלביט מערכות", price: 2845.0, changePercent: 0.92, marketCap: 133129420850.0, volume: 13300.0},
-  {id: "AMOT", hebrewName: "אמות השקעות", name: "אמות השקעות", price: 19.7, changePercent: 0.36, marketCap: 9717474288.0, volume: 124474.0},
-  {id: "ENLT", hebrewName: "אנלייט אנרגיה", name: "אנלייט אנרגיה", price: 225.2, changePercent: 1.17, marketCap: 31365315520.0, volume: 62476.0},
-  {id: "BEZQ", hebrewName: "בזק", name: "בזק", price: 7.7, changePercent: -0.26, marketCap: 21443596960.0, volume: 1029153.0},
-  {id: "BIG", hebrewName: "ביג", name: "ביג", price: 737.1, changePercent: -0.5, marketCap: 18473635089.0, volume: 6852.0},
-  {id: "DSCT", hebrewName: "בנק דיסקונט", name: "בנק דיסקונט", price: 32.8, changePercent: 0.21, marketCap: 40130176800.0, volume: 526123.0},
-  {id: "LUMI", hebrewName: "בנק לאומי", name: "בנק לאומי", price: 72.6, changePercent: 0.44, marketCap: 107497175680.0, volume: 435997.0},
-  {id: "POLI", hebrewName: "בנק הפועלים", name: "בנק הפועלים", price: 76.8, changePercent: 0.27, marketCap: 100771724410.0, volume: 331774.0},
-  {id: "MZTF", hebrewName: "בנק מזרחי טפחות", name: "בנק מזרחי טפחות", price: 231.6, changePercent: 0.09, marketCap: 60182175300.0, volume: 72084.0},
-  {id: "FIBI", hebrewName: "בנק בינלאומי", name: "בנק בינלאומי", price: 254.3, changePercent: 0.43, marketCap: 25425340200.0, volume: 23481.0},
-  {id: "DLEKG", hebrewName: "דלק קבוצה", name: "דלק קבוצה", price: 1109.3, changePercent: 0.81, marketCap: 20287022609.0, volume: 5897.0},
-  {id: "DIMRI", hebrewName: "דמרי", name: "דמרי", price: 432.8, changePercent: -0.09, marketCap: 9531896312.0, volume: 3220.0},
-  {id: "PHOE", hebrewName: "הפיניקס ביטחים", name: "הפיניקס ביטחים", price: 171.4, changePercent: -2.23, marketCap: 43505036940.0, volume: 253239.0},
-  {id: "HARL", hebrewName: "הראל השקעות", name: "הראל השקעות", price: 188.8, changePercent: -0.11, marketCap: 38896181100.0, volume: 178205.0},
-  {id: "TSEM", hebrewName: "טאואר", name: "טאואר", price: 575.5, changePercent: -3.23, marketCap: 64384820000.0, volume: 107005.0},
-  {id: "TEVA", hebrewName: "טבע", name: "טבע", price: 91.4, changePercent: -1.64, marketCap: 106609349140.0, volume: 201156.0},
-  {id: "CLIS", hebrewName: "כלל עסקי ביטוח", name: "כלל עסקי ביטוח", price: 252.5, changePercent: -0.08, marketCap: 20483303379.0, volume: 89955.0},
-  {id: "MVNE", hebrewName: "מבנה נדלן", name: "מבנה נדלן", price: 13.2, changePercent: -0.38, marketCap: 9844604000.0, volume: 233704.0},
-  {id: "MGDL", hebrewName: "מגדל ביטוח", name: "מגדל ביטוח", price: 18.6, changePercent: -1.69, marketCap: 19656673840.0, volume: 886320.0},
-  {id: "MLSR", hebrewName: "מליסרון", name: "מליסרון", price: 408.7, changePercent: -0.2, marketCap: 19539469758.0, volume: 9579.0},
-  {id: "MMHD", hebrewName: "מנורה מבטחים", name: "מנורה מבטחים", price: 511.0, changePercent: -0.83, marketCap: 31814040753.0, volume: 28503.0},
-  {id: "NVPT", hebrewName: "נאוויטס פרוליום", name: "נאוויטס פרוליום", price: 135.7, changePercent: 1.2, marketCap: 580369320.0, volume: 51481.0},
-  {id: "NVMI", hebrewName: "נובה", name: "נובה", price: 1473.0, changePercent: -2.49, marketCap: 46720670814.0, volume: 12670.0},
-  {id: "NWMD", hebrewName: "ניו-מד אנרגיה", name: "ניו-מד אנרגיה", price: 18.8, changePercent: 0.05, marketCap: 22041190000.0, volume: 222798.0},
-  {id: "NICE", hebrewName: "נייס", name: "נייס", price: 341.0, changePercent: 1.91, marketCap: 20698227238.0, volume: 27231.0},
-  {id: "NXSN", hebrewName: "נקסט ויז'ן", name: "נקסט ויז'ן", price: 328.7, changePercent: -0.66, marketCap: 30234813758.0, volume: 43172.0},
-  {id: "AZRG", hebrewName: "עזריאלי קבוצה", name: "עזריאלי קבוצה", price: 430.6, changePercent: -0.12, marketCap: 52450442750.0, volume: 16241.0},
-  {id: "FTAL", hebrewName: "פתאל החזקות", name: "פתאל החזקות", price: 585.8, changePercent: -0.56, marketCap: 9658745856.0, volume: 3051.0},
-  {id: "CAMT", hebrewName: "קמטק", name: "קמטק", price: 537.9, changePercent: -1.93, marketCap: 8149728973.0, volume: 13346.0},
-  {id: "SAE", hebrewName: "שופרסל", name: "שופרסל", price: 42.7, changePercent: 0.16, marketCap: 11386260028.0, volume: 77729.0},
-  {id: "STRS", hebrewName: "שטראוס", name: "שטראוס", price: 134.5, changePercent: 1.97, marketCap: 15716319360.0, volume: 30909.0},
-  {id: "SPEN", hebrewName: "שפיר הנדסה", name: "שפיר הנדסה", price: 37.0, changePercent: -0.48, marketCap: 13263777336.0, volume: 104947.0},
-  {id: "MGOR", hebrewName: "מגה אור", name: "מגה אור", price: 495.1, changePercent: -0.08, marketCap: 18888451178.0, volume: 33982.0},
-  {id: "DORL", hebrewName: "דוראל אנרגיה", name: "דוראל אנרגיה", price: 68.5, changePercent: 1.32, marketCap: 15453876061.0, volume: 788994.0},
-  {id: "TASE", hebrewName: "הבורסה לניירות ערך", name: "הבורסה לניירות ערך", price: 143.5, changePercent: 0.0, marketCap: 13304971295.0, volume: 207276.0},
-  {id: "ENRG", hebrewName: "אנרג'יקס", name: "אנרג'יקס", price: 20.6, changePercent: 1.28, marketCap: 12330573471.0, volume: 492431.0},
-  {id: "ELAL", hebrewName: "אל על", name: "אל על", price: 20.6, changePercent: 1.38, marketCap: 12222420419.0, volume: 1123830.0},
-  {id: "MTRX", hebrewName: "מטריקס", name: "מטריקס", price: 123.5, changePercent: 0.49, marketCap: 11431403295.0, volume: 35017.0},
-  {id: "SKBN", hebrewName: "שיכון ובינוי", name: "שיכון ובינוי", price: 18.3, changePercent: -2.03, marketCap: 10666916280.0, volume: 680396.0},
-  {id: "FIBIH", hebrewName: "פיבי החזקות", name: "פיבי החזקות", price: 278.5, changePercent: 0.14, marketCap: 9873560240.0, volume: 35743.0},
-  {id: "MTAV", hebrewName: "מיטב בית השקעות", name: "מיטב בית השקעות", price: 114.3, changePercent: -1.72, marketCap: 9739099521.0, volume: 43921.0},
-  {id: "PAZ", hebrewName: "פז קמעונאות ואנרגיה", name: "פז קמעונאות ואנרגיה", price: 865.5, changePercent: -0.52, marketCap: 9322689975.0, volume: 4527.0},
-  {id: "ELTR", hebrewName: "אלקטרה", name: "אלקטרה", price: 116.9, changePercent: -0.09, marketCap: 8962582720.0, volume: 37877.0},
-  {id: "ISRO", hebrewName: "ישרוטל", name: "ישרוטל", price: 141.5, changePercent: -0.91, marketCap: 8506005065.0, volume: 18798.0},
-  {id: "GVYM", hebrewName: "גב-ים", name: "גב-ים", price: 37.7, changePercent: -0.34, marketCap: 8369608000.0, volume: 60916.0},
-  {id: "AFPR", hebrewName: "אפי נכסים", name: "אפי נכסים", price: 195.8, changePercent: 0.41, marketCap: 8195851224.0, volume: 7781.0},
-  {id: "MSKE", hebrewName: "משק אנרגיה", name: "משק אנרגיה", price: 10.6, changePercent: 2.42, marketCap: 7832922044.0, volume: 287078.0},
-  {id: "BSEN", hebrewName: "בית שמש מנועים", name: "בית שמש מנועים", price: 809.8, changePercent: -0.02, marketCap: 7756461991.0, volume: 4809.0},
-  {id: "PTNR", hebrewName: "פרטנר", name: "פרטנר", price: 36.6, changePercent: 1.5, marketCap: 6876491292.0, volume: 171458.0},
-  {id: "FORTY", hebrewName: "פורמולה מערכות", name: "פורמולה מערכות", price: 429.2, changePercent: -0.07, marketCap: 6600911444.0, volume: 7823.0},
-  {id: "NYAX", hebrewName: "נאייקס", name: "נאייקס", price: 170.7, changePercent: -1.44, marketCap: 6525813204.0, volume: 19448.0},
-  {id: "ALHE", hebrewName: "אלוני חץ", name: "אלוני חץ", price: 28.6, changePercent: 0.6, marketCap: 6475735782.0, volume: 171215.0},
-  {id: "ARPT", hebrewName: "איירפורט סיטי", name: "איירפורט סיטי", price: 62.0, changePercent: 0.65, marketCap: 6450461400.0, volume: 80734.0},
-  {id: "CEL", hebrewName: "סלקום", name: "סלקום", price: 37.7, changePercent: 2.06, marketCap: 6363218134.0, volume: 350415.0},
-  {id: "ISRA", hebrewName: "ישראמקו", name: "ישראמקו", price: 2.4, changePercent: 0.54, marketCap: 6302434830.0, volume: 912557.0},
-  {id: "ORL", hebrewName: "בזן", name: "בזן", price: 2.0, changePercent: 0.25, marketCap: 6288914532.0, volume: 3689657.0},
-  {id: "RATI", hebrewName: "רציו", name: "רציו", price: 5.6, changePercent: -0.79, marketCap: 6256054350.0, volume: 745558.0},
-  {id: "HLAN", hebrewName: "חילן", name: "חילן", price: 270.7, changePercent: 0.26, marketCap: 6216446838.0, volume: 11475.0},
-  {id: "ILCO", hebrewName: "החברה לישראל", name: "החברה לישראל", price: 81.1, changePercent: 0.6, marketCap: 6159576629.0, volume: 41667.0},
-  {id: "ONE", hebrewName: "וואן טכנולוגיות", name: "וואן טכנולוגיות", price: 82.2, changePercent: 0.23, marketCap: 6053415141.0, volume: 79918.0},
-  {id: "DELG", hebrewName: "דלתא גליל", name: "דלתא גליל", price: 229.0, changePercent: -0.43, marketCap: 6027552510.0, volume: 15663.0},
-  {id: "TRPZ", hebrewName: "טורפז", name: "טורפז", price: 54.8, changePercent: 1.93, marketCap: 5989963320.0, volume: 193543.0},
-  {id: "NOFR", hebrewName: "נופר אנרגיה", name: "נופר אנרגיה", price: 149.1, changePercent: -0.47, marketCap: 5922016422.0, volume: 90240.0},
-  {id: "ASHG", hebrewName: "אשטרום קבוצה", name: "אשטרום קבוצה", price: 53.0, changePercent: -0.93, marketCap: 5911021100.0, volume: 91420.0},
-  {id: "IBI", hebrewName: "אי.בי.אי בית השקעות", name: "אי.בי.אי בית השקעות", price: 378.5, changePercent: -1.07, marketCap: 5365835530.0, volume: 22216.0},
-  {id: "MAXO", hebrewName: "מקס סטוק", name: "מקס סטוק", price: 38.1, changePercent: -0.76, marketCap: 5333289148.0, volume: 149575.0},
-  {id: "GNRS", hebrewName: "ג'נריישן קפיטל", name: "ג'נריישן קפיטל", price: 2.4, changePercent: -1.03, marketCap: 5319308880.0, volume: 2010456.0},
-  {id: "ISCN", hebrewName: "ישראל קנדה", name: "ישראל קנדה", price: 12.0, changePercent: -1.89, marketCap: 5183551044.0, volume: 225939.0},
-  {id: "AURA", hebrewName: "אאורה", name: "אאורה", price: 17.8, changePercent: -0.56, marketCap: 5048702226.0, volume: 123746.0},
-  {id: "YHNF", hebrewName: "יוחננוף", name: "יוחננוף", price: 345.2, changePercent: -0.43, marketCap: 5001209272.0, volume: 2946.0},
-  {id: "RMLI", hebrewName: "רמי לוי", name: "רמי לוי", price: 359.2, changePercent: 1.18, marketCap: 4948188336.0, volume: 22173.0},
-  {id: "AYAL", hebrewName: "איילון ביטוח", name: "איילון ביטוח", price: 167.1, changePercent: 0.18, marketCap: 4740989607.0, volume: 23258.0},
-  {id: "LAPD", hebrewName: "לפידות קפיטל", name: "לפידות קפיטל", price: 79.0, changePercent: 3.96, marketCap: 4707568130.0, volume: 14905.0},
-  {id: "RIT1", hebrewName: "ריט 1", name: "ריט 1", price: 22.8, changePercent: -1.08, marketCap: 4618488840.0, volume: 131009.0},
-  {id: "FOX", hebrewName: "פוקס", name: "פוקס", price: 325.3, changePercent: -0.52, marketCap: 4524474086.0, volume: 8700.0},
-  {id: "INRM", hebrewName: "אינרום", name: "אינרום", price: 30.1, changePercent: 1.65, marketCap: 4501237241.0, volume: 131400.0},
-  {id: "IES", hebrewName: "איי.אי.אס החזקות", name: "איי.אי.אס החזקות", price: 735.5, changePercent: -0.61, marketCap: 4277378948.0, volume: 5501.0},
-  {id: "IDIN", hebrewName: "ביטוח ישיר", name: "ביטוח ישיר", price: 284.0, changePercent: 1.83, marketCap: 4200360000.0, volume: 16906.0},
-  {id: "DNYA", hebrewName: "דניה סיבוס", name: "דניה סיבוס", price: 127.0, changePercent: 0.24, marketCap: 4180340890.0, volume: 13996.0},
-  {id: "EQTL", hebrewName: "אקויטל", name: "אקויטל", price: 111.0, changePercent: 1.28, marketCap: 4032745440.0, volume: 18608.0},
-  {id: "BLSR", hebrewName: "רבוע כחול נדל\"ן", name: "רבוע כחול נדל\"ן", price: 326.3, changePercent: 0.49, marketCap: 3980585908.0, volume: 33886.0},
-  {id: "AFHL", hebrewName: "אפקון החזקות", name: "אפקון החזקות", price: 617.5, changePercent: 0.67, marketCap: 3745482682.0, volume: 3530.0},
-  {id: "MISH", hebrewName: "מבטח שמיר", name: "מבטח שמיר", price: 383.0, changePercent: -1.29, marketCap: 3725534452.0, volume: 11161.0},
-  {id: "SCOP", hebrewName: "סקופ", name: "סקופ", price: 281.0, changePercent: -0.28, marketCap: 3718265060.0, volume: 6238.0},
-  {id: "ISRS", hebrewName: "ישרס", name: "ישרס", price: 753.0, changePercent: -0.26, marketCap: 3684446319.0, volume: 956.0},
-  {id: "ISCD", hebrewName: "ישראכרט", name: "ישראכרט", price: 11.3, changePercent: -0.88, marketCap: 3664715625.0, volume: 655652.0},
-  {id: "MRIN", hebrewName: "מור השקעות", name: "מור השקעות", price: 48.5, changePercent: -0.29, marketCap: 3539780481.0, volume: 50192.0},
-  {id: "AZRM", hebrewName: "אזורים", name: "אזורים", price: 15.5, changePercent: -1.9, marketCap: 3398553248.0, volume: 68780.0},
-  {id: "KEN", hebrewName: "קנון", name: "קנון", price: 216.4, changePercent: 2.03, marketCap: 3326656318.0, volume: 28611.0},
-  {id: "ARGO", hebrewName: "ארגו נכסים", name: "ארגו נכסים", price: 139.9, changePercent: 0.07, marketCap: 3286832984.0, volume: 24139.0},
-  {id: "VILR", hebrewName: "וילאר", name: "וילאר", price: 183.1, changePercent: 0.38, marketCap: 3218213206.0, volume: 3471.0},
-  {id: "ISHI", hebrewName: "מספנות ישראל", name: "מספנות ישראל", price: 122.5, changePercent: -1.05, marketCap: 3062500000.0, volume: 5432.0},
-  {id: "PRTC", hebrewName: "פריורטק", name: "פריורטק", price: 251.7, changePercent: -0.63, marketCap: 2993362386.0, volume: 24693.0},
-  {id: "DLTI", hebrewName: "דלתא ישראל מותגים", name: "דלתא ישראל מותגים", price: 118.1, changePercent: 1.72, marketCap: 2955802076.0, volume: 13183.0},
-  {id: "SMT", hebrewName: "סאמיט", name: "סאמיט", price: 39.7, changePercent: -1.22, marketCap: 2936134429.0, volume: 40104.0},
-  {id: "PRSK", hebrewName: "פרשקובסקי", name: "פרשקובסקי", price: 130.9, changePercent: -2.09, marketCap: 2800373807.0, volume: 16995.0},
-  {id: "ELCO", hebrewName: "אלקו", name: "אלקו", price: 103.8, changePercent: 0.19, marketCap: 2713267644.0, volume: 10644.0},
-  {id: "TMRP", hebrewName: "תמר פטרוליום", name: "תמר פטרוליום", price: 30.1, changePercent: 0.2, marketCap: 2701994920.0, volume: 33518.0},
-  {id: "DANE", hebrewName: "דנאל", name: "דנאל", price: 449.3, changePercent: 1.31, marketCap: 2680090674.0, volume: 4474.0},
-  {id: "AMRM", hebrewName: "עמרם אברהם", name: "עמרם אברהם", price: 33.9, changePercent: -4.32, marketCap: 2671472889.0, volume: 50811.0},
-  {id: "AFRE", hebrewName: "אפריקה מגורים", name: "אפריקה מגורים", price: 202.7, changePercent: -1.6, marketCap: 2568056975.0, volume: 20999.0},
-  {id: "NTML", hebrewName: "נטו מלינדה", name: "נטו מלינדה", price: 121.5, changePercent: -0.9, marketCap: 2536403625.0, volume: 11901.0},
-  {id: "CRSM", hebrewName: "כרסו מוטורס", name: "כרסו מוטורס", price: 25.0, changePercent: 1.59, marketCap: 2368836163.0, volume: 91138.0},
-  {id: "CYBR", hebrewName: "פאלו אלטו נטוורקס", name: "פאלו אלטו נטוורקס", price: 1503.0, changePercent: -0.19, marketCap: 383086844634.0, volume: 28406.0},
-  {id: "AVSR", hebrewName: "אביסרור", name: "אביסרור", price: 10.8, changePercent: 1.98, marketCap: 0.0, volume: 38977.0},
-  {id: "OPK", hebrewName: "אופקו הלת'", name: "אופקו הלת'", price: 6.1, changePercent: -1.02, marketCap: 1284977653.0, volume: 118793.0},
-  {id: "DRTS", hebrewName: "אלפא תאו", name: "אלפא תאו", price: 39.9, changePercent: 1.19, marketCap: 1162378958.0, volume: 3322.0},
-  {id: "AMPA", hebrewName: "אמפא", name: "אמפא", price: 17.7, changePercent: -0.17, marketCap: 4451168418.0, volume: 66834.0},
-  {id: "ENOG", hebrewName: "אנרג'יאן", name: "אנרג'יאן", price: 27.7, changePercent: -0.79, marketCap: 1188153405.0, volume: 124856.0},
-  {id: "ECNR", hebrewName: "אקונרג'י", name: "אקונרג'י", price: 78.0, changePercent: 2.9, marketCap: 6018792325.0, volume: 217430.0},
-  {id: "RPOL", hebrewName: "אר פי אופטיקל", name: "אר פי אופטיקל", price: 39.7, changePercent: 0.56, marketCap: 2973854335.0, volume: 162957.0},
-  {id: "BGRA", hebrewName: "בגירה", name: "בגירה", price: 8.6, changePercent: 0.36, marketCap: 0.0, volume: 251381.0},
-  {id: "WESR", hebrewName: "ווישור גלובלטק", name: "ווישור גלובלטק", price: 13.9, changePercent: 3.49, marketCap: 2095415184.0, volume: 139852.0},
-  {id: "VRDS", hebrewName: "ורידיס", name: "ורידיס", price: 44.4, changePercent: -2.31, marketCap: 6821053548.0, volume: 152969.0},
-  {id: "TLSY", hebrewName: "טלסיס", name: "טלסיס", price: 355.0, changePercent: -3.01, marketCap: 3253400340.0, volume: 17587.0},
-  {id: "UNMI", hebrewName: "יוניברסל מוטורס", name: "יוניברסל מוטורס", price: 29.5, changePercent: 0.07, marketCap: 3719520000.0, volume: 16516.0},
-  {id: "LAHAV", hebrewName: "להב", name: "להב", price: 12.3, changePercent: 0.91, marketCap: 3590965000.0, volume: 144497.0},
-  {id: "TDHR", hebrewName: "קבוצת תדהר", name: "קבוצת תדהר", price: 177.5, changePercent: 0.57, marketCap: 8993644550.0, volume: 54418.0},
-  {id: "KSTN", hebrewName: "קיסטון אינפרא", name: "קיסטון אינפרא", price: 22.4, changePercent: 0.85, marketCap: 4832631276.0, volume: 147865.0},
-  {id: "RMON", hebrewName: "רימון", name: "רימון", price: 104.0, changePercent: -4.41, marketCap: 4094435280.0, volume: 83724.0},
-  {id: "SBEN", hebrewName: "שוב אנרגיה", name: "שוב אנרגיה", price: 4.2, changePercent: 0.24, marketCap: 4064715010.0, volume: 206529.0}
+  {id: "OPCE", hebrewName: "או.פי.סי אנרגיה", name: "או.פי.סי אנרגיה", price: 112.1, changePercent: 0, marketCap: 34881607710.0, volume: 69408.0},
+  {id: "ORA", hebrewName: "אורמת טכנולוגיות", name: "אורמת טכנולוגיות", price: 299.3, changePercent: 0, marketCap: 5561282840.0, volume: 20833.0},
+  {id: "ICL", hebrewName: "ICL- כימיקלים לישראל", name: "ICL- כימיקלים לישראל", price: 15.2, changePercent: 0, marketCap: 19637519490.0, volume: 339693.0},
+  {id: "ESLT", hebrewName: "אלביט מערכות", name: "אלביט מערכות", price: 2422.7, changePercent: 0, marketCap: 113913973061.0, volume: 13300.0},
+  {id: "AMOT", hebrewName: "אמות השקעות", name: "אמות השקעות", price: 19.1, changePercent: 0, marketCap: 9412921230.0, volume: 124474.0},
+  {id: "ENLT", hebrewName: "אנלייט אנרגיה", name: "אנלייט אנרגיה", price: 257.8, changePercent: 0, marketCap: 36200765820.0, volume: 62476.0},
+  {id: "BEZQ", hebrewName: "בזק", name: "בזק", price: 7.1, changePercent: 0, marketCap: 19584626960.0, volume: 1029153.0},
+  {id: "BIG", hebrewName: "ביג", name: "ביג", price: 730.1, changePercent: 0, marketCap: 18920928453.0, volume: 6852.0},
+  {id: "DSCT", hebrewName: "בנק דיסקונט", name: "בנק דיסקונט", price: 30.9, changePercent: 0, marketCap: 37787176640.0, volume: 526123.0},
+  {id: "LUMI", hebrewName: "בנק לאומי", name: "בנק לאומי", price: 74.3, changePercent: 0, marketCap: 109046688880.0, volume: 435997.0},
+  {id: "POLI", hebrewName: "בנק הפועלים", name: "בנק הפועלים", price: 74.0, changePercent: 0, marketCap: 96544606080.0, volume: 331774.0},
+  {id: "MZTF", hebrewName: "בנק מזרחי טפחות", name: "בנק מזרחי טפחות", price: 213.5, changePercent: 0, marketCap: 55637096550.0, volume: 72084.0},
+  {id: "FIBI", hebrewName: "בנק בינלאומי", name: "בנק בינלאומי", price: 214.2, changePercent: 0, marketCap: 21483660240.0, volume: 23481.0},
+  {id: "DLEKG", hebrewName: "דלק קבוצה", name: "דלק קבוצה", price: 80.2, changePercent: 0, marketCap: 14670737886.0, volume: 5897.0},
+  {id: "DIMRI", hebrewName: "דמרי", name: "דמרי", price: 398.4, changePercent: 0, marketCap: 9183428515.0, volume: 3220.0},
+  {id: "PHOE", hebrewName: "הפיניקס ביטחים", name: "הפיניקס ביטחים", price: 182.5, changePercent: 0, marketCap: 46075519500.0, volume: 253239.0},
+  {id: "HARL", hebrewName: "הראל השקעות", name: "הראל השקעות", price: 198.5, changePercent: 0, marketCap: 40681258200.0, volume: 178205.0},
+  {id: "TSEM", hebrewName: "טאואר", name: "טאואר", price: 418.4, changePercent: 0, marketCap: 47631911200.0, volume: 107005.0},
+  {id: "TEVA", hebrewName: "טבע", name: "טבע", price: 129.3, changePercent: 0, marketCap: 151195395600.0, volume: 201156.0},
+  {id: "CLIS", hebrewName: "כלל עסקי ביטוח", name: "כלל עסקי ביטוח", price: 288.2, changePercent: 0, marketCap: 23302687672.0, volume: 89955.0},
+  {id: "MVNE", hebrewName: "מבנה נדלן", name: "מבנה נדלן", price: 13.9, changePercent: 0, marketCap: 9823164000.0, volume: 233704.0},
+  {id: "MGDL", hebrewName: "מגדל ביטוח", name: "מגדל ביטוח", price: 21.2, changePercent: 0, marketCap: 22436516420.0, volume: 886320.0},
+  {id: "MLSR", hebrewName: "מליסרון", name: "מליסרון", price: 425.3, changePercent: 0, marketCap: 20287307601.0, volume: 9579.0},
+  {id: "MMHD", hebrewName: "מנורה מבטחים", name: "מנורה מבטחים", price: 538.8, changePercent: 0, marketCap: 33665926608.0, volume: 28503.0},
+  {id: "NVPT", hebrewName: "נאוויטס פרוליום", name: "נאוויטס פרוליום", price: 120.8, changePercent: 0, marketCap: 15090444720.0, volume: 51481.0},
+  {id: "NVMI", hebrewName: "נובה", name: "נובה", price: 1078.0, changePercent: 0, marketCap: 34268477320.0, volume: 12670.0},
+  {id: "NWMD", hebrewName: "ניו-מד אנרגיה", name: "ניו-מד אנרגיה", price: 17.1, changePercent: 0, marketCap: 19788190000.0, volume: 222798.0},
+  {id: "NICE", hebrewName: "נייס", name: "נייס", price: 289.9, changePercent: 0, marketCap: 16677419382.0, volume: 27231.0},
+  {id: "NXSN", hebrewName: "נקסט ויז'ן", name: "נקסט ויז'ן", price: 195.8, changePercent: 0, marketCap: 18198844422.0, volume: 43172.0},
+  {id: "AZRG", hebrewName: "עזריאלי קבוצה", name: "עזריאלי קבוצה", price: 346.7, changePercent: 0, marketCap: 43020554400.0, volume: 16241.0},
+  {id: "FTAL", hebrewName: "פתאל החזקות", name: "פתאל החזקות", price: 715.1, changePercent: 0, marketCap: 11787757168.0, volume: 3051.0},
+  {id: "CAMT", hebrewName: "קמטק", name: "קמטק", price: 320.5, changePercent: 0, marketCap: 4455540531.0, volume: 13346.0},
+  {id: "SAE", hebrewName: "שופרסל", name: "שופרסל", price: 30.2, changePercent: 0, marketCap: 8057468720.0, volume: 77729.0},
+  {id: "STRS", hebrewName: "שטראוס", name: "שטראוס", price: 116.8, changePercent: 0, marketCap: 13703139520.0, volume: 30909.0},
+  {id: "SPEN", hebrewName: "שפיר הנדסה", name: "שפיר הנדסה", price: 40.8, changePercent: 0, marketCap: 14653281942.0, volume: 104947.0},
+  {id: "MGOR", hebrewName: "מגה אור", name: "מגה אור", price: 474.6, changePercent: 0, marketCap: 18106360188.0, volume: 33982.0},
+  {id: "DORL", hebrewName: "דוראל אנרגיה", name: "דוראל אנרגיה", price: 66.8, changePercent: 0, marketCap: 15072660902.0, volume: 788994.0},
+  {id: "TASE", hebrewName: "הבורסה לניירות ערך", name: "הבורסה לניירות ערך", price: 141.6, changePercent: 0, marketCap: 13119536155.0, volume: 207276.0},
+  {id: "ENRG", hebrewName: "אנרג'יקס", name: "אנרג'יקס", price: 20.5, changePercent: 0, marketCap: 12288693794.0, volume: 492431.0},
+  {id: "ELAL", hebrewName: "אל על", name: "אל על", price: 20.7, changePercent: 0, marketCap: 12287780956.0, volume: 1123830.0},
+  {id: "MTRX", hebrewName: "מטריקס", name: "מטריקס", price: 123.3, changePercent: 0, marketCap: 11422147098.0, volume: 35017.0},
+  {id: "SKBN", hebrewName: "שיכון ובינוי", name: "שיכון ובינוי", price: 18.1, changePercent: 0, marketCap: 10567824708.0, volume: 680396.0},
+  {id: "FIBIH", hebrewName: "פיבי החזקות", name: "פיבי החזקות", price: 279.7, changePercent: 0, marketCap: 9916103408.0, volume: 35743.0},
+  {id: "MTAV", hebrewName: "מיטב בית השקעות", name: "מיטב בית השקעות", price: 113.3, changePercent: 0, marketCap: 9645372404.0, volume: 43921.0},
+  {id: "PAZ", hebrewName: "פז קמעונאות ואנרגיה", name: "פז קמעונאות ואנרגיה", price: 867.9, changePercent: 0, marketCap: 9343155730.0, volume: 4527.0},
+  {id: "ELTR", hebrewName: "אלקטרה", name: "אלקטרה", price: 115.7, changePercent: 0, marketCap: 8893580800.0, volume: 37877.0},
+  {id: "ISRO", hebrewName: "ישרוטל", name: "ישרוטל", price: 138.0, changePercent: 0, marketCap: 8295609180.0, volume: 18798.0},
+  {id: "GVYM", hebrewName: "גב-ים", name: "גב-ים", price: 37.7, changePercent: 0, marketCap: 8369608000.0, volume: 60916.0},
+  {id: "AFPR", hebrewName: "אפי נכסים", name: "אפי נכסים", price: 193.6, changePercent: 0, marketCap: 8103763008.0, volume: 7781.0},
+  {id: "MSKE", hebrewName: "משק אנרגיה", name: "משק אנרגיה", price: 9.8, changePercent: 0, marketCap: 7225833568.0, volume: 287078.0},
+  {id: "BSEN", hebrewName: "בית שמש מנועים", name: "בית שמש מנועים", price: 797.2, changePercent: 0, marketCap: 7635776116.0, volume: 4809.0},
+  {id: "PTNR", hebrewName: "פרטנר", name: "פרטנר", price: 36.9, changePercent: 0, marketCap: 6917791540.0, volume: 171458.0},
+  {id: "FORTY", hebrewName: "פורמולה מערכות", name: "פורמולה מערכות", price: 425.0, changePercent: 0, marketCap: 6536317250.0, volume: 7823.0},
+  {id: "NYAX", hebrewName: "נאייקס", name: "נאייקס", price: 171.1, changePercent: 0, marketCap: 6541105092.0, volume: 19448.0},
+  {id: "ALHE", hebrewName: "אלוני חץ", name: "אלוני חץ", price: 28.3, changePercent: 0, marketCap: 6412381274.0, volume: 171215.0},
+  {id: "ARPT", hebrewName: "איירפורט סיטי", name: "איירפורט סיטי", price: 62.9, changePercent: 0, marketCap: 6545137527.0, volume: 80734.0},
+  {id: "CEL", hebrewName: "סלקום", name: "סלקום", price: 37.4, changePercent: 0, marketCap: 6320976909.0, volume: 350415.0},
+  {id: "ISRA", hebrewName: "ישראמקו", name: "ישראמקו", price: 2.4, changePercent: 0, marketCap: 6174506525.0, volume: 912557.0},
+  {id: "ORL", hebrewName: "בזן", name: "בזן", price: 2.0, changePercent: 0, marketCap: 6197907475.0, volume: 3689657.0},
+  {id: "RATI", hebrewName: "רציו", name: "רציו", price: 5.5, changePercent: 0, marketCap: 6189548271.0, volume: 745558.0},
+  {id: "HLAN", hebrewName: "חילן", name: "חילן", price: 267.6, changePercent: 0, marketCap: 6145257384.0, volume: 11475.0},
+  {id: "ILCO", hebrewName: "החברה לישראל", name: "החברה לישראל", price: 81.3, changePercent: 0, marketCap: 6174007203.0, volume: 41667.0},
+  {id: "ONE", hebrewName: "וואן טכנולוגיות", name: "וואן טכנולוגיות", price: 81.1, changePercent: 0, marketCap: 5976081087.0, volume: 79918.0},
+  {id: "DELG", hebrewName: "דלתא גליל", name: "דלתא גליל", price: 231.7, changePercent: 0, marketCap: 6098619723.0, volume: 15663.0},
+  {id: "TRPZ", hebrewName: "טורפז", name: "טורפז", price: 53.1, changePercent: 0, marketCap: 5806329408.0, volume: 193543.0},
+  {id: "NOFR", hebrewName: "נופר אנרגיה", name: "נופר אנרגיה", price: 141.7, changePercent: 0, marketCap: 5628100114.0, volume: 90240.0},
+  {id: "ASHG", hebrewName: "אשטרום קבוצה", name: "אשטרום קבוצה", price: 51.2, changePercent: 0, marketCap: 5712500014.0, volume: 91420.0},
+  {id: "IBI", hebrewName: "אי.בי.אי בית השקעות", name: "אי.בי.אי בית השקעות", price: 360.0, changePercent: 0, marketCap: 5099315826.0, volume: 22216.0},
+  {id: "MAXO", hebrewName: "מקס סטוק", name: "מקס סטוק", price: 37.7, changePercent: 0, marketCap: 5275926909.0, volume: 149575.0},
+  {id: "GNRS", hebrewName: "ג'נריישן קפיטל", name: "ג'נריישן קפיטל", price: 2.4, changePercent: 0, marketCap: 5303985834.0, volume: 2010456.0},
+  {id: "ISCN", hebrewName: "ישראל קנדה", name: "ישראל קנדה", price: 11.4, changePercent: 0, marketCap: 4941045732.0, volume: 225939.0},
+  {id: "AURA", hebrewName: "אאורה", name: "אאורה", price: 17.5, changePercent: 0, marketCap: 4957785810.0, volume: 123746.0},
+  {id: "YHNF", hebrewName: "יוחננוף", name: "יוחננוף", price: 350.6, changePercent: 0, marketCap: 5079443716.0, volume: 2946.0},
+  {id: "RMLI", hebrewName: "רמי לוי", name: "רמי לוי", price: 350.4, changePercent: 0, marketCap: 4826963232.0, volume: 22173.0},
+  {id: "AYAL", hebrewName: "איילון ביטוח", name: "איילון ביטוח", price: 161.6, changePercent: 0, marketCap: 4584942672.0, volume: 23258.0},
+  {id: "LAPD", hebrewName: "לפידות קפיטל", name: "לפידות קפיטל", price: 75.9, changePercent: 0, marketCap: 4520457194.0, volume: 14905.0},
+  {id: "RIT1", hebrewName: "ריט 1", name: "ריט 1", price: 22.2, changePercent: 0, marketCap: 4494924007.0, volume: 131009.0},
+  {id: "FOX", hebrewName: "פוקס", name: "פוקס", price: 327.1, changePercent: 0, marketCap: 4549509602.0, volume: 8700.0},
+  {id: "INRM", hebrewName: "אינרום", name: "אינרום", price: 28.8, changePercent: 0, marketCap: 4305401280.0, volume: 131400.0},
+  {id: "IES", hebrewName: "איי.אי.אס החזקות", name: "איי.אי.אס החזקות", price: 725.2, changePercent: 0, marketCap: 4217478196.0, volume: 5501.0},
+  {id: "IDIN", hebrewName: "ביטוח ישיר", name: "ביטוח ישיר", price: 282.5, changePercent: 0, marketCap: 4178175000.0, volume: 16906.0},
+  {id: "DNYA", hebrewName: "דניה סיבוס", name: "דניה סיבוס", price: 124.3, changePercent: 0, marketCap: 4091467501.0, volume: 13996.0},
+  {id: "EQTL", hebrewName: "אקויטל", name: "אקויטל", price: 113.3, changePercent: 0, marketCap: 4116306832.0, volume: 18608.0},
+  {id: "BLSR", hebrewName: "רבוע כחול נדל\"ן", name: "רבוע כחול נדל\"ן", price: 320.3, changePercent: 0, marketCap: 3907390948.0, volume: 33886.0},
+  {id: "AFHL", hebrewName: "אפקון החזקות", name: "אפקון החזקות", price: 614.6, changePercent: 0, marketCap: 3727892561.0, volume: 3530.0},
+  {id: "MISH", hebrewName: "מבטח שמיר", name: "מבטח שמיר", price: 382.6, changePercent: 0, marketCap: 3721643554.0, volume: 11161.0},
+  {id: "SCOP", hebrewName: "סקופ", name: "סקופ", price: 280.2, changePercent: 0, marketCap: 3707679252.0, volume: 6238.0},
+  {id: "ISRS", hebrewName: "ישרס", name: "ישרס", price: 738.0, changePercent: 0, marketCap: 3617901206.0, volume: 956.0},
+  {id: "ISCD", hebrewName: "ישראכרט", name: "ישראכרט", price: 11.1, changePercent: 0, marketCap: 3615852750.0, volume: 655652.0},
+  {id: "MRIN", hebrewName: "מור השקעות", name: "מור השקעות", price: 48.0, changePercent: 0, marketCap: 3499655187.0, volume: 50192.0},
+  {id: "AZRM", hebrewName: "אזורים", name: "אזורים", price: 14.7, changePercent: 0, marketCap: 3240276512.0, volume: 68780.0},
+  {id: "KEN", hebrewName: "קנון", name: "קנון", price: 212.1, changePercent: 0, marketCap: 3207810155.0, volume: 28611.0},
+  {id: "ARGO", hebrewName: "ארגו נכסים", name: "ארגו נכסים", price: 139.9, changePercent: 0, marketCap: 3286832984.0, volume: 24139.0},
+  {id: "VILR", hebrewName: "וילאר", name: "וילאר", price: 178.3, changePercent: 0, marketCap: 3133847158.0, volume: 3471.0},
+  {id: "ISHI", hebrewName: "מספנות ישראל", name: "מספנות ישראל", price: 128.4, changePercent: 0, marketCap: 3210000000.0, volume: 5432.0},
+  {id: "PRTC", hebrewName: "פריורטק", name: "פריורטק", price: 232.6, changePercent: 0, marketCap: 2766214108.0, volume: 24693.0},
+  {id: "DLTI", hebrewName: "דלתא ישראל מותגים", name: "דלתא ישראל מותגים", price: 116.9, changePercent: 0, marketCap: 2925768524.0, volume: 13183.0},
+  {id: "SMT", hebrewName: "סאמיט", name: "סאמיט", price: 39.7, changePercent: 0, marketCap: 2934654895.0, volume: 40104.0},
+  {id: "PRSK", hebrewName: "פרשקובסקי", name: "פרשקובסקי", price: 125.4, changePercent: 0, marketCap: 2682711042.0, volume: 16995.0},
+  {id: "ELCO", hebrewName: "אלקו", name: "אלקו", price: 97.2, changePercent: 0, marketCap: 2539440767.0, volume: 10644.0},
+  {id: "TMRP", hebrewName: "תמר פטרוליום", name: "תמר פטרוליום", price: 29.6, changePercent: 0, marketCap: 2652639317.0, volume: 33518.0},
+  {id: "DANE", hebrewName: "דנאל", name: "דנאל", price: 445.1, changePercent: 0, marketCap: 2655037523.0, volume: 4474.0},
+  {id: "AMRM", hebrewName: "עמרם אברהם", name: "עמרם אברהם", price: 33.2, changePercent: 0, marketCap: 2618673867.0, volume: 50811.0},
+  {id: "AFRE", hebrewName: "אפריקה מגורים", name: "אפריקה מגורים", price: 201.4, changePercent: 0, marketCap: 2551586950.0, volume: 20999.0},
+  {id: "NTML", hebrewName: "נטו מלינדה", name: "נטו מלינדה", price: 121.1, changePercent: 0, marketCap: 2528053325.0, volume: 11901.0},
+  {id: "CRSM", hebrewName: "כרסו מוטורס", name: "כרסו מוטורס", price: 23.7, changePercent: 0, marketCap: 2244609767.0, volume: 91138.0},
+  {id: "CYBR", hebrewName: "פאלו אלטו נטוורקס", name: "פאלו אלטו נטוורקס", price: 1515.4, changePercent: 0, marketCap: 373445977625.0, volume: 28406.0},
+  {id: "AVSR", hebrewName: "אביסרור", name: "אביסרור", price: 10.6, changePercent: 0, marketCap: 0.0, volume: 38977.0},
+  {id: "OPK", hebrewName: "אופקו הלת'", name: "אופקו הלת'", price: 5.9, changePercent: 0, marketCap: 1307132418.0, volume: 118793.0},
+  {id: "DRTS", hebrewName: "אלפא תאו", name: "אלפא תאו", price: 40.0, changePercent: 0, marketCap: 3724324448.0, volume: 3322.0},
+  {id: "AMPA", hebrewName: "אמפא", name: "אמפא", price: 17.2, changePercent: 0, marketCap: 4325215718.0, volume: 66834.0},
+  {id: "ENOG", hebrewName: "אנרג'יאן", name: "אנרג'יאן", price: 27.2, changePercent: 0, marketCap: 1178907075.0, volume: 124856.0},
+  {id: "ECNR", hebrewName: "אקונרג'י", name: "אקונרג'י", price: 78.6, changePercent: 0, marketCap: 6069753235.0, volume: 217430.0},
+  {id: "RPOL", hebrewName: "אר פי אופטיקל", name: "אר פי אופטיקל", price: 37.0, changePercent: 0, marketCap: 2772897965.0, volume: 162957.0},
+  {id: "BGRA", hebrewName: "בגירה", name: "בגירה", price: 8.8, changePercent: 0, marketCap: 0.0, volume: 251381.0},
+  {id: "WESR", hebrewName: "ווישור גלובלטק", name: "ווישור גלובלטק", price: 14.0, changePercent: 0, marketCap: 2113479108.0, volume: 139852.0},
+  {id: "VRDS", hebrewName: "ורידיס", name: "ורידיס", price: 45.3, changePercent: 0, marketCap: 6953083844.0, volume: 152969.0},
+  {id: "TLSY", hebrewName: "טלסיס", name: "טלסיס", price: 344.6, changePercent: 0, marketCap: 3158089456.0, volume: 17587.0},
+  {id: "UNMI", hebrewName: "יוניברסל מוטורס", name: "יוניברסל מוטורס", price: 29.6, changePercent: 0, marketCap: 3729600000.0, volume: 16516.0},
+  {id: "LAHAV", hebrewName: "להב", name: "להב", price: 12.0, changePercent: 0, marketCap: 3505954400.0, volume: 144497.0},
+  {id: "TDHR", hebrewName: "קבוצת תדהר", name: "קבוצת תדהר", price: 185.0, changePercent: 0, marketCap: 9373657700.0, volume: 54418.0},
+  {id: "KSTN", hebrewName: "קיסטון אינפרא", name: "קיסטון אינפרא", price: 22.0, changePercent: 0, marketCap: 4735720221.0, volume: 147865.0},
+  {id: "RMON", hebrewName: "רימון", name: "רימון", price: 95.8, changePercent: 0, marketCap: 3773179588.0, volume: 83724.0},
+  {id: "SBEN", hebrewName: "שוב אנרגיה", name: "שוב אנרגיה", price: 4.2, changePercent: 0, marketCap: 4074509504.0, volume: 206529.0}
 ].map(item => ({
   ...item,
   sector: SECTOR_MAP[item.id] || 'כללי',
@@ -8242,6 +8242,16 @@ function escapeHtml(str) {
 }
 function escapeAttr(str) {
   return escapeHtml(str);
+}
+
+// The phone's status bar colour: the login screen's night colour, or the
+// app's paper (light or dark theme)
+function setThemeColor(login) {
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (!m) return;
+  // (fixed values: the theme's stylesheet may not have loaded yet when this runs)
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  m.setAttribute('content', login || dark ? '#0f2230' : '#e9efe8');
 }
 
 // #admin in the address opens the admin page once signed in. Remembered now:
@@ -8753,6 +8763,8 @@ auth.onAuthStateChanged(async (user) => {
     try {
       currentUser = user.uid;
       userName = user.email.split('@')[0];
+      document.documentElement.classList.remove('signed-out');
+      setThemeColor(false);
       try { if (typeof Track !== 'undefined') Track.signedIn(user.uid); } catch (e) {}
       try { adminCheck(); } catch (e) {}
       
@@ -8808,6 +8820,8 @@ auth.onAuthStateChanged(async (user) => {
     try { if (typeof Track !== 'undefined') Track.page('login'); } catch (e) {}
     // When no one is signed in, Firebase answers before the page has finished
     // loading, and the bottom bar may not exist yet: hide the app again once it does
+    document.documentElement.classList.add('signed-out');
+    setThemeColor(true);
     const showLoginScreen = () => {
       if (auth.currentUser) return;
       const loginScreen = document.getElementById('login-screen');
@@ -8828,6 +8842,8 @@ auth.onAuthStateChanged(async (user) => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+  // The last good sheet from this device, on screen at once
+  try { restoreSheetCache(); } catch (e) {}
   // Firebase יטפל בהתחברות דרך onAuthStateChanged (it fetches right after
   // sign-in). Visitors on the login screen get their first data here.
   setTimeout(() => { if (!_lastFetchAt) fetchData(); }, 2500);
@@ -8969,35 +8985,17 @@ function parseSheetData(csvText) {
     console.log('═══════════════════════════════════════════');
   }
 
-  // ========== AUTO-DETECT historical data columns ==========
-  // Look at the second data row (first stock) and find which columns contain percentage data.
-  // Historical changes (week/month/year) typically come as percentages.
-  // We expect 4 such columns AFTER the basic data (columns 0-6 are: rank, name, ticker, price, %change, marketCap, volume)
-  // So we sweep columns 7-15 to find them.
-  let weekCol = 7, monthCol = 8, quarterCol = 9, yearCol = 10; // Defaults
-  if (lines.length >= 3) {
-    const firstDataRow = parseCSVLine(lines[2]);
-    const candidateCols = [];
-    for (let i = 7; i < Math.min(firstDataRow.length, 20); i++) {
-      const value = firstDataRow[i];
-      if (!value) continue;
-      const str = String(value).trim();
-      // Looks like a number (with or without %)?
-      const cleaned = str.replace(/[₪%,\s]/g, '');
-      const num = parseFloat(cleaned);
-      if (!isNaN(num) && cleaned !== '' && cleaned !== '-') {
-        candidateCols.push({ index: i, value: str });
-      }
-    }
-    if (candidateCols.length >= 4) {
-      weekCol = candidateCols[0].index;
-      monthCol = candidateCols[1].index;
-      quarterCol = candidateCols[2].index;
-      yearCol = candidateCols[3].index;
-      console.log(`✅ Auto-detected historical columns: week=${weekCol}, month=${monthCol}, quarter=${quarterCol}, year=${yearCol}`);
-    } else {
-      console.log(`⚠️ Only ${candidateCols.length} historical columns found - using defaults (7,8,9,10)`);
-    }
+  // ========== Historical columns, by their headers ==========
+  // Row 2 names them: "שבוע %", "% חודש", "% שלושה חודשים", "% שנה". They used to be
+  // guessed from the first share's values, which shifted every column when one
+  // of its cells still said "Loading..." (the year then read the TA-35 price).
+  let weekCol = 7, monthCol = 8, quarterCol = 9, yearCol = 10; // the sheet's layout
+  if (lines.length >= 2) {
+    const head = parseCSVLine(lines[1]).slice(0, 12).map(h => String(h || ''));
+    const find = test => head.findIndex(test);
+    const w = find(h => h.includes('שבוע')), q = find(h => h.includes('שלושה')),
+          m = find(h => h.includes('חודש') && !h.includes('שלושה')), y = find(h => h.includes('שנה'));
+    if ([w, m, q, y].every(i => i >= 7)) { weekCol = w; monthCol = m; quarterCol = q; yearCol = y; }
   }
 
   for (let i = 2; i < lines.length; i++) {
@@ -9184,103 +9182,163 @@ function fetchData() {
   return _fetchInFlight;
 }
 
+// ===== Market data from the published Google Sheet =====
+// The sheet computes ~600 GOOGLEFINANCE formulas, so Google can be slow to
+// answer, or answer while some cells still say "Loading..." / "#N/A". The app
+// copes with all of that:
+//   * Google first, with a long wait; after 6 seconds (or a failure) the backup
+//     routes start too, and the first good answer wins
+//   * a share whose cell isn't ready keeps its last known price and periods
+//   * the last good sheet is kept on the device and shown at once on the next
+//     open, instead of the built-in list from long ago
+//   * each attempt is noted (sheet_diag_v1) and counted for the admin page
+const SHEET_CACHE_KEY = 'sheet_last_good_v1';
+const SHEET_DIAG_KEY = 'sheet_diag_v1';
+window._sheetAt = 0;        // when the data on screen came from the sheet (0 = built-in list)
+window._sheetLive = false;  // true once this visit loaded the sheet itself
+
+function sheetTry(url, ms) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  return fetch(url, { signal: ctl.signal, cache: 'no-store' })
+    .then(res => { if (!res.ok) throw new Error('http_' + res.status); return res.text(); })
+    .then(text => { if (!/TLV:/.test(text)) throw new Error(/<html|<!doctype/i.test(text) ? 'html' : 'not_csv'); return text; })
+    .catch(e => { throw new Error(e && e.name === 'AbortError' ? 'timeout' : (e && /^(http_\d+|html|not_csv)$/.test(e.message) ? e.message : 'network')); })
+    .finally(() => clearTimeout(timer));
+}
+function loadSheetText() {
+  const url = SHEET_URL + '&t=' + Math.floor(Date.now() / 60000);
+  const routes = [
+    ['google', u => u, 25000],
+    ['allorigins', u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`, 15000],
+    ['corsproxy', u => `https://corsproxy.io/?${encodeURIComponent(u)}`, 15000],
+    ['codetabs', u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`, 15000]
+  ];
+  const t0 = Date.now(), errors = {};
+  return new Promise(resolve => {
+    let done = false, running = 0, backups = false, slow;
+    const finish = r => { if (done) return; done = true; clearTimeout(slow); resolve(Object.assign({ ms: Date.now() - t0, errors }, r)); };
+    const startBackups = () => { if (backups || done) return; backups = true; routes.slice(1).forEach(run); };
+    function run([name, wrap, ms]) {
+      running++;
+      sheetTry(wrap(url), ms).then(text => finish({ text, via: name }), e => {
+        errors[name] = e.message; running--;
+        if (name === 'google') startBackups();
+        if (backups && running === 0) finish({ text: null });
+      });
+    }
+    slow = setTimeout(startBackups, 6000);
+    run(routes[0]);
+  });
+}
+
+// Put a sheet on screen. A share missing from this copy (its cell wasn't ready)
+// keeps the last values it had; missing periods are kept too.
+function applySheet(text, at, live) {
+  const parsed = parseSheetData(text);
+  if (parsed.length < 30) return { ok: false, rows: parsed.length };
+  const prev = new Map(companies.filter(c => !c.retired).map(c => [c.id, c]));
+  parsed.forEach(c => { const p = prev.get(c.id); if (p) PERIOD_KEYS.forEach(k => { if (c[k] == null && p[k] != null) c[k] = p[k]; }); });
+  const seen = new Set(parsed.map(c => c.id));
+  const kept = [...prev.values()].filter(c => !seen.has(c.id) && (TA35_IDS.has(c.id) || TA90_IDS.has(c.id)));
+  companies.length = 0;
+  companies.push(...parsed, ...kept);
+  syncRetiredHoldings();
+  try { mergeHistoricalCache(); } catch (e) {}
+  try { parseGlobalDataFromCSV(text); } catch (e) { console.log('Global data parse:', e); }
+  window._rawCSV = text;
+  window._sheetAt = at;
+  window._sheetLive = !!live;
+  return { ok: true, rows: parsed.length, kept: kept.length };
+}
+
+// The last good sheet on this device, shown right away on the next open
+function restoreSheetCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem(SHEET_CACHE_KEY) || 'null');
+    if (!c || !c.text || window._sheetAt || Date.now() - c.at > 14 * 864e5) return false;
+    if (!applySheet(c.text, c.at, false).ok) return false;
+    setStatus('ok', `מחירים מ-${sheetTimeLabel(c.at)} · ${window._sheetFailed ? 'אין כרגע חיבור לנתונים' : 'מתעדכן…'}`);
+    try { render(); } catch (e) {}
+    return true;
+  } catch (e) { return false; }
+}
+function sheetTimeLabel(at) {
+  const d = new Date(at), today = new Date().toDateString() === d.toDateString();
+  return today ? d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }) + ' ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+}
+function sheetNote(d) {
+  try { localStorage.setItem(SHEET_DIAG_KEY, JSON.stringify(Object.assign({ at: Date.now() }, d))); } catch (e) {}
+  const T = (k) => { try { if (typeof Track !== 'undefined') Track.ev('sys', k); } catch (e) {} };
+  // (http codes folded to 4xx/5xx: the stats document holds a limited number of keys)
+  if (!d.ok) { T('sheet_fail'); new Set(Object.values(d.errors || {}).map(r => r.replace(/^http_(\d)\d\d$/, 'http_$1xx'))).forEach(r => T('sheet_err_' + r)); }
+  else {
+    if (d.via && d.via !== 'google') T('sheet_proxy');
+    if (d.ms > 6000) T('sheet_slow');
+    if (d.kept) T('sheet_partial');
+  }
+}
+
 async function fetchSheetData() {
   const btn = document.getElementById('refresh-btn');
-  if (btn) {
-    btn.textContent = '🔄';
-    btn.classList.add('spinning');
-  }
-  setStatus('loading', '⏳ מתעדכן...');
-  const PROXIES = [
-    url => url,
-    url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
-    url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
-    url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
-  ];
+  if (btn) btn.classList.add('spinning');
+  if (!window._sheetAt) setStatus('loading', '⏳ טוען מחירים…');
 
-  for (const proxy of PROXIES) {
-    const viaProxy = proxy !== PROXIES[0];
+  const got = await loadSheetText();
+  const applied = got.text ? applySheet(got.text, Date.now(), true) : { ok: false, rows: 0 };
+  sheetNote({ ok: applied.ok, via: got.via, ms: got.ms, rows: applied.rows, kept: applied.kept, errors: got.errors,
+    reason: applied.ok ? '' : got.text ? 'rows_' + applied.rows : 'no_answer' });
+  if (btn) btn.classList.remove('spinning');
+
+  if (applied.ok) {
+    window._sheetFailed = false;
+    try { localStorage.setItem(SHEET_CACHE_KEY, JSON.stringify({ at: window._sheetAt, text: got.text })); } catch (e) {}
+
+    // בדוק התראות
+    checkAlerts();
+    checkFavoriteAlerts(companies);
+
+    // Login screen: the official TA-35 from the sheet; else the weighted average of its shares
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
-      
-      // A per-minute key: fresh data every minute without a new URL per request
-      const res = await fetch(proxy(SHEET_URL + '&t=' + Math.floor(Date.now() / 60000)), {
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-      
-      if (!res.ok) continue;
-      const text = await res.text();
-      // Save raw CSV to window for debugging - run `window._rawCSV` in console to see
-      window._rawCSV = text;
-      const parsed = parseSheetData(text);
-      if (parsed.length > 0) {
-        // The admin page shows how often the sheet failed and a proxy had to help
-        if (viaProxy) try { if (typeof Track !== 'undefined') Track.ev('sys', 'sheet_proxy'); } catch (e) {}
-        // עדכן את מערך החברות
-        companies.length = 0;
-        companies.push(...parsed);
-        syncRetiredHoldings();
-        try { mergeHistoricalCache(); } catch (e) {}
-
-        // עדכן נתוני שווקים עולמיים מאותו CSV
-        try { parseGlobalDataFromCSV(text); } catch(e) { console.log('Global data parse:', e); }
-
-        // בדוק התראות
-        checkAlerts();
-        checkFavoriteAlerts(companies);
-
-        // Login screen: market-cap weighted average change of the tracked stocks
-        try {
-          const loginChg = document.getElementById('login-index-change');
-          if (loginChg) {
-            // The official TA-35 from the sheet; else the weighted average of its shares
-            const ta35 = TICKER_SYMBOLS.find(x => x.symbol === 'TA35');
-            const members = companies.filter(c => TA35_IDS.has(c.id));
-            const totalCap = members.reduce((t, c) => t + (c.marketCap || 0), 0);
-            if ((ta35 && ta35.price > 0) || totalCap > 0) {
-              const avg = ta35 && ta35.price > 0 ? ta35.change : members.reduce((t, c) => t + (c.changePercent || 0) * (c.marketCap || 0), 0) / totalCap;
-              loginChg.textContent = (avg >= 0 ? '+' : '') + avg.toFixed(1) + '%';
-              loginChg.style.color = avg >= 0 ? '#10b981' : '#ef4444';
-            }
-          }
-        } catch (e) { /* cosmetic only */ }
-
-        const now = new Date().toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
-        window._lastUpdateTime = Date.now();
-        if (window._pendingPerfSave) {
-          window._pendingPerfSave = false;
-          try { initLeaderboardEntry(); } catch (e) {}
+      const loginChg = document.getElementById('login-index-change');
+      if (loginChg) {
+        const ta35 = TICKER_SYMBOLS.find(x => x.symbol === 'TA35');
+        const members = companies.filter(c => TA35_IDS.has(c.id));
+        const totalCap = members.reduce((t, c) => t + (c.marketCap || 0), 0);
+        if ((ta35 && ta35.price > 0) || totalCap > 0) {
+          const avg = ta35 && ta35.price > 0 ? ta35.change : members.reduce((t, c) => t + (c.changePercent || 0) * (c.marketCap || 0), 0) / totalCap;
+          loginChg.textContent = (avg >= 0 ? '+' : '') + avg.toFixed(1) + '%';
+          loginChg.style.color = avg >= 0 ? '#10b981' : '#ef4444';
         }
-        let timeEl = document.getElementById('last-update-time');
-        if (!timeEl) {
-          timeEl = document.createElement('span');
-          timeEl.id = 'last-update-time';
-          timeEl.style.display = 'none';
-          document.body.appendChild(timeEl);
-        }
-        timeEl.dataset.time = now;
-        updateRelativeTime();
-        startCountdown();
-        render();
-        if (btn) btn.classList.remove('spinning');
-
-        // Historical data comes directly from Google Sheets columns 7-10 (week/month/quarter/year)
-        // No need to fetch from external API.
-        // (Yahoo fallback disabled - using Google Sheets exclusively)
-
-        return;
       }
-    } catch(e) {
-        continue;
+    } catch (e) { /* cosmetic only */ }
+
+    const now = new Date().toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    window._lastUpdateTime = Date.now();
+    if (window._pendingPerfSave) {
+      window._pendingPerfSave = false;
+      try { initLeaderboardEntry(); } catch (e) {}
     }
+    let timeEl = document.getElementById('last-update-time');
+    if (!timeEl) {
+      timeEl = document.createElement('span');
+      timeEl.id = 'last-update-time';
+      timeEl.style.display = 'none';
+      document.body.appendChild(timeEl);
+    }
+    timeEl.dataset.time = now;
+    updateRelativeTime();
+    render();
+    return;
   }
 
-  // אם כל ה-proxies נכשלו - הצג הודעת שגיאה או נתוני גיבוי
-  try { if (typeof Track !== 'undefined') Track.ev('sys', 'sheet_fail'); } catch (e) {}
-  if (companies.length === 0) {
-    // אין נתונים בכלל - הצג שגיאת רשת
+  // No good answer this time. Keep what is on screen and say how old it is.
+  window._sheetFailed = true;
+  if (window._sheetAt) {
+    setStatus('ok', `מחירים מ-${sheetTimeLabel(window._sheetAt)} · אין כרגע חיבור לנתונים`);
+    render();
+  } else if (companies.length === 0) {
     const grid = document.getElementById('cards-grid');
     if (grid) {
       grid.innerHTML = `
@@ -9292,12 +9350,8 @@ async function fetchSheetData() {
         </div>`;
     }
   } else {
-    setStatus('ok', 'נתוני גיבוי · Google Sheets לא זמין');
+    setStatus('ok', 'מחירים לדוגמה · אין כרגע חיבור לנתונים');
     render();
-  }
-  if (btn) {
-    btn.classList.remove('spinning');
-    btn.textContent = '🔄 10';
   }
 }
 
@@ -19945,12 +19999,15 @@ function toggleTheme() {
   
   html.setAttribute('data-theme', newTheme);
   localStorage.setItem('theme', newTheme);
+  try { if (!html.classList.contains('signed-out')) setThemeColor(false); } catch (e) {}
 }
 
 // טען theme שמור
 (function loadTheme() {
   const savedTheme = localStorage.getItem('theme') || 'light';
   document.documentElement.setAttribute('data-theme', savedTheme);
+  // Sign-in can be known before this runs: match the status bar to the theme now
+  try { if (!document.documentElement.classList.contains('signed-out')) setThemeColor(false); } catch (e) {}
 })();
 
 document.addEventListener('keydown', e => { 
@@ -20580,6 +20637,14 @@ function admRender() {
   // health
   const sheetFail = admG(R, 'sys', 'sheet_fail'), sheetProxy = admG(R, 'sys', 'sheet_proxy'), jsErr = admG(R, 'sys', 'js_error');
   const visits = admG(R, 'k', 'ses');
+  // Why the sheet failed, and this device's last attempt
+  const WHY = { timeout: 'לא ענה בזמן', network: 'בעיית רשת', html: 'החזיר דף במקום נתונים', not_csv: 'החזיר תוכן לא צפוי' };
+  const sheetWhy = Object.entries(R.sys || {}).filter(([k]) => k.startsWith('sheet_err_')).sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => { const r = k.slice(10); return `${WHY[r] || (r.startsWith('http_') ? 'שגיאת שרת ' + r.slice(5) : r)} ×${admNum(v)}`; }).join(', ');
+  let devDiag = null; try { devDiag = JSON.parse(localStorage.getItem(SHEET_DIAG_KEY) || 'null'); } catch (e) {}
+  const devDiagText = !devDiag ? 'עוד לא נוסה'
+    : devDiag.ok ? `נטען ${sheetTimeLabel(devDiag.at)} מ-${devDiag.via === 'google' ? 'Google' : 'שרת גיבוי'} תוך ${(devDiag.ms / 1000).toFixed(1)} שניות, ${devDiag.rows} מניות${devDiag.kept ? `, ${devDiag.kept} מניות עוד היו בטעינה בגיליון` : ''}`
+    : `נכשל ${sheetTimeLabel(devDiag.at)} אחרי ${(devDiag.ms / 1000).toFixed(1)} שניות: ${Object.entries(devDiag.errors || {}).map(([k, v]) => `${k === 'google' ? 'Google' : k}: ${WHY[v] || v}`).join(' · ') || (devDiag.reason === 'rows_0' ? 'הגיליון ענה בלי מניות' : devDiag.reason)}`;
   const health = (n, okText, badText) => n
     ? `<span class="adm-st warn"><i aria-hidden="true">!</i>${badText}</span>`
     : `<span class="adm-st ok"><i aria-hidden="true">✓</i>${okText}</span>`;
@@ -20696,7 +20761,8 @@ function admRender() {
     <section class="adm-sec" aria-labelledby="adm-h-health">
       <h2 id="adm-h-health">תקינות</h2>
       <ul class="adm-health">
-        <li>${health(sheetFail, 'נתוני המניות נטענו בכל הביקורים', `נתוני המניות לא נטענו ${admNum(sheetFail)} פעמים`)}<small>הגיליון של Google לא ענה ${admNum(sheetProxy + sheetFail)} פעמים, ו-${admNum(sheetProxy)} מהן נטענו דרך שרת גיבוי. אם המספר גדל כשיש הרבה משתמשים, Google מגביל את הגיליון.</small></li>
+        <li>${health(sheetFail, 'נתוני המניות נטענו בכל הביקורים', `נתוני המניות לא נטענו ${admNum(sheetFail)} פעמים`)}<small>${admNum(sheetProxy)} פעמים נטענו דרך שרת גיבוי, ${admNum(admG(R, 'sys', 'sheet_slow'))} פעמים Google ענה לאט (מעל 6 שניות), ${admNum(admG(R, 'sys', 'sheet_partial'))} פעמים חלק מהמניות עוד היו בטעינה בגיליון.${sheetWhy ? ` סיבות: ${sheetWhy}.` : ''}</small></li>
+        <li><span class="adm-st ${devDiag && devDiag.ok ? 'ok' : 'warn'}"><i aria-hidden="true">${devDiag && devDiag.ok ? '✓' : '!'}</i>במכשיר הזה</span><small>${devDiagText}</small></li>
         <li>${health(jsErr, 'לא נרשמו שגיאות באפליקציה', `${admNum(jsErr)} שגיאות באפליקציה`)}<small>${visits ? `ב-${admNum(visits)} ביקורים` : ''}</small></li>
       </ul>
     </section>
@@ -28008,7 +28074,17 @@ button[style*="linear-gradient(135deg,#0ea5e9"], [style*="linear-gradient(135deg
 .user-profile-hero * { color: inherit; }
 
 /* ---- Login: the night note ---- */
-.login-screen { background: #0f2230; }
+/* Until someone is signed in, <html> has the class signed-out (from the first
+   byte of the page, so it doesn't depend on when Firebase answers): only the
+   login screen shows, and its night colour fills the whole screen, also behind
+   the phone's bars and home indicator, so no light strip shows below it. */
+html.signed-out, html.signed-out body { background: #0f2230 !important; }
+html.signed-out .bottom-nav, html.signed-out #app-container { display: none !important; }
+.login-screen { background: #0f2230; min-height: 100vh; min-height: 100dvh; align-items: flex-start;
+  padding-top: max(16px, env(safe-area-inset-top, 0px)); padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
+/* centred with auto margins: on a short phone the box scrolls from its top
+   instead of being cut off above the screen */
+.login-screen > .login-box { margin: auto; }
 .login-screen::before, .login-screen::after { display: none; }
 .login-box { background: transparent; border: 1.5px solid rgba(228, 236, 230, 0.4); border-radius: 6px; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
 .login-title { font-family: var(--ba-serif); color: #e4ece6; }
