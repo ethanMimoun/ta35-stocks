@@ -8788,6 +8788,9 @@ auth.onAuthStateChanged(async (user) => {
       
       // === LOAD DATA IN BACKGROUND ===
       try { await loadUserData(currentUser); } catch(e) { console.error('loadUserData error:', e); }
+      try { if (fixAverageCosts()) saveUserData(); } catch (e) { console.warn('average cost:', e); }
+      // orders whose level was crossed while the app was closed fill at the next price
+      try { checkPositionOrders(); } catch (e) {}
       try { initializeWatchlists(); } catch(e) { console.error('initWatchlists error:', e); }
       try { updateAlertButton(); } catch(e) {}
       try { updateAlertsBadge(); } catch(e) {}
@@ -9299,6 +9302,8 @@ async function fetchSheetData() {
     // בדוק התראות
     checkAlerts();
     checkFavoriteAlerts(companies);
+    // target / stop-loss orders on the holdings
+    try { checkPositionOrders(); } catch (e) { console.warn('orders:', e); }
 
     // Login screen: the official TA-35 from the sheet; else the weighted average of its shares
     try {
@@ -9767,7 +9772,11 @@ async function confirmAddToPortfolio() {
   
   const existing = portfolio.find(p => p.id === currentAddingStock);
   if (existing) {
+    // The average price follows every purchase (it used to keep the first price,
+    // so the profit of a position bought in parts was wrong)
+    const q0 = existing.quantity, p0 = existing.buyPrice;
     existing.quantity += quantity;
+    existing.buyPrice = (q0 * p0 + quantity * company.price) / existing.quantity;
   } else {
     portfolio.push({
       id: currentAddingStock,
@@ -9850,94 +9859,77 @@ function sellAllShares() {
   document.getElementById('sell-quantity').value = holding.quantity;
 }
 
+// One sale: the cash (after 25% capital gains tax on a profit), the position,
+// the journal. Used by the sell window and by target / stop-loss orders.
+async function executeSale(id, quantity, price, meta) {
+  meta = meta || {};
+  const holding = portfolio.find(p => p.id === id);
+  if (!holding || !(quantity > 0) || quantity > holding.quantity || !(price > 0)) return null;
+  const company = companies.find(c => c.id === id) || { id, name: holding.name || id };
+  const saleAmount = price * quantity;
+  const grossProfit = (price - holding.buyPrice) * quantity;
+  const tax = grossProfit > 0 ? Math.round(grossProfit * 0.25) : 0;
+  const netProfit = grossProfit - tax;
+  const netSaleAmount = saleAmount - tax;
+  const buyPrice = holding.buyPrice;
+
+  holding.quantity -= quantity;
+  if (holding.quantity <= 0) portfolio = portfolio.filter(p => p.id !== id);
+  cash += netSaleAmount;
+
+  const tx = { id: Date.now().toString(), type: 'sell', stockId: id, stockName: company.name, quantity, price, buyPrice,
+    total: netSaleAmount, profit: netProfit, tax, date: new Date().toISOString() };
+  if (meta.order) tx.order = meta.order;   // 'tp' | 'sl' | 'trail': sold by an order
+  transactions.push(tx);
+
+  await saveUserData();
+  await saveFieldToFirebase('transactions', transactions);
+  try { if (typeof Track !== 'undefined') Track.ev('act', meta.order ? 'order_' + meta.order : 'sell'); } catch (e) {}
+  try {
+    if (db && currentUser) {
+      db.collection('users').doc(currentUser).collection('activity').add({
+        type: 'sell', stockId: id, stockName: company.name, quantity, price, total: saleAmount, profit: netProfit,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(e => console.warn('Activity log:', e));
+    }
+  } catch (e) { /* non-critical */ }
+  return { company, quantity, price, grossProfit, tax, netProfit, netSaleAmount };
+}
+
 async function confirmSell() {
   const quantity = parseInt(document.getElementById('sell-quantity').value);
   const holding = portfolio.find(p => p.id === currentSellingStock);
-  
+
   if (!quantity || quantity <= 0) {
     showToast('נא להזין כמות חיובית', 'error');
     return;
   }
-  
   if (!holding || quantity > holding.quantity) {
     showToast('אין לך מספיק מניות', 'error');
     return;
   }
-  
   const company = companies.find(c => c.id === currentSellingStock);
   if (!company) return;
-  const saleAmount = company.price * quantity;
-  
-  // חישוב רווח/הפסד
-  const grossProfit = (company.price - holding.buyPrice) * quantity;
-  
-  // מס רווח הון 25% (רק על רווח, לא על הפסד)
-  const tax = grossProfit > 0 ? Math.round(grossProfit * 0.25) : 0;
-  const netProfit = grossProfit - tax;
-  const netSaleAmount = saleAmount - tax;
-  
-  // עדכון תיק
-  holding.quantity -= quantity;
-  if (holding.quantity <= 0) {
-    portfolio = portfolio.filter(p => p.id !== currentSellingStock);
-  }
-  
-  // הוספת כסף לקופה (אחרי מס)
-  cash += netSaleAmount;
-  
-  // רישום עסקה ביומן
-  transactions.push({
-    id: Date.now().toString(),
-    type: 'sell',
-    stockId: currentSellingStock,
-    stockName: company.name,
-    quantity: quantity,
-    price: company.price,
-    buyPrice: holding.buyPrice,
-    total: netSaleAmount,
-    profit: netProfit,
-    tax: tax,
-    date: new Date().toISOString()
-  });
-  
-  // שמור הכל ל-Firebase וחכה שיסתיים!
-  await saveUserData();
-  await saveFieldToFirebase('transactions', transactions);
-  
+
+  const r = await executeSale(currentSellingStock, quantity, company.price);
+  if (!r) return;
+  const { grossProfit, tax, netProfit } = r;
+
   // הודעת מכירה עם פירוט מס
   if (tax > 0) {
     showToast(`💰 נמכר! רווח ₪${grossProfit.toLocaleString('he-IL',{maximumFractionDigits:0})} · מס 25%: -₪${tax.toLocaleString('he-IL',{maximumFractionDigits:0})} · נטו: ₪${netProfit.toLocaleString('he-IL',{maximumFractionDigits:0})}`, 'success', 5000);
   }
-  
   // 🎉 CONFETTI אם יש רווח!
-  if (netProfit > 0) {
-    triggerConfetti();
-  }
-  
+  if (netProfit > 0) triggerConfetti();
+
   closeSellPopup();
   render();
+  try { if (document.getElementById('pos-sheet')) renderPosition(); } catch (e) {}
 
   const profitText = netProfit >= 0 ? `ברווח +₪${netProfit.toFixed(0)}` : `בהפסד -₪${Math.abs(netProfit).toFixed(0)}`;
   if (tax === 0) {
     showToast(`💰 נמכרו ${quantity} מניות ${company.name} ${profitText}`, netProfit >= 0 ? 'success' : 'warning');
   }
-  try { if (typeof Track !== 'undefined') Track.ev('act', 'sell'); } catch (e) {}
-
-  // Log activity (sell event for activity feed)
-  try {
-    if (db && currentUser) {
-      db.collection('users').doc(currentUser).collection('activity').add({
-        type: 'sell',
-        stockId: company.id,
-        stockName: company.name,
-        quantity: quantity,
-        price: company.price,
-        total: company.price * quantity,
-        profit: netProfit,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      }).catch(e => console.warn('Activity log:', e));
-    }
-  } catch(e) { /* non-critical */ }
 }
 
 function togglePortfolioItem(id) {
@@ -10963,10 +10955,11 @@ function openModal(id) {
         <div class="sp-section-title">💼 ההחזקה שלי</div>
         <div class="sp-stats">
           <div class="sp-stat"><div class="sp-stat-label">כמות</div><div class="sp-stat-val">${holding.quantity}</div></div>
-          <div class="sp-stat"><div class="sp-stat-label">מחיר קנייה</div><div class="sp-stat-val">₪${holding.buyPrice.toFixed(2)}</div></div>
+          <div class="sp-stat"><div class="sp-stat-label">מחיר קנייה ממוצע</div><div class="sp-stat-val">₪${holding.buyPrice.toFixed(2)}</div></div>
           <div class="sp-stat"><div class="sp-stat-label">שווי נוכחי</div><div class="sp-stat-val">₪${cur.toLocaleString('he-IL', {maximumFractionDigits: 0})}</div></div>
           <div class="sp-stat"><div class="sp-stat-label">רווח/הפסד</div><div class="sp-stat-val" style="color:${prof >= 0 ? '#10b981' : '#ef4444'}">${prof >= 0 ? '+' : ''}₪${Math.abs(prof).toFixed(0)} (${prof >= 0 ? '+' : ''}${profPct.toFixed(1)}%)</div></div>
         </div>
+        <button type="button" class="pos-open-btn" onclick="openPosition('${escapeAttr(id)}')">ניהול ההחזקה · יעד וסטופ לוס${holding.orders && (holding.orders.tp || holding.orders.sl) ? ` <span>${[holding.orders.tp ? 'יעד ₪' + holding.orders.tp.price : '', holding.orders.sl ? (holding.orders.sl.trail ? 'סטופ נגרר ' + holding.orders.sl.trail + '%' : 'סטופ ₪' + holding.orders.sl.price) : ''].filter(Boolean).join(' · ')}</span>` : ''}</button>
         <div style="display:flex;gap:8px;margin-top:12px">
           <button class="sp-btn green" onclick="openAddToPortfolio('${id}')">🟢 קנה עוד</button>
           <button class="sp-btn red" onclick="openSellPopup('${id}')">🔴 מכור</button>
@@ -17792,7 +17785,7 @@ function renderPortfolioView() {
     txs.forEach(t => {
       const name = escapeHtml(t.stockName || t.stockId || '');
       if (t.type === 'buy') stations.push({ when: _relDay(t.date), title: `קנית ${t.quantity} ${name}`, text: `${fmt(t.total)} · ${(Number(t.price) || 0).toFixed(2)} ₪ למניה`, action: t.stockId ? `openModal('${escapeAttr(t.stockId)}')` : '' });
-      else if (t.type === 'sell') stations.push({ when: _relDay(t.date), title: `מכרת ${t.quantity} ${name}`,
+      else if (t.type === 'sell') stations.push({ when: _relDay(t.date), title: `${t.order ? ({ tp: 'יעד מכר', sl: 'סטופ לוס מכר', trail: 'סטופ נגרר מכר' }[t.order] || 'מכרת') : 'מכרת'} ${t.quantity} ${name}`,
         text: t.profit != null ? `${t.profit >= 0 ? 'רווח' : 'הפסד'} של ${fmt(Math.abs(t.profit))}` : fmt(t.total), tone: t.profit != null ? (t.profit >= 0 ? 'up' : 'dn') : '', action: t.stockId ? `openModal('${escapeAttr(t.stockId)}')` : '' });
       else stations.push({ when: _relDay(t.date), title: escapeHtml(t.note || 'הפקדה'), text: `+${fmt(t.amount ?? t.total)}` });
     });
@@ -17809,18 +17802,40 @@ function renderPortfolioView() {
           </div>`).join('')}
       </div>`;
   } else if (tab === 'holdings') {
-    const rows = (portfolio || []).map(h => {
-      const c = companies.find(x => x.id === h.id);
-      const price = c ? c.price : h.buyPrice;
-      const pl = h.buyPrice > 0 ? (price - h.buyPrice) / h.buyPrice * 100 : 0;
-      return { id: h.id, name: (c && (c.hebrewName || c.name)) || h.name || h.id, qty: h.quantity, value: price * h.quantity, pl };
-    }).sort((a, b) => b.value - a.value);
-    body = rows.length ? `<div class="pf-rows">${rows.map(r => `
-      <div class="pf-row">
-        <button type="button" class="pf-name" onclick="openModal('${escapeAttr(r.id)}')"><b>${escapeHtml(r.name)}</b><span>${escapeHtml(r.id)} · ${r.qty} מניות</span></button>
-        <span class="pf-val">${fmt(r.value)}<em class="${r.pl >= 0 ? 'up' : 'dn'}">${r.pl >= 0 ? '+' : '−'}${Math.abs(r.pl).toFixed(1)}%</em></span>
-        <span class="pf-acts"><button type="button" onclick="openAddToPortfolio('${escapeAttr(r.id)}')">קנייה</button><button type="button" onclick="openSellPopup('${escapeAttr(r.id)}')">מכירה</button></span>
-      </div>`).join('')}</div>` : `<p class="pf-empty">התיק ריק. כל הכסף במזומן. <button type="button" class="td-cta" onclick="goToAllStocks()">לבחור מניה</button></p>`;
+    // Like a broker's positions screen: the totals, then one row per holding
+    // (tap it for the position window: numbers, target, stop loss)
+    const rows = (portfolio || []).map(h => posData(h.id)).filter(Boolean);
+    const sort = window._pfSort || 'value';
+    const by = { value: (a, b) => b.value - a.value, pl: (a, b) => b.plPct - a.plPct, day: (a, b) => b.dayPct - a.dayPct, name: (a, b) => a.name.localeCompare(b.name, 'he') };
+    rows.sort(by[sort] || by.value);
+    const inv = rows.reduce((t, r) => t + r.cost, 0), val = rows.reduce((t, r) => t + r.value, 0);
+    const openPl = val - inv, openPct = inv > 0 ? openPl / inv * 100 : 0;
+    const dayAbs = rows.reduce((t, r) => t + r.dayAbs, 0), dayPct = val - dayAbs > 0 ? dayAbs / (val - dayAbs) * 100 : 0;
+    const orders = rows.filter(r => r.tp || r.sl).length;
+    const maxW = Math.max(1, ...rows.map(r => r.weight));
+    body = rows.length ? `
+      <div class="hold-sum">
+        <div><span>שווי ההחזקות</span><b>${POS_FMT(val)}</b></div>
+        <div><span>רווח פתוח</span><b class="${openPl >= 0 ? 'up' : 'dn'}">${openPl >= 0 ? '+' : '−'}${POS_FMT(Math.abs(openPl))}</b><em class="${openPl >= 0 ? 'up' : 'dn'}">${POS_PCT(openPct, 2)}</em></div>
+        <div><span>היום</span><b class="${dayAbs >= 0 ? 'up' : 'dn'}">${dayAbs >= 0 ? '+' : '−'}${POS_FMT(Math.abs(dayAbs))}</b><em class="${dayAbs >= 0 ? 'up' : 'dn'}">${POS_PCT(dayPct, 2)}</em></div>
+      </div>
+      <div class="hold-bar">
+        <div class="mk-per hold-sort" role="group" aria-label="מיון">
+          ${[['value', 'שווי'], ['pl', 'רווח'], ['day', 'היום'], ['name', 'א–ב']].map(([k, l]) => `<button type="button" class="${sort === k ? 'on' : ''}" aria-pressed="${sort === k}" onclick="window._pfSort='${k}'; renderPortfolioView()">${l}</button>`).join('')}
+        </div>
+        <span class="hold-count">${rows.length} החזקות${orders ? ` · ${orders} עם הוראות` : ''}</span>
+      </div>
+      <ul class="hold-rows">${rows.map(r => {
+        const up = r.pl >= 0, stop = slLevel(r.sl);
+        return `
+        <li><button type="button" class="hold-row" onclick="openPosition('${escapeAttr(r.id)}')" aria-label="${escapeHtml(r.name)}, ${POS_FMT(r.value)}, ${up ? 'רווח' : 'הפסד'} ${POS_PCT(r.plPct)}">
+          <span class="hold-name"><b>${escapeHtml(r.name)}</b><span>${r.qty.toLocaleString('he-IL')} × ${POS_PX(r.avg)} · ${escapeHtml(r.id)}</span>
+            ${r.tp || stop ? `<span class="hold-tags">${r.tp ? `<i class="up">יעד ${POS_PX(r.tp.price)}</i>` : ''}${stop ? `<i class="dn">${r.sl.trail ? 'סטופ נגרר' : 'סטופ'} ${POS_PX(stop)}</i>` : ''}</span>` : ''}</span>
+          <span class="hold-val"><b>${POS_FMT(r.value)}</b><em class="${up ? 'up' : 'dn'}">${up ? '+' : '−'}${POS_FMT(Math.abs(r.pl))} · ${POS_PCT(r.plPct)}</em><small class="${r.dayPct >= 0 ? 'up' : 'dn'}">היום ${POS_PCT(r.dayPct)}</small></span>
+          <span class="hold-w" aria-hidden="true"><i style="width:${Math.max(2, r.weight / maxW * 100).toFixed(1)}%"></i></span>
+          <span class="hold-wl">${r.weight.toFixed(1)}% מהתיק</span>
+        </button></li>`; }).join('')}</ul>
+      <p class="hold-note">לחיצה על החזקה פותחת את פרטי ההחזקה, עם יעד וסטופ לוס.</p>` : `<p class="pf-empty">התיק ריק. כל הכסף במזומן. <button type="button" class="td-cta" onclick="goToAllStocks()">לבחור מניה</button></p>`;
     body += `<div id="pf-real-slot"></div>`;
   } else {
     const bySector = {};
@@ -17862,6 +17877,379 @@ function renderPortfolioView() {
   }
   if (tab === 'history') requestAnimationFrame(() => drawRoute(document.getElementById('pf-route')));
 }
+
+// ===== Positions: the holding window, and target / stop-loss orders =====
+// A holding may carry orders (saved with the portfolio):
+//   h.orders.tp = { price, auto }                 take profit: at or above price
+//   h.orders.sl = { price, auto }                 stop loss: at or below price
+//   h.orders.sl = { trail: 8, high, auto }        trailing stop: 8% under the highest price since it was set
+// auto = sell the whole holding; otherwise only alert (the order is then removed).
+// Orders are checked on every live price update while the market is open. A
+// level crossed while the app was closed fills at the next price, as a real
+// stop order fills at the next trade (it may be worse than the level).
+const POS_FMT = n => '₪' + Math.round(n || 0).toLocaleString('he-IL');
+const POS_PX = n => '₪' + (n >= 1000 ? Math.round(n).toLocaleString('he-IL') : (n || 0).toFixed(2));
+const POS_PCT = (v, d = 1) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d) + '%';
+function slLevel(sl) {
+  if (!sl) return null;
+  if (sl.trail) return sl.high > 0 ? sl.high * (1 - sl.trail / 100) : null;
+  return sl.price > 0 ? sl.price : null;
+}
+
+// The numbers of one holding
+function posData(id) {
+  const h = (portfolio || []).find(p => p.id === id);
+  if (!h) return null;
+  const c = companies.find(x => x.id === id);
+  const price = c ? c.price : h.buyPrice;
+  const qty = h.quantity, cost = h.buyPrice * qty, value = price * qty;
+  const pl = value - cost, plPct = cost > 0 ? pl / cost * 100 : 0;
+  const dayPct = c ? (c.changePercent || 0) : 0;
+  const dayAbs = value - value / (1 + dayPct / 100);
+  const st = calculatePortfolioStats();
+  const tax = pl > 0 ? Math.round(pl * 0.25) : 0;
+  const since = h.buyDate ? new Date(h.buyDate) : null;
+  const days = since && !isNaN(since) ? Math.max(0, Math.floor((Date.now() - since) / 864e5)) : null;
+  return { h, c, id, name: (c && (c.hebrewName || c.name)) || h.name || id, price, qty, avg: h.buyPrice, cost, value, pl, plPct, dayPct, dayAbs,
+    weight: st.totalPortfolioWorth > 0 ? value / st.totalPortfolioWorth * 100 : 0, tax, netIfSold: value - tax, since, days,
+    tp: h.orders && h.orders.tp, sl: h.orders && h.orders.sl };
+}
+
+// ---- the order engine ----
+let _ordersBusy = false;
+async function checkPositionOrders() {
+  if (_ordersBusy || !currentUser || window._userDataLoading || !window._sheetLive || !taseClock().open) return;
+  _ordersBusy = true;
+  let save = false;
+  try {
+    for (const h of (portfolio || []).slice()) {
+      const o = h.orders;
+      if (!o || (!o.tp && !o.sl)) continue;
+      const c = companies.find(x => x.id === h.id);
+      if (!c || c.retired || !(c.price > 0)) continue;
+      const px = c.price;
+      // a trailing stop climbs with the price (saved when it moved half a percent)
+      if (o.sl && o.sl.trail) {
+        if (!(o.sl.high > 0)) { o.sl.high = px; save = true; }
+        else if (px > o.sl.high) { if (px > o.sl.high * 1.005) save = true; o.sl.high = px; }
+      }
+      const stop = slLevel(o.sl);
+      if (stop && px <= stop) { await fireOrder(h, c, 'sl'); save = false; continue; }
+      if (o.tp && o.tp.price > 0 && px >= o.tp.price) { await fireOrder(h, c, 'tp'); save = false; }
+    }
+    if (save) await saveUserData();
+  } catch (e) {
+    console.warn('orders:', e);
+  } finally {
+    _ordersBusy = false;
+  }
+}
+async function fireOrder(h, c, kind) {
+  const o = h.orders[kind];
+  const label = kind === 'tp' ? 'יעד' : o.trail ? 'סטופ נגרר' : 'סטופ לוס';
+  const icon = kind === 'tp' ? '🎯' : '🛡️';
+  const name = c.hebrewName || c.name;
+  let msg;
+  if (o.auto) {
+    const r = await executeSale(h.id, h.quantity, c.price, { order: kind === 'tp' ? 'tp' : o.trail ? 'trail' : 'sl' });
+    if (!r) return;
+    msg = `${label} בוצע: נמכרו ${r.quantity} מניות ${name} ב-${POS_PX(r.price)} · ${r.netProfit >= 0 ? 'רווח' : 'הפסד'} ${POS_FMT(Math.abs(r.netProfit))}`;
+    if (kind === 'tp' && r.netProfit > 0) try { triggerConfetti(); } catch (e) {}
+  } else {
+    delete h.orders[kind];
+    await saveUserData();
+    msg = `${label}: ${name} ${kind === 'tp' ? 'הגיעה ל-' : 'ירדה ל-'}${POS_PX(c.price)}. ההוראה הייתה התראה בלבד, ולא בוצעה מכירה.`;
+  }
+  showToast(`${icon} ${msg}`, kind === 'tp' ? 'success' : 'warning', 7000);
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification(`${icon} ${label} · ${name}`, { body: msg, icon: 'icons/icon-192x192.png' }); } catch (e) {}
+  try { render(); } catch (e) {}
+  try { if (document.getElementById('pos-sheet')) renderPosition(); } catch (e) {}
+}
+
+// Holdings bought in parts kept their first price (see confirmAddToPortfolio):
+// rebuild the average from the journal, when the journal adds up to the holding
+function fixAverageCosts() {
+  let changed = false;
+  (portfolio || []).forEach(h => {
+    const txs = (transactions || []).filter(t => t.stockId === h.id && (t.type === 'buy' || t.type === 'sell') && t.quantity > 0 && t.price > 0)
+      .sort((a, b) => new Date(a.date) - new Date(b.date));
+    if (txs.filter(t => t.type === 'buy').length < 2) return;
+    let q = 0, cost = 0;
+    txs.forEach(t => {
+      if (t.type === 'buy') { q += t.quantity; cost += t.quantity * t.price; }
+      else if (q > 0) { const avg = cost / q, n = Math.min(q, t.quantity); q -= n; cost -= avg * n; }
+    });
+    if (q > 0 && Math.abs(q - h.quantity) < 1e-6) {
+      const avg = cost / q;
+      if (Math.abs(avg - h.buyPrice) / h.buyPrice > 0.0005) { h.buyPrice = avg; changed = true; }
+    }
+  });
+  return changed;
+}
+
+// ---- the holding window ----
+let _posId = null;
+function openPosition(id) {
+  if (!posData(id)) return;
+  _posId = id;
+  closePosition(true);
+  const el = document.createElement('div');
+  el.id = 'pos-sheet';
+  el.className = 'pos-wrap';
+  el.innerHTML = `
+    <div class="pos-backdrop" onclick="closePosition()"></div>
+    <section class="pos-sheet" role="dialog" aria-modal="true" aria-labelledby="pos-title">
+      <div class="pos-grip" aria-hidden="true"></div>
+      <div class="pos-scroll">
+        <div id="pos-live"></div>
+        <div id="pos-orders"></div>
+        <div id="pos-trades"></div>
+      </div>
+      <div class="pos-foot">
+        <button type="button" class="pos-buy" onclick="openAddToPortfolio('${escapeAttr(id)}')">קנייה נוספת</button>
+        <button type="button" class="pos-sell" onclick="openSellPopup('${escapeAttr(id)}')">מכירה</button>
+      </div>
+    </section>`;
+  document.body.appendChild(el);
+  document.documentElement.classList.add('pos-open');
+  document.addEventListener('keydown', posKey);
+  renderPosition();
+  requestAnimationFrame(() => el.classList.add('show'));
+  try { if (typeof Track !== 'undefined') Track.ev('pv', 'position'); } catch (e) {}
+}
+function posKey(e) { if (e.key === 'Escape' && !document.querySelector('.modal-overlay.open, #sell-popup.open')) closePosition(); }
+function closePosition(instant) {
+  const el = document.getElementById('pos-sheet');
+  if (!el) return;
+  document.removeEventListener('keydown', posKey);
+  document.documentElement.classList.remove('pos-open');
+  if (instant === true) { el.remove(); return; }
+  el.classList.remove('show');
+  setTimeout(() => el.remove(), 260);
+}
+
+// The live part (prices, profit, ladder, numbers) redraws on every price update;
+// the order forms redraw only when an order changes, so typing isn't lost
+function renderPosition() {
+  const box = document.getElementById('pos-live');
+  if (!box) return;
+  const d = posData(_posId);
+  if (!d) {   // sold out
+    box.innerHTML = `<div class="pos-head"><div><h2 id="pos-title">ההחזקה נמכרה</h2><span class="pos-sub">אין יותר מניות של ${escapeHtml(_posId)} בתיק</span></div>
+      <button type="button" class="pos-x" onclick="closePosition()" aria-label="סגירה">✕</button></div>`;
+    ['pos-orders', 'pos-trades'].forEach(i => { const e = document.getElementById(i); if (e) e.innerHTML = ''; });
+    const f = document.querySelector('.pos-foot'); if (f) f.hidden = true;
+    return;
+  }
+  const up = d.pl >= 0, dUp = d.dayPct >= 0;
+  const stop = slLevel(d.sl);
+  box.innerHTML = `
+    <div class="pos-head">
+      <div>
+        <h2 id="pos-title">${escapeHtml(d.name)}</h2>
+        <span class="pos-sub">${escapeHtml(d.id)}${d.c && d.c.sector ? ' · ' + escapeHtml(d.c.sector) : ''}${d.c && d.c.index ? ' · ' + escapeHtml(d.c.index) : ''}</span>
+      </div>
+      <button type="button" class="pos-x" onclick="closePosition()" aria-label="סגירה">✕</button>
+    </div>
+    <div class="pos-quote">
+      <b>${POS_PX(d.price)}</b>
+      <span class="${dUp ? 'up' : 'dn'}">${POS_PCT(d.dayPct, 2)} היום</span>
+      <button type="button" class="pos-link" onclick="closePosition(true); previousPage = 'portfolio'; openModal('${escapeAttr(d.id)}')">לדף המניה</button>
+    </div>
+    <div class="pos-pl">
+      <span class="pos-k">רווח / הפסד פתוח</span>
+      <b class="${up ? 'up' : 'dn'}">${up ? '+' : '−'}${POS_FMT(Math.abs(d.pl))}</b>
+      <span class="${up ? 'up' : 'dn'}">${POS_PCT(d.plPct, 2)} על העלות</span>
+    </div>
+    ${posLadder(d, stop)}
+    <dl class="pos-grid">
+      <div><dt>כמות</dt><dd>${d.qty.toLocaleString('he-IL')} מניות</dd></div>
+      <div><dt>מחיר קנייה ממוצע</dt><dd>${POS_PX(d.avg)}</dd></div>
+      <div><dt>עלות</dt><dd>${POS_FMT(d.cost)}</dd></div>
+      <div><dt>שווי נוכחי</dt><dd>${POS_FMT(d.value)}</dd></div>
+      <div><dt>שינוי היום</dt><dd class="${dUp ? 'up' : 'dn'}">${dUp ? '+' : '−'}${POS_FMT(Math.abs(d.dayAbs))}</dd></div>
+      <div><dt>משקל בתיק</dt><dd>${d.weight.toFixed(1)}%</dd></div>
+      <div><dt>מחזיק מאז</dt><dd>${d.since && !isNaN(d.since) ? d.since.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' }) + (d.days != null ? ` · ${d.days === 0 ? 'היום' : d.days === 1 ? 'יום' : d.days + ' ימים'}` : '') : '–'}</dd></div>
+      <div><dt>נקבל אם נמכור עכשיו</dt><dd>${POS_FMT(d.netIfSold)}${d.tax ? `<small>אחרי מס רווח הון (25%) של ${POS_FMT(d.tax)}</small>` : ''}</dd></div>
+    </dl>`;
+  if (!document.getElementById('pos-orders').dataset.for || document.getElementById('pos-orders').dataset.for !== d.id + ':' + posOrdersKey(d)) renderPosOrders();
+  renderPosTrades();
+}
+function posOrdersKey(d) { return JSON.stringify([d.tp || null, d.sl ? Object.assign({}, d.sl, { high: undefined }) : null]); }
+
+// One line from the stop to the target: where the price is, where it was bought
+function posLadder(d, stop) {
+  const tp = d.tp && d.tp.price;
+  const pts = [d.price, d.avg].concat(stop ? [stop] : [], tp ? [tp] : []);
+  let lo = Math.min(...pts), hi = Math.max(...pts);
+  const pad = (hi - lo) * 0.12 || d.price * 0.05;
+  lo -= pad; hi += pad;
+  const at = v => (v - lo) / (hi - lo) * 100;
+  const dist = v => POS_PCT((v / d.price - 1) * 100);
+  // "now" above the line; each other label below, or above when below is taken
+  const marks = [{ cls: 'now', v: d.price, label: 'עכשיו', sub: POS_PX(d.price), row: 'top' }];
+  [{ cls: 'avg', v: d.avg, label: 'קנייה', sub: POS_PX(d.avg) }]
+    .concat(stop ? [{ cls: 'sl', v: stop, label: d.sl.trail ? 'סטופ נגרר' : 'סטופ', sub: `${POS_PX(stop)} · ${dist(stop)}` }] : [])
+    .concat(tp ? [{ cls: 'tp', v: tp, label: 'יעד', sub: `${POS_PX(tp)} · ${dist(tp)}` }] : [])
+    .forEach(m => {
+      const free = row => marks.every(o => o.row !== row || Math.abs(at(o.v) - at(m.v)) > 26);
+      m.row = free('bot') ? 'bot' : free('top') ? 'top' : 'bot';
+      marks.push(m);
+    });
+  // labels near an edge hang inward, so they stay on screen
+  const mk = m => { const x = at(m.v); return `<span class="pos-mk ${m.cls} ${m.row}${x < 16 ? ' al' : x > 84 ? ' ar' : ''}" style="left:${x.toFixed(2)}%"><i aria-hidden="true"></i><b>${m.label}</b><em>${m.sub}</em></span>`; };
+  return `
+    <div class="pos-ladder" dir="ltr" role="img" aria-label="מחיר ${POS_PX(d.price)}, מחיר קנייה ${POS_PX(d.avg)}${stop ? `, סטופ ${POS_PX(stop)}` : ''}${tp ? `, יעד ${POS_PX(tp)}` : ''}">
+      <div class="pos-rail">
+        ${stop ? `<span class="pos-zone dn" style="left:0;width:${at(stop).toFixed(2)}%"></span>` : ''}
+        ${tp ? `<span class="pos-zone up" style="left:${at(tp).toFixed(2)}%;right:0"></span>` : ''}
+      </div>
+      ${marks.filter(m => m.cls !== 'now').map(mk).join('')}${mk(marks[0])}
+    </div>`;
+}
+
+// ---- the order forms ----
+const _posDraft = {};
+function renderPosOrders() {
+  const box = document.getElementById('pos-orders');
+  const d = posData(_posId);
+  if (!box || !d) return;
+  box.dataset.for = d.id + ':' + posOrdersKey(d);
+  const dr = _posDraft[d.id] = _posDraft[d.id] || {};
+  if (dr.slMode === undefined) dr.slMode = d.sl && d.sl.trail ? 'trail' : 'fixed';
+  const stop = slLevel(d.sl);
+  const tpOn = !!(d.tp && d.tp.price), slOn = !!stop;
+  const tpProfit = tpOn ? (d.tp.price - d.avg) * d.qty : 0;
+  const slLoss = slOn ? (stop - d.avg) * d.qty : 0;
+  const autoSeg = (kind, on) => `
+    <div class="pos-seg" role="group" aria-label="מה יקרה">
+      <button type="button" aria-pressed="${on}" onclick="posDraft('${kind}','auto',true)">למכור אוטומטית</button>
+      <button type="button" aria-pressed="${!on}" onclick="posDraft('${kind}','auto',false)">רק להתריע</button>
+    </div>`;
+  const tpAuto = dr.tpAuto !== undefined ? dr.tpAuto : (d.tp ? !!d.tp.auto : true);
+  const slAuto = dr.slAuto !== undefined ? dr.slAuto : (d.sl ? !!d.sl.auto : true);
+  box.innerHTML = `
+    <h3 class="pos-h3">הוראות</h3>
+    <div class="pos-order ${tpOn ? 'on' : ''}">
+      <div class="pos-order-top">
+        <span class="pos-tag up">יעד · Take profit</span>
+        <span class="pos-state">${tpOn ? `${POS_PX(d.tp.price)} · ${d.tp.auto ? 'מכירה אוטומטית' : 'התראה'} · רווח צפוי ${tpProfit >= 0 ? '+' : '−'}${POS_FMT(Math.abs(tpProfit))}` : 'לא הוגדר'}</span>
+      </div>
+      <label class="pos-in"><span>מחיר יעד</span><input type="number" inputmode="decimal" step="0.01" id="pos-tp-in" placeholder="${(d.price * 1.1).toFixed(2)}" value="${dr.tp != null ? dr.tp : tpOn ? d.tp.price : ''}" oninput="posDraft('tp','price',this.value)"><em>₪</em></label>
+      <div class="pos-chips">${[5, 10, 20, 30].map(p => `<button type="button" onclick="posQuick('tp', ${p})">${'+' + p}% מהמחיר</button>`).join('')}</div>
+      ${autoSeg('tp', tpAuto)}
+      <div class="pos-order-acts">
+        <button type="button" class="pos-save" onclick="posSave('tp')">${tpOn ? 'עדכון יעד' : 'הגדרת יעד'}</button>
+        ${tpOn ? `<button type="button" class="pos-remove" onclick="posRemove('tp')">ביטול</button>` : ''}
+      </div>
+    </div>
+
+    <div class="pos-order ${slOn ? 'on' : ''}">
+      <div class="pos-order-top">
+        <span class="pos-tag dn">סטופ לוס · Stop loss</span>
+        <span class="pos-state">${slOn ? `${POS_PX(stop)}${d.sl.trail ? ` (${d.sl.trail}% מתחת לשיא ${POS_PX(d.sl.high)})` : ''} · ${d.sl.auto ? 'מכירה אוטומטית' : 'התראה'} · ${slLoss >= 0 ? 'רווח מובטח' : 'הפסד מקסימלי'} ${POS_FMT(Math.abs(slLoss))}` : 'לא הוגדר'}</span>
+      </div>
+      <div class="pos-seg" role="group" aria-label="סוג הסטופ">
+        <button type="button" aria-pressed="${dr.slMode === 'fixed'}" onclick="posDraft('sl','mode','fixed')">מחיר קבוע</button>
+        <button type="button" aria-pressed="${dr.slMode === 'trail'}" onclick="posDraft('sl','mode','trail')">נגרר (Trailing)</button>
+      </div>
+      ${dr.slMode === 'fixed' ? `
+      <label class="pos-in"><span>מחיר סטופ</span><input type="number" inputmode="decimal" step="0.01" id="pos-sl-in" placeholder="${(d.price * 0.92).toFixed(2)}" value="${dr.sl != null ? dr.sl : (d.sl && !d.sl.trail ? d.sl.price : '')}" oninput="posDraft('sl','price',this.value)"><em>₪</em></label>
+      <div class="pos-chips">${[3, 5, 8, 10].map(p => `<button type="button" onclick="posQuick('sl', ${p})">−${p}% מהמחיר</button>`).join('')}</div>` : `
+      <label class="pos-in"><span>מרחק מהשיא</span><input type="number" inputmode="decimal" step="0.5" min="1" max="50" id="pos-trail-in" placeholder="8" value="${dr.trail != null ? dr.trail : (d.sl && d.sl.trail ? d.sl.trail : '')}" oninput="posDraft('sl','trail',this.value)"><em>%</em></label>
+      <div class="pos-chips">${[5, 8, 10, 15].map(p => `<button type="button" onclick="posQuick('trail', ${p})">${p}%</button>`).join('')}</div>
+      <p class="pos-hint">הסטופ עולה יחד עם המחיר ונשאר ${dr.trail || (d.sl && d.sl.trail) || 8}% מתחת לשיא. כך הרווח נשמר, והירידה מוגבלת.</p>`}
+      ${autoSeg('sl', slAuto)}
+      <div class="pos-order-acts">
+        <button type="button" class="pos-save" onclick="posSave('sl')">${slOn ? 'עדכון סטופ' : 'הגדרת סטופ'}</button>
+        ${slOn ? `<button type="button" class="pos-remove" onclick="posRemove('sl')">ביטול</button>` : ''}
+      </div>
+    </div>
+
+    <details class="pos-learn">
+      <summary>איך זה עובד?</summary>
+      <p><b>יעד</b> סוגר את העסקה כשהמחיר מגיע למחיר שקבעת, ומממש את הרווח. <b>סטופ לוס</b> מוכר כשהמחיר יורד אליו, וכך מגביל את ההפסד. <b>סטופ נגרר</b> עולה יחד עם המחיר ושומר על חלק מהרווח.</p>
+      <p>ההוראות נבדקות בכל עדכון מחיר בשעות המסחר. אם המחיר עבר את הרמה כשהאפליקציה הייתה סגורה, ההוראה תבוצע במחיר הבא, כמו בבורסה: בירידה חדה המכירה יכולה להיות מתחת לסטופ.</p>
+    </details>`;
+}
+function posDraft(kind, field, v) {
+  const d = posData(_posId); if (!d) return;
+  const dr = _posDraft[d.id] = _posDraft[d.id] || {};
+  if (field === 'auto') { dr[kind + 'Auto'] = v; renderPosOrders(); return; }
+  if (field === 'mode') { dr.slMode = v; renderPosOrders(); return; }
+  if (kind === 'tp') dr.tp = v; else if (field === 'trail') dr.trail = v; else dr.sl = v;
+}
+function posQuick(kind, pct) {
+  const d = posData(_posId); if (!d) return;
+  const dr = _posDraft[d.id] = _posDraft[d.id] || {};
+  if (kind === 'tp') dr.tp = (d.price * (1 + pct / 100)).toFixed(2);
+  else if (kind === 'sl') dr.sl = (d.price * (1 - pct / 100)).toFixed(2);
+  else dr.trail = String(pct);
+  renderPosOrders();
+}
+async function posSave(kind) {
+  const d = posData(_posId); if (!d) return;
+  const dr = _posDraft[d.id] || {};
+  const h = d.h;
+  h.orders = h.orders || {};
+  if (kind === 'tp') {
+    const v = parseFloat(dr.tp != null ? dr.tp : (document.getElementById('pos-tp-in') || {}).value);
+    if (!(v > 0)) { showToast('נא להזין מחיר יעד', 'error'); return; }
+    if (v <= d.price) { showToast(`מחיר היעד צריך להיות מעל המחיר הנוכחי (${POS_PX(d.price)})`, 'error'); return; }
+    h.orders.tp = { price: Math.round(v * 100) / 100, auto: dr.tpAuto !== undefined ? dr.tpAuto : (d.tp ? !!d.tp.auto : true), at: new Date().toISOString() };
+  } else if (dr.slMode === 'trail') {
+    const t = parseFloat(dr.trail != null ? dr.trail : (document.getElementById('pos-trail-in') || {}).value);
+    if (!(t >= 1 && t <= 50)) { showToast('מרחק הסטופ הנגרר צריך להיות בין 1% ל-50%', 'error'); return; }
+    const keepHigh = d.sl && d.sl.trail && d.sl.high > 0 ? Math.max(d.sl.high, d.price) : d.price;
+    h.orders.sl = { trail: Math.round(t * 10) / 10, high: keepHigh, auto: dr.slAuto !== undefined ? dr.slAuto : (d.sl ? !!d.sl.auto : true), at: new Date().toISOString() };
+  } else {
+    const v = parseFloat(dr.sl != null ? dr.sl : (document.getElementById('pos-sl-in') || {}).value);
+    if (!(v > 0)) { showToast('נא להזין מחיר סטופ', 'error'); return; }
+    if (v >= d.price) { showToast(`מחיר הסטופ צריך להיות מתחת למחיר הנוכחי (${POS_PX(d.price)})`, 'error'); return; }
+    h.orders.sl = { price: Math.round(v * 100) / 100, auto: dr.slAuto !== undefined ? dr.slAuto : (d.sl ? !!d.sl.auto : true), at: new Date().toISOString() };
+  }
+  delete _posDraft[d.id];
+  await saveUserData();
+  showToast(kind === 'tp' ? '🎯 היעד נשמר' : '🛡️ הסטופ נשמר', 'success');
+  try { if (typeof Track !== 'undefined') Track.ev('act', kind === 'tp' ? 'set_tp' : 'set_sl'); } catch (e) {}
+  renderPosOrders(); renderPosition(); try { render(); } catch (e) {}
+}
+async function posRemove(kind) {
+  const d = posData(_posId); if (!d || !d.h.orders) return;
+  delete d.h.orders[kind];
+  if (!d.h.orders.tp && !d.h.orders.sl) delete d.h.orders;
+  delete _posDraft[d.id];
+  await saveUserData();
+  showToast(kind === 'tp' ? 'היעד בוטל' : 'הסטופ בוטל', 'info');
+  renderPosOrders(); renderPosition(); try { render(); } catch (e) {}
+}
+
+// The trades in this share
+function renderPosTrades() {
+  const box = document.getElementById('pos-trades');
+  if (!box) return;
+  const txs = (transactions || []).filter(t => t.stockId === _posId && (t.type === 'buy' || t.type === 'sell'))
+    .sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 12);
+  const how = { tp: 'יעד', sl: 'סטופ לוס', trail: 'סטופ נגרר' };
+  box.innerHTML = txs.length ? `
+    <h3 class="pos-h3">העסקאות שלך במניה</h3>
+    <ul class="pos-trades">${txs.map(t => `
+      <li><span class="pos-tt ${t.type === 'buy' ? 'buy' : 'sell'}">${t.type === 'buy' ? 'קנייה' : 'מכירה'}${t.order ? ` · ${how[t.order] || ''}` : ''}</span>
+        <span>${t.quantity.toLocaleString('he-IL')} × ${POS_PX(t.price)}</span>
+        <span class="pos-td">${new Date(t.date).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' })}</span>
+        ${t.type === 'sell' && t.profit != null ? `<span class="${t.profit >= 0 ? 'up' : 'dn'}">${t.profit >= 0 ? '+' : '−'}${POS_FMT(Math.abs(t.profit))}</span>` : '<span></span>'}</li>`).join('')}</ul>` : '';
+}
+
+// The window follows every price update and trade
+(function hookRenderForPosition() {
+  const orig = window.render;
+  if (typeof orig !== 'function') return;
+  window.render = function () {
+    const r = orig.apply(this, arguments);
+    if (document.getElementById('pos-sheet')) { try { renderPosition(); } catch (e) { console.warn('position:', e); } }
+    return r;
+  };
+})();
 
 // Re-render the portfolio screen whenever the stock list re-renders (prices, trades)
 (function hookRenderForPortfolio() {
@@ -28230,6 +28618,128 @@ html.signed-out .bottom-nav, html.signed-out #app-container { display: none !imp
 .ctl-pop-x { flex: none; align-self: flex-start; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--ba-ink-2); font-size: 13px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .ctl-pop { transition: none; } }
 .td-legal { margin: 12px 0 0; font-size: 12px; color: var(--ba-ink-2); cursor: pointer; }
+
+/* ============================================================
+   Holdings (portfolio tab) and the position window
+   ============================================================ */
+.hold-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); margin-bottom: 12px; }
+.hold-sum > div { padding: 12px 0 12px 10px; min-width: 0; }
+.hold-sum > div + div { border-inline-start: 1px solid var(--ba-rule); padding-inline-start: 12px; }
+.hold-sum span { display: block; font-size: 12px; color: var(--ba-ink-2); }
+.hold-sum b { display: block; margin-top: 2px; font-family: var(--ba-serif); font-size: 20px; font-weight: 700; color: var(--ba-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hold-sum em { display: block; font-style: normal; font-size: 12px; font-weight: 600; }
+.hold-sum .up, .hold-val .up, .hold-tags .up, .pos-wrap .up { color: var(--ba-up); }
+.hold-sum .dn, .hold-val .dn, .hold-tags .dn, .pos-wrap .dn { color: var(--ba-down); }
+.hold-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.hold-sort { flex: 1 1 220px; margin: 0; }
+.hold-count { font-size: 12px; color: var(--ba-ink-2); }
+.hold-rows { list-style: none; margin: 0; padding: 0; }
+.hold-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name val" "w wl"; gap: 6px 12px; align-items: start; width: 100%;
+  padding: 14px 0 12px; border: 0; border-bottom: 1px solid var(--ba-rule); background: none; color: var(--ba-ink); font: inherit; text-align: right; cursor: pointer; }
+.hold-row:active { background: var(--accent-soft); }
+.hold-row:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+.hold-name { grid-area: name; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hold-name b { font-family: var(--ba-serif); font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hold-name > span { font-size: 12px; color: var(--ba-ink-2); font-variant-numeric: tabular-nums; }
+.hold-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.hold-tags i { font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 6px; border: 1px solid currentColor; border-radius: 3px; white-space: nowrap; }
+.hold-val { grid-area: val; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-variant-numeric: tabular-nums; }
+.hold-val b { font-size: 18px; font-weight: 400; }
+.hold-val em { font-style: normal; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.hold-val small { font-size: 11px; }
+.hold-w { grid-area: w; align-self: center; height: 4px; background: var(--ba-rule); }
+.hold-w i { display: block; height: 100%; background: var(--ba-ink); border-start-end-radius: 2px; border-end-end-radius: 2px; }
+.hold-wl { grid-area: wl; font-size: 11px; color: var(--ba-ink-2); white-space: nowrap; }
+.hold-note { margin: 10px 0 14px; font-size: 12px; color: var(--ba-ink-2); }
+
+html.pos-open { overflow: hidden; }
+html.pos-open .simple-popup { z-index: 100001; }   /* buy / sell open above the window */
+.pos-wrap { position: fixed; inset: 0; z-index: 100000; }
+.pos-backdrop { position: absolute; inset: 0; background: rgba(8, 16, 24, 0.45); opacity: 0; transition: opacity .25s ease; }
+.pos-sheet { position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 560px; max-height: calc(100dvh - max(24px, env(safe-area-inset-top, 0px) + 8px));
+  display: flex; flex-direction: column; background: var(--ba-paper); color: var(--ba-ink); border-radius: 16px 16px 0 0;
+  box-shadow: 0 -12px 40px rgba(8, 16, 24, 0.22); transform: translateY(100%); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.pos-wrap.show .pos-backdrop { opacity: 1; }
+.pos-wrap.show .pos-sheet { transform: none; }
+@media (prefers-reduced-motion: reduce) { .pos-sheet, .pos-backdrop { transition: none; } }
+.pos-grip { width: 40px; height: 4px; margin: 8px auto 2px; border-radius: 2px; background: var(--ba-rule); flex: none; }
+.pos-scroll { overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 8px; -webkit-overflow-scrolling: touch; }
+.pos-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-top: 8px; }
+.pos-head h2 { margin: 0; font-family: var(--ba-serif); font-size: 24px; line-height: 1.15; }
+.pos-sub { font-size: 12px; color: var(--ba-ink-2); letter-spacing: 0.02em; }
+.pos-x { flex: none; width: 36px; height: 36px; border: 1px solid var(--ba-rule); border-radius: 50%; background: none; color: var(--ba-ink-2); font-size: 14px; cursor: pointer; }
+.pos-quote { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.pos-quote b { font-size: 22px; font-weight: 400; }
+.pos-quote span { font-size: 14px; font-weight: 600; }
+.pos-link { margin-inline-start: auto; padding: 4px 0; border: 0; background: none; color: var(--ba-ink); font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pos-pl { margin-top: 14px; padding: 14px 0; border-top: 1px solid var(--ba-rule); }
+.pos-k { display: block; font-size: 12px; color: var(--ba-ink-2); }
+.pos-pl b { display: block; font-family: var(--ba-serif); font-size: clamp(34px, 10vw, 44px); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pos-pl > span:last-child { font-size: 14px; font-weight: 600; }
+
+.pos-ladder { position: relative; height: 92px; margin: 4px 0 10px; }
+.pos-rail { position: absolute; left: 0; right: 0; top: 44px; height: 6px; border-radius: 3px; background: var(--ba-rule); overflow: hidden; }
+.pos-zone { position: absolute; top: 0; bottom: 0; opacity: .35; }
+.pos-zone.dn { background: var(--ba-down); } .pos-zone.up { background: var(--ba-up); }
+.pos-mk { position: absolute; top: 0; height: 92px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.pos-mk i { position: absolute; top: 40px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ba-paper); background: var(--ba-ink-2); }
+.pos-mk b, .pos-mk em { font-size: 11px; line-height: 1.25; white-space: nowrap; font-style: normal; font-variant-numeric: tabular-nums; }
+.pos-mk b { font-weight: 600; }
+.pos-mk em { color: var(--ba-ink-2); }
+.pos-mk.top { justify-content: flex-start; }
+.pos-mk.bot { justify-content: flex-end; }
+.pos-mk.now i { width: 18px; height: 18px; top: 38px; background: var(--ba-ink); }
+.pos-mk.now { z-index: 2; } .pos-mk.now b { color: var(--ba-ink); }
+.pos-mk.avg i { background: var(--ba-paper); border-color: var(--ba-ink-2); }
+.pos-mk.sl i { background: var(--ba-down); } .pos-mk.sl b { color: var(--ba-down); }
+.pos-mk.tp i { background: var(--ba-up); } .pos-mk.tp b { color: var(--ba-up); }
+.pos-mk:not(.al):not(.ar) i { left: 50%; transform: translateX(-50%); }
+.pos-mk.al { transform: none; align-items: flex-start; } .pos-mk.al i { left: -7px; }
+.pos-mk.ar { transform: translateX(-100%); align-items: flex-end; } .pos-mk.ar i { right: -7px; }
+.pos-mk.now.al i { left: -9px; } .pos-mk.now.ar i { right: -9px; }
+
+.pos-grid { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 6px; border-top: 1px solid var(--ba-rule); }
+.pos-grid > div { padding: 10px 0; border-bottom: 1px solid var(--ba-rule); min-width: 0; }
+.pos-grid > div:nth-child(odd) { padding-inline-end: 12px; }
+.pos-grid > div:nth-child(even) { padding-inline-start: 12px; border-inline-start: 1px solid var(--ba-rule); }
+.pos-grid dt { font-size: 12px; color: var(--ba-ink-2); }
+.pos-grid dd { margin: 2px 0 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+.pos-grid dd small { display: block; font-size: 11px; color: var(--ba-ink-2); }
+
+.pos-h3 { margin: 18px 0 8px; font-family: var(--ba-serif); font-size: 18px; }
+.pos-order { padding: 12px 0 14px; border-top: 1px solid var(--ba-rule); }
+.pos-order-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.pos-tag { font-size: 13px; font-weight: 700; }
+.pos-state { font-size: 12px; color: var(--ba-ink-2); font-variant-numeric: tabular-nums; }
+.pos-order.on .pos-state { color: var(--ba-ink); font-weight: 600; }
+.pos-in { display: flex; align-items: center; gap: 10px; padding: 0 12px; min-height: 46px; border: 1px solid var(--ba-rule); border-radius: 6px; }
+.pos-in:focus-within { border-color: var(--ba-ink); }
+.pos-in span { font-size: 13px; color: var(--ba-ink-2); white-space: nowrap; }
+.pos-in input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ba-ink); font: inherit; font-size: 18px; text-align: left; direction: ltr; outline: none; font-variant-numeric: tabular-nums; }
+.pos-in em { font-style: normal; color: var(--ba-ink-2); }
+.pos-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.pos-chips button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--ba-rule); border-radius: 99px; background: none; color: var(--ba-ink); font: inherit; font-size: 12px; cursor: pointer; }
+.pos-seg { display: flex; gap: 4px; padding: 3px; margin: 8px 0; border-radius: 6px; background: var(--accent-soft); }
+.pos-seg button { flex: 1; min-height: 34px; border: 0; border-radius: 4px; background: none; color: var(--ba-ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.pos-seg button[aria-pressed="true"] { background: var(--ba-paper); color: var(--ba-ink); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 34, 48, 0.12); }
+.pos-hint { margin: 0 0 6px; font-size: 12px; color: var(--ba-ink-2); line-height: 1.5; }
+.pos-order-acts { display: flex; gap: 14px; align-items: center; margin-top: 6px; }
+.pos-save { min-height: 42px; padding: 8px 18px; border: 0; border-radius: 6px; background: var(--ba-ink); color: var(--ba-paper); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pos-remove { padding: 6px 0; border: 0; background: none; color: var(--ba-down); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pos-learn { margin: 8px 0 4px; padding: 10px 0; border-top: 1px solid var(--ba-rule); font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.pos-learn summary { cursor: pointer; font-weight: 600; color: var(--ba-ink); }
+.pos-learn p { margin: 8px 0 0; }
+.pos-trades { list-style: none; margin: 0 0 8px; padding: 0; }
+.pos-trades li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) auto auto; gap: 8px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--ba-rule); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pos-tt { font-weight: 600; } .pos-tt.buy { color: var(--ba-ink); }
+.pos-td { color: var(--ba-ink-2); font-size: 12px; }
+.pos-foot { display: flex; gap: 10px; padding: 10px 18px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ba-rule); background: var(--ba-paper); }
+.pos-foot button { flex: 1; min-height: 48px; border-radius: 8px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.pos-buy { border: 0; background: var(--ba-up); color: var(--ba-paper); }
+.pos-sell { border: 1.5px solid var(--ba-down); background: none; color: var(--ba-down); }
+.pos-foot button:focus-visible, .pos-x:focus-visible, .pos-save:focus-visible, .pos-chips button:focus-visible, .pos-seg button:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+.pos-open-btn { display: block; width: 100%; margin-top: 12px; padding: 12px; border: 1px solid var(--ba-ink); border-radius: 6px; background: none; color: var(--ba-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pos-open-btn span { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--ba-ink-2); }
 
 /* ============================================================
    Admin: traffic page (#admin)
