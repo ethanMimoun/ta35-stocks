@@ -176,6 +176,11 @@
       overscroll-behavior-y: auto;
     }
 
+    /* hidden made <body> a scroll container of its own, so nothing could stick
+       to the top of the screen (the community tabs, the stock page tabs).
+       clip hides the same overflow without that. */
+    @supports (overflow: clip) { body { overflow-x: clip; } }
+
     /* Inputs and textareas should still allow text interaction */
     input, textarea, [contenteditable="true"] {
       touch-action: auto;
@@ -8253,6 +8258,23 @@ function setThemeColor(login) {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   m.setAttribute('content', login || dark ? '#0f2230' : '#e9efe8');
 }
+
+// No header on top of the screen? Then the content needs room for the phone's
+// status bar (body.no-top-header). Follows the two headers as they change.
+function syncTopInset() {
+  const shown = id => { const el = document.getElementById(id); return !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0; };
+  const page = document.getElementById('page-back-header');
+  const has = shown('main-header') || (shown('page-back-header') && page.classList.contains('visible'));
+  document.body.classList.toggle('no-top-header', !has);
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const watch = new MutationObserver(() => syncTopInset());
+  ['main-header', 'page-back-header', 'app-container'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) watch.observe(el, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+  });
+  syncTopInset();
+});
 
 // #admin in the address opens the admin page once signed in. Remembered now:
 // the app's own navigation rewrites the address soon after load.
@@ -28067,6 +28089,18 @@ h1, h2, h3, .page-title, .sp-section-title, .comp-arena-title, .learn-tile b, .h
 .section-tab { border-radius: 0; padding: 10px 12px; color: var(--ba-ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .section-tab.active, [data-theme="dark"] .section-tab.active { background: transparent; color: var(--ba-ink); border-bottom-color: var(--ba-ink); }
 .community-tabs { background: var(--ba-paper); border-bottom: 1px solid var(--ba-rule); padding: 0 8px; gap: 0; }
+/* The status bar (clock, battery): on iPhone the page runs under it
+   (viewport-fit=cover). A strip of paper now covers it, so nothing scrolls
+   into view behind the clock, and the bars that stick to the top stop just
+   below it. Before, the community tabs stuck under the clock and could not
+   be tapped. (Layer 90: above the page and its sticky bars, below windows.) */
+body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: var(--ba-paper); z-index: 90; pointer-events: none; }
+.community-tabs, .sp-sticky-tabs, .feed-filters, .budget-sticky-summary { top: env(safe-area-inset-top, 0px) !important; }
+/* Screens with no header on top (community, competition, calculator) started
+   right under the clock: the content moves down by the status bar's height.
+   The class follows the headers (see syncTopInset). */
+body.no-top-header #app-container { padding-top: env(safe-area-inset-top, 0px); }
+.notif-panel { padding-top: env(safe-area-inset-top, 0px); }
 .community-tab { border-radius: 0; border-bottom: 2px solid transparent; }
 .community-tab.active, [data-theme="dark"] .community-tab.active { background: transparent; color: var(--ba-ink); border-bottom-color: var(--ba-ink); }
 .sort-btn, .sector-tag { border-radius: 3px; background: transparent; border-color: var(--ba-rule); color: var(--ba-ink-2); }
