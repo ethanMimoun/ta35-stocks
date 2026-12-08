@@ -7264,6 +7264,7 @@ setTimeout(() => {
       <input type="search" id="mk-search" placeholder="חפש מניה לפי שם או טיקר" autocomplete="off" oninput="renderMarketRows()">
     </label>
     <div class="mk-ixf" id="mk-ixf" role="group" aria-label="מדד"></div>
+    <div class="mk-per" id="mk-per" role="group" aria-label="שינוי לאורך"></div>
     <div class="pf-tabs mk-tabs" id="mk-tabs" role="tablist"></div>
     <div class="mk-sectors" id="mk-sectors" hidden></div>
     <div class="mk-rows" id="mk-rows"></div>
@@ -8805,15 +8806,21 @@ auth.onAuthStateChanged(async (user) => {
   } else {
     // No user — show login screen
     try { if (typeof Track !== 'undefined') Track.page('login'); } catch (e) {}
-    const loginScreen = document.getElementById('login-screen');
-    const appContainer = document.getElementById('app-container');
-    const bottomNav = document.getElementById('bottom-nav');
-    const mainHeader = document.getElementById('main-header');
-    
-    if (loginScreen) { loginScreen.classList.remove('hidden'); loginScreen.style.display = 'flex'; }
-    if (appContainer) appContainer.style.display = 'none';
-    if (bottomNav) bottomNav.style.display = 'none';
-    if (mainHeader) mainHeader.style.display = '';
+    // When no one is signed in, Firebase answers before the page has finished
+    // loading, and the bottom bar may not exist yet: hide the app again once it does
+    const showLoginScreen = () => {
+      if (auth.currentUser) return;
+      const loginScreen = document.getElementById('login-screen');
+      const appContainer = document.getElementById('app-container');
+      const bottomNav = document.getElementById('bottom-nav');
+      const mainHeader = document.getElementById('main-header');
+      if (loginScreen) { loginScreen.classList.remove('hidden'); loginScreen.style.display = 'flex'; }
+      if (appContainer) appContainer.style.display = 'none';
+      if (bottomNav) bottomNav.style.display = 'none';
+      if (mainHeader) mainHeader.style.display = '';
+    };
+    showLoginScreen();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLoginScreen, { once: true });
     
     try { stopPriceHistoryCollection(); } catch(e) {}
     try { showLogin(); } catch(e) {}
@@ -9228,9 +9235,12 @@ async function fetchSheetData() {
         try {
           const loginChg = document.getElementById('login-index-change');
           if (loginChg) {
-            const totalCap = companies.reduce((t, c) => t + (c.marketCap || 0), 0);
-            if (totalCap > 0) {
-              const avg = companies.reduce((t, c) => t + (c.changePercent || 0) * (c.marketCap || 0), 0) / totalCap;
+            // The official TA-35 from the sheet; else the weighted average of its shares
+            const ta35 = TICKER_SYMBOLS.find(x => x.symbol === 'TA35');
+            const members = companies.filter(c => TA35_IDS.has(c.id));
+            const totalCap = members.reduce((t, c) => t + (c.marketCap || 0), 0);
+            if ((ta35 && ta35.price > 0) || totalCap > 0) {
+              const avg = ta35 && ta35.price > 0 ? ta35.change : members.reduce((t, c) => t + (c.changePercent || 0) * (c.marketCap || 0), 0) / totalCap;
               loginChg.textContent = (avg >= 0 ? '+' : '') + avg.toFixed(1) + '%';
               loginChg.style.color = avg >= 0 ? '#10b981' : '#ef4444';
             }
@@ -17521,7 +17531,22 @@ async function viewFriendPortfolio(uid, username) {
 window._mkFilter = window._mkFilter || 'all';
 window._mkSector = window._mkSector || '';
 window._mkIndex = window._mkIndex || 'all';
+window._mkPeriod = window._mkPeriod || 'day';
+window._mkList = window._mkList || '';
 function setMkFilter(f) { window._mkFilter = f; if (f !== 'sectors') window._mkSector = ''; renderMarketView(); }
+function setMkPeriod(p) { window._mkPeriod = p; renderMarketView(); }
+function setMkList(id) { window._mkList = id; renderMarketView(); }
+// The change shown on the board: today's, or over a week, month, 3 months or a
+// year (from the sheet's own columns). In percent; null when the sheet has none.
+const MK_PERIODS = [['day', 'היום'], ['week', 'שבוע'], ['month', 'חודש'], ['quarter', '3 חודשים'], ['year', 'שנה']];
+function mkVal(c) {
+  const p = window._mkPeriod;
+  if (p === 'day') return c.changePercent || 0;
+  const v = c[p + 'Change'];
+  return typeof v === 'number' && isFinite(v) ? v * 100 : null;
+}
+// A user's own lists (from the star's list picker); '' = everything watched
+function mkLists() { return (watchlists || []).filter(l => l && l.id && Array.isArray(l.stocks)); }
 function setMkSector(sec) { window._mkSector = window._mkSector === sec ? '' : sec; renderMarketView(); }
 function setMkIndex(ix) { window._mkIndex = ix; window._mkSector = ''; renderMarketView(); }
 // The shares of the chosen index: TA-125, TA-35 or TA-90. Shares outside
@@ -17548,18 +17573,29 @@ function renderMarketView() {
   const ix = window._mkIndex;
   const names = { all: 'ת"א 125', '35': 'ת"א 35', '90': 'ת"א 90' };
   const uni = mkUniverse();
-  const main = mkIndexMove(ix);
+  const per = window._mkPeriod, perName = { day: 'היום', week: 'בשבוע', month: 'בחודש', quarter: 'ב-3 חודשים', year: 'בשנה' }[per];
+  // Over a period: the market-cap weighted average of the index's shares
+  const avgOf = k => {
+    if (per === 'day') return mkIndexMove(k);
+    const list = companies.filter(c => (k === '35' ? TA35_IDS.has(c.id) : k === '90' ? TA90_IDS.has(c.id) : (TA35_IDS.has(c.id) || TA90_IDS.has(c.id))) && mkVal(c) !== null);
+    const cap = list.reduce((t, c) => t + (c.marketCap || 0), 0);
+    return { v: cap > 0 ? list.reduce((t, c) => t + mkVal(c) * (c.marketCap || 0), 0) / cap : 0, official: false };
+  };
+  const main = avgOf(ix);
   const others = ['all', '35', '90'].filter(k => k !== ix);
-  const ups = uni.filter(c => c.changePercent > 0).length, downs = uni.filter(c => c.changePercent < 0).length;
+  const ups = uni.filter(c => mkVal(c) > 0).length, downs = uni.filter(c => mkVal(c) < 0).length;
   idx.innerHTML = `
-    <div><span class="td-label">${names[ix]} היום${main.official ? '' : ', ממוצע משוקלל'}</span>
+    <div><span class="td-label">${names[ix]} ${perName}${main.official ? '' : ', ממוצע משוקלל'}</span>
       <div class="mk-avg ${main.v >= 0 ? 'up' : 'dn'}">${mkPct(main.v)}</div>
-      <span class="mk-ix2">${others.map(k => { const m = mkIndexMove(k); return `${names[k]} <b class="${m.v >= 0 ? 'up' : 'dn'}">${mkPct(m.v)}</b>`; }).join(' · ')}</span></div>
+      <span class="mk-ix2">${others.map(k => { const m = avgOf(k); return `${names[k]} <b class="${m.v >= 0 ? 'up' : 'dn'}">${mkPct(m.v)}</b>`; }).join(' · ')}</span></div>
     <div class="mk-breadth"><span><b class="up">${ups}</b> עולות</span><span><b class="dn">${downs}</b> יורדות</span></div>`;
 
   const ixf = document.getElementById('mk-ixf');
   if (ixf) ixf.innerHTML = [['all', 'ת"א 125'], ['35', 'ת"א 35'], ['90', 'ת"א 90']].map(([k, l]) =>
     `<button type="button" class="${ix === k ? 'on' : ''}" aria-pressed="${ix === k}" onclick="setMkIndex('${k}')">${l}</button>`).join('');
+  const perBox = document.getElementById('mk-per');
+  if (perBox) perBox.innerHTML = MK_PERIODS.map(([k, l]) =>
+    `<button type="button" class="${per === k ? 'on' : ''}" aria-pressed="${per === k}" onclick="setMkPeriod('${k}')">${l}</button>`).join('');
 
   const f = window._mkFilter;
   const tabs = [['all', 'הכל'], ['fav', 'במעקב'], ['up', 'עולות'], ['down', 'יורדות'], ['sectors', 'ענפים']];
@@ -17567,10 +17603,18 @@ function renderMarketView() {
     `<button type="button" role="tab" aria-selected="${f === k}" class="${f === k ? 'on' : ''}" onclick="setMkFilter('${k}')">${l}${k === 'fav' ? ` <small>${favorites.length}</small>` : ''}</button>`).join('');
 
   const secBox = document.getElementById('mk-sectors');
-  secBox.hidden = f !== 'sectors';
+  secBox.hidden = f !== 'sectors' && f !== 'fav';
+  if (f === 'fav') {
+    const lists = mkLists();
+    if (window._mkList && !lists.some(l => l.id === window._mkList)) window._mkList = '';
+    secBox.innerHTML = `<button type="button" class="${!window._mkList ? 'on' : ''}" onclick="setMkList('')">כל המעקב <em>${favorites.length}</em></button>`
+      + lists.map(l => `<button type="button" class="${window._mkList === l.id ? 'on' : ''}" onclick="setMkList('${escapeAttr(l.id)}')">${escapeHtml(l.name)} <em>${l.stocks.length}</em></button>`).join('')
+      + `<button type="button" class="mk-sec-act" onclick="openCreateListPopup()">+ רשימה חדשה</button>`
+      + (lists.length ? `<button type="button" class="mk-sec-act" onclick="openManageLists()">ניהול רשימות</button>` : '');
+  }
   if (f === 'sectors') {
     const secs = {};
-    uni.forEach(c => { const k = c.sector || 'כללי'; (secs[k] = secs[k] || []).push(c.changePercent || 0); });
+    uni.forEach(c => { const v = mkVal(c); if (v === null) return; const k = c.sector || 'כללי'; (secs[k] = secs[k] || []).push(v); });
     secBox.innerHTML = Object.entries(secs).map(([k, arr]) => [k, arr.reduce((a, b) => a + b, 0) / arr.length, arr.length])
       .sort((a, b) => b[1] - a[1]).map(([k, v, n]) =>
         `<button type="button" class="${window._mkSector === k ? 'on' : ''}" onclick="setMkSector('${escapeAttr(k)}')">${escapeHtml(k)} <em class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%</em></button>`).join('');
@@ -17578,6 +17622,8 @@ function renderMarketView() {
   renderMarketRows();
 }
 
+// Two decimals for small moves; one for the big moves of longer periods
+function per2(v) { return Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2; }
 function renderMarketRows() {
   const box = document.getElementById('mk-rows');
   if (!box) return;
@@ -17587,24 +17633,25 @@ function renderMarketRows() {
   // (shares that left the index show up only for those who hold them)
   let list = q || f === 'fav' ? companies.filter(c => !c.retired || (portfolio || []).some(h => h.id === c.id)) : mkUniverse();
   if (q) list = list.filter(c => (c.hebrewName || c.name || '').toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
-  if (f === 'fav') list = list.filter(c => favorites.includes(c.id));
-  if (f === 'up') list = list.filter(c => c.changePercent > 0).sort((a, b) => b.changePercent - a.changePercent);
-  if (f === 'down') list = list.filter(c => c.changePercent < 0).sort((a, b) => a.changePercent - b.changePercent);
+  const wl = f === 'fav' && window._mkList ? mkLists().find(l => l.id === window._mkList) : null;
+  if (f === 'fav') list = list.filter(c => wl ? wl.stocks.includes(c.id) : favorites.includes(c.id));
+  if (f === 'up') list = list.filter(c => mkVal(c) > 0).sort((a, b) => mkVal(b) - mkVal(a));
+  if (f === 'down') list = list.filter(c => mkVal(c) < 0).sort((a, b) => mkVal(a) - mkVal(b));
   if (f === 'sectors' && window._mkSector) list = list.filter(c => c.sector === window._mkSector);
   if (f === 'all' || f === 'fav' || f === 'sectors') list.sort((a, b) => (b.marketCap || 0) - (a.marketCap || 0));
   const held = new Set((portfolio || []).map(h => h.id));
   if (!list.length) {
-    box.innerHTML = `<p class="pf-empty">${f === 'fav' && !q ? 'עוד אין מניות במעקב. לחץ על הכוכב ליד מניה כדי לעקוב אחריה.' : 'לא נמצאו מניות.'}</p>`;
+    box.innerHTML = `<p class="pf-empty">${f === 'fav' && !q ? (wl ? 'הרשימה ריקה. לחץ על הכוכב ליד מניה ובחר את הרשימה.' : 'עוד אין מניות במעקב. לחץ על הכוכב ליד מניה כדי לעקוב אחריה.') : 'לא נמצאו מניות.'}</p>`;
     return;
   }
   box.innerHTML = list.map(c => {
-    const up = c.changePercent >= 0; const fav = favorites.includes(c.id);
+    const v = mkVal(c), up = v === null || v >= 0; const fav = favorites.includes(c.id);
     return `<div class="mk-row">
       <button type="button" class="mk-star${fav ? ' on' : ''}" aria-label="${fav ? 'הסר ממעקב' : 'הוסף למעקב'}" aria-pressed="${fav}" onclick="toggleFavorite('${escapeAttr(c.id)}', event)">${fav ? '★' : '☆'}</button>
       <button type="button" class="mk-main" onclick="previousPage='market'; openModal('${escapeAttr(c.id)}')">
         <span class="mk-name"><b>${escapeHtml(c.hebrewName || c.name)}</b><span>${escapeHtml(c.id)}${c.index ? ` · <i>${escapeHtml(c.index)}</i>` : ''}${c.retired ? ' · <i>יצאה מהמדד</i>' : ''}${held.has(c.id) ? ' · בתיק שלך' : ''}</span></span>
         <span class="mk-px">${c.price >= 100 ? Math.round(c.price).toLocaleString('he-IL') : c.price.toFixed(2)}</span>
-        <span class="mk-ch ${up ? 'up' : 'dn'}">${up ? '+' : '−'}${Math.abs(c.changePercent).toFixed(2)}%</span>
+        <span class="mk-ch ${v === null ? '' : up ? 'up' : 'dn'}">${v === null ? '–' : `${up ? '+' : '−'}${Math.abs(v).toFixed(per2(v))}%`}</span>
       </button>
     </div>`;
   }).join('');
@@ -28283,6 +28330,10 @@ body[data-page="market"] .holdings-summary, body[data-page="market"] #watchlist-
 .mk-ixf { display: flex; gap: 6px; margin: 10px 0 2px; }
 .mk-ixf button { flex: 1; padding: 8px 6px; border: 1px solid var(--ba-rule); border-radius: 4px; background: none; color: var(--ba-ink-2); font: inherit; font-size: 14px; cursor: pointer; }
 .mk-ixf button.on { border-color: var(--ba-ink); color: var(--ba-ink); font-weight: 600; }
+.mk-per { display: flex; gap: 4px; margin: 8px 0 2px; padding: 3px; border-radius: 6px; background: var(--accent-soft); }
+.mk-per button { flex: 1; min-height: 34px; padding: 4px 2px; border: 0; border-radius: 4px; background: none; color: var(--ba-ink-2); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.mk-per button.on { background: var(--ba-paper); color: var(--ba-ink); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 34, 48, 0.12); }
+.mk-sectors .mk-sec-act { color: var(--ba-ink); text-decoration: underline; text-underline-offset: 3px; border-bottom: 0; }
 .mk-name span i { font-style: normal; letter-spacing: 0; }
 .mk-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--ba-rule); }
 .mk-star { flex: 0 0 34px; border: 0; background: none; font-size: 18px; color: var(--ba-ink-2); cursor: pointer; padding: 0; }
