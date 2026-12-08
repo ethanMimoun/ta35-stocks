@@ -9246,6 +9246,7 @@ function applySheet(text, at, live) {
   syncRetiredHoldings();
   try { mergeHistoricalCache(); } catch (e) {}
   try { parseGlobalDataFromCSV(text); } catch (e) { console.log('Global data parse:', e); }
+  try { parseIndexPeriods(text); } catch (e) {}
   window._rawCSV = text;
   window._sheetAt = at;
   window._sheetLive = !!live;
@@ -9307,7 +9308,7 @@ async function fetchSheetData() {
         const members = companies.filter(c => TA35_IDS.has(c.id));
         const totalCap = members.reduce((t, c) => t + (c.marketCap || 0), 0);
         if ((ta35 && ta35.price > 0) || totalCap > 0) {
-          const avg = ta35 && ta35.price > 0 ? ta35.change : members.reduce((t, c) => t + (c.changePercent || 0) * (c.marketCap || 0), 0) / totalCap;
+          const avg = ta35 && ta35.price > 0 ? ta35.change : mkCappedAverage(members, c => c.changePercent || 0);
           loginChg.textContent = (avg >= 0 ? '+' : '') + avg.toFixed(1) + '%';
           loginChg.style.color = avg >= 0 ? '#10b981' : '#ef4444';
         }
@@ -17609,15 +17610,53 @@ function mkUniverse() {
   const ix = window._mkIndex;
   return companies.filter(c => ix === '35' ? TA35_IDS.has(c.id) : ix === '90' ? TA90_IDS.has(c.id) : (TA35_IDS.has(c.id) || TA90_IDS.has(c.id)));
 }
+// The official indices over a week / month / 3 months / year, from the sheet's
+// index area (columns Q-T, next to each index's price). In percent.
+window._ixPeriods = window._ixPeriods || {};
+function parseIndexPeriods(text) {
+  const which = { 'TLV:142': '35', 'TLV:137': 'all', 'TLV:143': '90' };
+  const out = {};
+  text.split('\n').forEach(line => {
+    const c = parseCSVLine(line), k = which[(c[13] || '').trim()];
+    if (!k) return;
+    const p = {};
+    ['week', 'month', 'quarter', 'year'].forEach((n, i) => { const v = parsePeriodChange(c[16 + i]); if (v != null) p[n] = v * 100; });
+    out[k] = p;
+  });
+  window._ixPeriods = out;
+}
+// An estimate when there is no official figure: the shares' changes weighted
+// by market cap, no share above 10% (as the exchange caps index weights).
+// Uncapped, one giant (Palo Alto's whole global value) took ~28% of the
+// TA-35 and turned a 15% year into 78%.
+function mkCappedAverage(list, valueOf, cap = 0.1) {
+  const items = list.map(c => ({ v: valueOf(c), w: Math.max(0, c.marketCap || 0) })).filter(x => x.v !== null && x.v !== undefined && isFinite(x.v) && x.w > 0);
+  if (!items.length) return 0;
+  let free = items.slice(), fixedShare = 0;
+  items.forEach(x => { x.s = 0; });
+  // Give each share its weight; any above the cap is held at the cap and the rest is shared again
+  for (let round = 0; round < 20 && free.length; round++) {
+    const total = free.reduce((t, x) => t + x.w, 0);
+    const room = 1 - fixedShare;
+    let capped = false;
+    free.forEach(x => { x.s = room * x.w / total; });
+    const over = free.filter(x => x.s > cap);
+    if (!over.length) break;
+    over.forEach(x => { x.s = cap; fixedShare += cap; capped = true; });
+    free = free.filter(x => !over.includes(x));
+    if (!capped) break;
+  }
+  const sum = items.reduce((t, x) => t + x.s, 0) || 1;
+  return items.reduce((t, x) => t + x.v * x.s, 0) / sum;
+}
+function mkMembers(ix) { return companies.filter(c => ix === '35' ? TA35_IDS.has(c.id) : ix === '90' ? TA90_IDS.has(c.id) : (TA35_IDS.has(c.id) || TA90_IDS.has(c.id))); }
 // Today's move: the official index from the sheet when there is one,
-// otherwise the market-cap weighted average of its shares
+// otherwise the capped weighted average of its shares
 function mkIndexMove(ix) {
   const sym = ix === '35' ? 'TA35' : ix === 'all' ? 'TA125' : '';
   const t = sym && TICKER_SYMBOLS.find(x => x.symbol === sym);
   if (t && t.price > 0) return { v: t.change, official: true };
-  const list = companies.filter(c => ix === '35' ? TA35_IDS.has(c.id) : ix === '90' ? TA90_IDS.has(c.id) : (TA35_IDS.has(c.id) || TA90_IDS.has(c.id)));
-  const cap = list.reduce((t, c) => t + (c.marketCap || 0), 0);
-  return { v: cap > 0 ? list.reduce((t, c) => t + (c.changePercent || 0) * (c.marketCap || 0), 0) / cap : 0, official: false };
+  return { v: mkCappedAverage(mkMembers(ix), c => c.changePercent || 0), official: false };
 }
 function mkPct(v) { return `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}%`; }
 
@@ -17628,20 +17667,20 @@ function renderMarketView() {
   const names = { all: 'ת"א 125', '35': 'ת"א 35', '90': 'ת"א 90' };
   const uni = mkUniverse();
   const per = window._mkPeriod, perName = { day: 'היום', week: 'בשבוע', month: 'בחודש', quarter: 'ב-3 חודשים', year: 'בשנה' }[per];
-  // Over a period: the market-cap weighted average of the index's shares
+  // Over a period: the official index from the sheet; else the capped estimate
   const avgOf = k => {
     if (per === 'day') return mkIndexMove(k);
-    const list = companies.filter(c => (k === '35' ? TA35_IDS.has(c.id) : k === '90' ? TA90_IDS.has(c.id) : (TA35_IDS.has(c.id) || TA90_IDS.has(c.id))) && mkVal(c) !== null);
-    const cap = list.reduce((t, c) => t + (c.marketCap || 0), 0);
-    return { v: cap > 0 ? list.reduce((t, c) => t + mkVal(c) * (c.marketCap || 0), 0) / cap : 0, official: false };
+    const o = (window._ixPeriods[k] || {})[per];
+    if (o !== undefined && o !== null && isFinite(o)) return { v: o, official: true };
+    return { v: mkCappedAverage(mkMembers(k), mkVal), official: false };
   };
   const main = avgOf(ix);
   const others = ['all', '35', '90'].filter(k => k !== ix);
   const ups = uni.filter(c => mkVal(c) > 0).length, downs = uni.filter(c => mkVal(c) < 0).length;
   idx.innerHTML = `
-    <div><span class="td-label">${names[ix]} ${perName}${main.official ? '' : ', ממוצע משוקלל'}</span>
+    <div><span class="td-label">${names[ix]} ${perName}${main.official ? '' : ' · הערכה לפי המניות'}</span>
       <div class="mk-avg ${main.v >= 0 ? 'up' : 'dn'}">${mkPct(main.v)}</div>
-      <span class="mk-ix2">${others.map(k => { const m = avgOf(k); return `${names[k]} <b class="${m.v >= 0 ? 'up' : 'dn'}">${mkPct(m.v)}</b>`; }).join(' · ')}</span></div>
+      <span class="mk-ix2">${others.map(k => { const m = avgOf(k); return `${names[k]} <b class="${m.v >= 0 ? 'up' : 'dn'}">${mkPct(m.v)}</b>${m.official ? '' : '<sup title="הערכה לפי המניות">*</sup>'}`; }).join(' · ')}</span></div>
     <div class="mk-breadth"><span><b class="up">${ups}</b> עולות</span><span><b class="dn">${downs}</b> יורדות</span></div>`;
 
   const ixf = document.getElementById('mk-ixf');
@@ -27549,6 +27588,12 @@ function taStartClock() {
     }
     renderSectionTabs(page);
     document.body.dataset.page = page;
+    // Leaving a stock page by any route (the bottom bar, a section tab, back):
+    // close it, or it stays open under the next screen
+    if (page !== 'stock') {
+      const spv = document.getElementById('stock-page-view');
+      if (spv && spv.style.display !== 'none') spv.style.display = 'none';
+    }
     const mkv = document.getElementById('mk-view');
     if (mkv) {
       mkv.hidden = !(page === 'market' || page === 'all' || page === 'watchlist');
@@ -28060,6 +28105,12 @@ button[style*="linear-gradient(135deg,#0ea5e9"], [style*="linear-gradient(135deg
 
 /* ---- Bottom nav: paper with a rule; the active tab gets a short line ---- */
 .bottom-nav, [data-theme="dark"] .bottom-nav { background: var(--ba-paper) !important; border-top: 1px solid var(--ba-rule) !important; box-shadow: none !important; }
+/* iOS 26 Safari keeps fixed bars above its own bottom bar and lets the page
+   scroll in the strip between them, so the nav seemed to float over the
+   content. Its paper now continues down behind that strip (off screen on
+   every other browser). */
+.bottom-nav::before { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 50vh; background: var(--ba-paper); pointer-events: none; }
+html { background: var(--ba-paper); }
 .bottom-nav-item { color: var(--ba-ink-2); }
 .bottom-nav-item.active { color: var(--ba-ink); }
 .bottom-nav-item.active .bottom-nav-icon { background: transparent; }
