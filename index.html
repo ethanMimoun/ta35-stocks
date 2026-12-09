@@ -7058,18 +7058,14 @@ setTimeout(() => {
 <div class="notif-overlay" id="notif-overlay" onclick="closeNotifications(event)"></div>
 <div class="notif-panel" id="notif-panel">
   <div class="notif-header">
-    <div class="notif-title">🔔 התראות</div>
+    <div class="notif-title">התראות</div>
     <div style="display:flex;gap:4px;align-items:center">
       <button class="notif-action-link" onclick="markAllNotificationsRead()">סמן הכל כנקרא</button>
       <button class="notif-close" onclick="closeNotifications()">✕</button>
     </div>
   </div>
   <div class="notif-body" id="notif-body">
-    <div class="notif-empty">
-      <div style="font-size:40px;margin-bottom:10px;opacity:0.4">🔔</div>
-      <div style="font-size:13px;font-weight:600">אין התראות</div>
-      <div style="font-size:11px;margin-top:4px">כשיגיבו לפוסט שלך או יעשו לייק - תקבל התראה כאן</div>
-    </div>
+    <p class="bn-empty"><b>אין התראות</b>כשיגיבו לפוסט שלך או יסמנו לייק, זה יופיע כאן.</p>
   </div>
 </div>
 
@@ -7683,7 +7679,7 @@ setTimeout(() => {
   <div class="add-stocks-header">
     <div class="add-stocks-header-top">
       <div class="add-stocks-title">הוסף מניות למעקב</div>
-      <button class="add-stocks-close" onclick="closeAddStocksModal()">✕</button>
+      <button class="add-stocks-close" onclick="closeAddStocksModal()" aria-label="סגירה">✕</button>
     </div>
     <div class="add-stocks-search">
       <span class="add-stocks-search-icon"><i data-lucide="search" style="width:14px;height:14px"></i></span>
@@ -7692,7 +7688,7 @@ setTimeout(() => {
   </div>
   <div class="add-stocks-list" id="add-stocks-list"></div>
   <div class="add-stocks-footer">
-    <button class="add-stocks-done-btn" onclick="closeAddStocksModal()">✓ סיימתי</button>
+    <button class="add-stocks-done-btn" onclick="closeAddStocksModal()">סיום</button>
   </div>
 </div>
 
@@ -8472,7 +8468,7 @@ async function loadUserData(uid) {
       alerts = d.alerts || [];
       transactions = d.transactions || [];
       watchlists = d.watchlists || [];
-      investorProfile = d.investorProfile || null;
+      investorProfile = d.investorProfile ? (ipResolve(d.investorProfile) || d.investorProfile) : null;
 
       // Sync personal profile (name, avatar, bio, email) from Firestore to localStorage
       // so it persists across devices
@@ -9623,43 +9619,31 @@ async function renderDashboardLeaderboard() {
 function showAddToListPopup(stockId) {
   const company = companies.find(c => c.id === stockId);
   const stockName = company ? company.name : stockId;
-  
+
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);z-index:999999;display:flex;align-items:center;justify-content:center;padding:20px;animation:viewFadeIn 0.2s ease-out';
-  
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(8,16,24,0.45);z-index:999999;display:flex;align-items:center;justify-content:center;padding:20px;animation:viewFadeIn 0.2s ease-out';
+
   // Build list options
-  const allListsHtml = [
-    `<label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--border);border-radius:4px;margin-bottom:6px;cursor:pointer;background:var(--bg-base)">
-      <input type="checkbox" id="addlist-all" checked style="width:16px;height:16px;accent-color:var(--accent)">
-      <span style="flex:1;font-size:13px;font-weight:600;color:var(--text-primary)">כל המניות</span>
-      <span style="font-size:11px;color:var(--text-tertiary)">${favorites.length} מניות</span>
-    </label>`
-  ];
-  
-  if (watchlists && watchlists.length > 0) {
-    watchlists.forEach(wl => {
-      const inList = (wl.stocks || []).includes(stockId);
-      allListsHtml.push(`
-        <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--border);border-radius:4px;margin-bottom:6px;cursor:pointer;background:var(--bg-base)">
-          <input type="checkbox" id="addlist-${wl.id}" ${inList ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent)">
-          <span style="flex:1;font-size:13px;font-weight:600;color:var(--text-primary)">${wl.name}</span>
-          <span style="font-size:11px;color:var(--text-tertiary)">${(wl.stocks||[]).length} מניות</span>
-        </label>`);
-    });
-  }
-  
+  const row = (id, name, n, on) => `
+    <label class="bn-checkrow">
+      <input type="checkbox" id="addlist-${id}"${on ? ' checked' : ''}>
+      <span class="bn-t">${escapeHtml(name)}</span>
+      <em>${n} מניות</em>
+    </label>`;
+  const allListsHtml = [row('all', 'כל המניות', favorites.length, true)];
+  (watchlists || []).forEach(wl => allListsHtml.push(row(wl.id, wl.name, (wl.stocks || []).length, (wl.stocks || []).includes(stockId))));
+
   const box = document.createElement('div');
-  box.style.cssText = 'background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:20px;max-width:340px;width:100%;box-shadow:0 16px 48px rgba(0,0,0,0.3)';
+  box.className = 'bn-pop';
   box.innerHTML = `
-    <div style="font-size:14px;font-weight:700;color:var(--text-primary);margin-bottom:4px">הוסף את ${stockName}</div>
-    <div style="font-size:11px;color:var(--text-tertiary);margin-bottom:12px">בחר לאילו רשימות להוסיף:</div>
-    ${allListsHtml.join('')}
-    <div style="display:flex;gap:8px;margin-top:12px">
-      <button id="addlist-cancel" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:4px;background:none;color:var(--text-secondary);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">ביטול</button>
-      <button id="addlist-confirm" style="flex:1;padding:10px;border:none;border-radius:4px;background:var(--accent);color:white;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">הוסף</button>
+    <h2>הוספת ${escapeHtml(stockName)}</h2>
+    <span class="bn-k">לאילו רשימות להוסיף?</span>
+    <div class="bn-checks">${allListsHtml.join('')}</div>
+    <div class="st-acts">
+      <button type="button" id="addlist-confirm" class="bn-btn">הוספה</button>
+      <button type="button" id="addlist-cancel" class="bn-btn ghost">ביטול</button>
     </div>
   `;
-  
   overlay.appendChild(box);
   document.body.appendChild(overlay);
   initIcons();
@@ -11031,15 +11015,12 @@ function openModal(id) {
 
     <!-- PROMINENT CTA for Real Holding (if user doesn't track real holding for this stock) -->
     ${!(holdings[id] && holdings[id].quantity > 0) ? `
-      <div style="background:linear-gradient(135deg,rgba(16,185,129,0.08),rgba(6,182,212,0.08));border:1px solid rgba(16,185,129,0.25);border-radius:4px;padding:14px;margin-bottom:6px;display:flex;align-items:center;gap:12px">
-        <div style="font-size:32px">💎</div>
-        <div style="flex:1">
-          <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:2px">מחזיק במניה הזו גם במציאות?</div>
-          <div style="font-size:11px;color:var(--text-tertiary)">עקוב אחרי הרווח האמיתי שלך</div>
+      <div class="sp-real">
+        <div class="sp-real-txt">
+          <b>מחזיק/ה במניה הזו גם במציאות?</b>
+          <span>אפשר לעקוב כאן אחרי הרווח האמיתי</span>
         </div>
-        <button onclick="openHoldingPopup('${id}')" style="padding:10px 16px;border:none;border-radius:4px;background:linear-gradient(135deg,#10b981,#06b6d4);color:white;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;box-shadow:0 2px 8px rgba(16,185,129,0.2)">
-          הוסף החזקה
-        </button>
+        <button type="button" class="bn-btn ghost" onclick="openHoldingPopup('${id}')">הוספת החזקה</button>
       </div>
     ` : ''}
 
@@ -11065,18 +11046,16 @@ function openModal(id) {
         <div class="sp-ai-section" id="sp-ai-section-${id}">
           <div class="sp-ai-header">
             <div class="sp-ai-title">
-              <span>✨</span>
               <span>הסבר AI</span>
               <span class="sp-ai-badge">LLAMA 3.3</span>
             </div>
           </div>
           <button class="sp-ai-button" onclick="getAIExplanation('${id}')" id="sp-ai-btn-${id}">
-            <span>🧠</span>
             <span>הסבר לי את המניה ב-3 משפטים</span>
           </button>
           <div id="sp-ai-result-${id}"></div>
           <div class="sp-ai-disclaimer">
-            ⚠️ הסבר זה נוצר על ידי בינה מלאכותית לצרכי למידה בלבד, ואינו מהווה ייעוץ השקעות.
+            הסבר זה נוצר על ידי בינה מלאכותית לצרכי למידה בלבד, ואינו מהווה ייעוץ השקעות.
           </div>
         </div>
 
@@ -11146,16 +11125,12 @@ function openModal(id) {
               </div>`;
           } else {
             return `
-              <div style="background:linear-gradient(135deg,rgba(16,185,129,0.08),rgba(6,182,212,0.08));border:1px solid rgba(16,185,129,0.25);border-radius:4px;padding:18px;text-align:center">
-                <div style="font-size:44px;margin-bottom:10px">💎</div>
-                <div style="font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:6px">מחזיק במניה הזו גם במציאות?</div>
-                <div style="font-size:12px;color:var(--text-secondary);margin-bottom:16px;line-height:1.6">
-                  עדכן את ההחזקה האמיתית שלך כדי לעקוב<br>אחרי הרווח/הפסד שלך בזמן אמת
+              <div class="sp-real big">
+                <div class="sp-real-txt">
+                  <b>מחזיק/ה במניה הזו גם במציאות?</b>
+                  <span>עדכנו את ההחזקה האמיתית כדי לעקוב אחרי הרווח או ההפסד שלה בזמן אמת. הנתונים נשמרים אצלך בלבד.</span>
                 </div>
-                <button onclick="openHoldingPopup('${id}')" style="padding:12px 28px;border:none;border-radius:4px;background:linear-gradient(135deg,#10b981,#06b6d4);color:white;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:0 4px 12px rgba(16,185,129,0.25)">
-                  💎 הוסף החזקה אמיתית
-                </button>
-                <div style="font-size:10px;color:var(--text-tertiary);margin-top:10px">הנתונים נשמרים אצלך בלבד - לא נשתף אותם</div>
+                <button type="button" class="bn-btn" onclick="openHoldingPopup('${id}')">הוספת החזקה אמיתית</button>
               </div>`;
           }
         })()}
@@ -11914,11 +11889,7 @@ function renderNotificationsList() {
 
   if (_notificationsCache.length === 0) {
     body.innerHTML = `
-      <div class="notif-empty">
-        <div style="font-size:40px;margin-bottom:10px;opacity:0.4">🔔</div>
-        <div style="font-size:13px;font-weight:600">אין התראות</div>
-        <div style="font-size:11px;margin-top:4px">כשיגיבו לפוסט שלך או יעשו לייק - תקבל התראה כאן</div>
-      </div>
+      <p class="bn-empty"><b>אין התראות</b>כשיגיבו לפוסט שלך או יסמנו לייק, זה יופיע כאן.</p>
     `;
     return;
   }
@@ -11929,9 +11900,9 @@ function renderNotificationsList() {
     // Use the sender's avatar as the notification icon
     let iconHTML = '🔔';
     if (n.fromUserProfilePic) {
-      iconHTML = `<img src="${n.fromUserProfilePic}" alt="">`;
+      iconHTML = `<img src="${escapeAttr(n.fromUserProfilePic)}" alt="">`;
     } else if (n.fromUserAvatar) {
-      iconHTML = n.fromUserAvatar;
+      iconHTML = escapeHtml(n.fromUserAvatar);
     } else if (n.type === 'like') {
       iconHTML = '❤️';
     } else if (n.type === 'comment') {
@@ -11942,21 +11913,26 @@ function renderNotificationsList() {
       iconHTML = '👋';
     }
 
+    // Names and previews are other people's text: escaped, never markup
+    const who = `<b>${escapeHtml(n.fromUserName || 'משקיע')}</b>`;
     let text = '';
     if (n.type === 'comment') {
-      text = `<b>${n.fromUserName || 'משקיע'}</b> הגיב/ה לפוסט שלך`;
-      if (n.preview) text += `:<br><span style="font-size:11px;color:var(--text-tertiary);font-style:italic">"${(n.preview || '').substring(0, 60)}..."</span>`;
+      text = `${who} הגיב/ה לפוסט שלך`;
+      if (n.preview) text += `:<br><span class="notif-preview">"${escapeHtml((n.preview || '').substring(0, 60))}…"</span>`;
     } else if (n.type === 'like') {
-      text = `<b>${n.fromUserName || 'משקיע'}</b> אהב/ה את הפוסט שלך`;
+      text = `${who} אהב/ה את הפוסט שלך`;
     } else if (n.type === 'crown_lost') {
-      text = `👑 <b>${n.fromUserName || 'משקיע'}</b> לקח ממך את הכתר!`;
-      if (n.preview) text += `<br><span style="font-size:11px;color:var(--text-tertiary)">${n.preview}</span>`;
+      text = `${who} לקח/ה ממך את המקום הראשון`;
+      if (n.preview) text += `<br><span class="notif-preview">${escapeHtml(n.preview)}</span>`;
     } else if (n.type === 'new_follower') {
-      text = `<b>${n.fromUserName || 'משקיע'}</b> התחיל/ה לעקוב אחריך 🎉`;
+      text = `${who} התחיל/ה לעקוב אחריך`;
+    } else {
+      // A kind this version doesn't know: still say who, instead of an empty row
+      text = `${who} · עדכון חדש`;
     }
 
     return `
-      <div class="notif-item ${isUnread ? 'unread' : ''}" onclick="openNotification('${n.id}','${n.postId || ''}','${n.stockId || ''}')">
+      <div class="notif-item ${isUnread ? 'unread' : ''}" onclick="openNotification('${escapeAttr(n.id)}','${escapeAttr(n.postId || '')}','${escapeAttr(n.stockId || '')}')">
         <div class="notif-item-icon">${iconHTML}</div>
         <div class="notif-item-body">
           <div class="notif-item-text">${text}</div>
@@ -12215,31 +12191,27 @@ async function openUserProfile(userId) {
   const modal = document.getElementById('user-profile-modal');
   if (!overlay || !modal) return;
 
-  modal.innerHTML = `
-    <div class="user-profile-hero">
-      <button class="user-profile-close" onclick="closeUserProfile()">✕</button>
-      <div style="font-size:12px;color:rgba(255,255,255,0.6);padding:32px">⏳ טוען פרופיל...</div>
-    </div>
-  `;
+  // The frame of the window: a close button and whatever is inside
+  const frame = inner => `
+    <div class="up2">
+      <button type="button" class="up2-x" onclick="closeUserProfile()" aria-label="סגירה">✕</button>
+      ${inner}
+    </div>`;
+
+  modal.innerHTML = frame(`<p class="bn-empty">טוען פרופיל…</p>`);
   overlay.classList.add('open');
 
   try {
     // Load user data (personal profile + investor profile) from Firestore
     const userDoc = await db.collection('users').doc(userId).get();
     if (!userDoc.exists) {
-      modal.innerHTML = `
-        <div class="user-profile-hero">
-          <button class="user-profile-close" onclick="closeUserProfile()">✕</button>
-          <div class="user-profile-avatar">❓</div>
-          <div class="user-profile-name">משתמש לא נמצא</div>
-        </div>
-      `;
+      modal.innerHTML = frame(`<p class="bn-empty"><b>משתמש לא נמצא</b>ייתכן שהחשבון נמחק.</p>`);
       return;
     }
 
     const userData = userDoc.data();
     const personalProfile = userData.personalProfile || {};
-    const investorProfile = userData.investorProfile || null;
+    const ip = ipResolve(userData.investorProfile || null);
     // PORTFOLIO DATA - the user's holdings
     const userPortfolio = userData.portfolio || [];
     const userInitialCash = userData.initialCash || 30000;
@@ -12307,208 +12279,93 @@ async function openUserProfile(userId) {
       ? firstPost.createdAt.toDate().toLocaleDateString('he-IL', { year: 'numeric', month: 'long' })
       : '';
 
-    const displayName = escapeHtml(personalProfile.displayName || 'משקיע');
-    const avatar = escapeHtml(personalProfile.avatar || '👤');
-    const profilePic = escapeHtml(personalProfile.profilePic || '');
+    const rawName = personalProfile.displayName || 'משקיע';
+    const displayName = escapeHtml(rawName);
     const bio = escapeHtml(personalProfile.bio || '');
+    const isMe = userId === currentUser;
 
-    const avatarHTML = profilePic
-      ? `<img src="${profilePic}" alt="">`
-      : avatar;
+    // One line under the name
+    const meta = [ip && escapeHtml(ip.name), joinedDate && `חבר/ה מאז ${joinedDate}`, followerCount > 0 && `${followerCount} עוקבים`].filter(Boolean);
 
-    let investorBadge = '';
-    if (investorProfile && investorProfile.emoji && investorProfile.name) {
-      investorBadge = `
-        <div style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;background:rgba(255,255,255,0.1);border-radius:4px;font-size:11px;font-weight:600;color:white;margin-top:8px">
-          ${investorProfile.emoji} ${investorProfile.name}
-        </div>
-      `;
-    }
+    // ===== FOLLOW BUTTON =====
+    const followButtonHTML = isMe ? '' : `
+      <button type="button" class="up-follow-btn ${isFollowing ? 'following' : ''}"
+              id="up-follow-btn-${escapeAttr(userId)}"
+              onclick="toggleFollowUser('${escapeAttr(userId)}', event)">${isFollowing ? '✓ עוקב/ת' : '+ עקוב/י'}</button>
+    `;
+
+    // Holding the crown now: a line, not a gold banner
+    const crown = leaderboardData && leaderboardData.currentMedal ? `
+      <p class="up2-crown"><b>מקום ראשון בתחרות</b> · ${(leaderboardData.crownDays || 0) === 1 ? 'יום אחד' : (leaderboardData.crownDays || 0) + ' ימים ברציפות'}${leaderboardData.currentMedal.name ? ` · ${escapeHtml(leaderboardData.currentMedal.name)}` : ''}</p>` : '';
 
     const postsHTML = posts.length === 0
-      ? `<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:11px">עוד אין פוסטים</div>`
-      : posts.slice(0, 10).map(p => {
-          const stock = companies.find(c => c.id === p.stockId);
-          const stockShort = p.stockId ? p.stockId.replace('TLV:', '') : '';
-          const safeContent = (p.content || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-          return `
-            <div class="user-profile-post-item" onclick="closeUserProfile();openModal('${p.stockId}')">
-              <div class="user-profile-post-stock">${stockShort} · ${stock?.name || ''}</div>
-              <div class="user-profile-post-content">${safeContent}</div>
-              <div class="user-profile-post-meta">
-                <span>❤️ ${p.likeCount || 0}</span>
-                <span>💬 ${p.commentCount || 0}</span>
-                <span>· ${discussFormatTime(p.createdAt)}</span>
-              </div>
-            </div>
-          `;
-        }).join('');
+      ? `<p class="bn-empty">עוד אין פוסטים</p>`
+      : posts.slice(0, 10).map(p => bnPostRow(p, `closeUserProfile();openModal('${escapeAttr(p.stockId || '')}')`, discussFormatTime(p.createdAt))).join('');
 
-    // ===== BUILD PORTFOLIO HTML =====
+    // ===== THE PORTFOLIO =====
     let portfolioHTML = '';
-    let portfolioStatsHTML = '';
-
     if (userPortfolio.length > 0) {
-      // Calculate totals (using current prices from companies array)
       let totalCurrentValue = 0;
-      let totalInvested = 0;
-
-      const portfolioRows = userPortfolio.map(p => {
+      const rows = userPortfolio.map(p => {
         const stock = companies.find(c => c.id === p.id);
         if (!stock) return '';
         const stockShort = p.id ? p.id.replace('TLV:', '') : '';
-        const stockName = stock.name || stockShort;
         const buyPrice = p.buyPrice || 0;
         const quantity = p.quantity || 0;
-        const currentPrice = stock.price || 0;
         const invested = buyPrice * quantity;
-        const currentValue = currentPrice * quantity;
-        const profit = currentValue - invested;
-        const profitPct = invested > 0 ? (profit / invested) * 100 : 0;
-
+        const currentValue = (stock.price || 0) * quantity;
+        const profitPct = invested > 0 ? ((currentValue - invested) / invested) * 100 : 0;
         totalCurrentValue += currentValue;
-        totalInvested += invested;
-
-        const profitColor = profit >= 0 ? 'var(--success)' : 'var(--danger)';
-        const profitSign = profit >= 0 ? '+' : '';
-        const profitPctSign = profitPct >= 0 ? '+' : '';
-
         return `
-          <div class="up-portfolio-item" onclick="closeUserProfile();openModal('${p.id}')">
-            <div class="up-portfolio-stock-info">
-              <div class="up-portfolio-stock-name">${stockName}</div>
-              <div class="up-portfolio-stock-meta">
-                ${stockShort} · ${quantity} מניות @ ₪${buyPrice.toFixed(2)}
-              </div>
-            </div>
-            <div class="up-portfolio-stock-result">
-              <div class="up-portfolio-stock-value">₪${currentValue.toLocaleString('he-IL', {maximumFractionDigits: 0})}</div>
-              <div class="up-portfolio-stock-change" style="color:${profitColor}">
-                ${profitPctSign}${profitPct.toFixed(1)}%
-              </div>
-            </div>
-          </div>
-        `;
+          <li><button type="button" class="up2-hold" onclick="closeUserProfile();openModal('${escapeAttr(p.id)}')">
+            <span class="up2-hold-n"><b>${escapeHtml(stock.name || stockShort)}</b><span>${escapeHtml(stockShort)} · ${quantity} מניות · ממוצע ₪${buyPrice.toFixed(2)}</span></span>
+            <span class="up2-hold-v"><b>₪${Math.round(currentValue).toLocaleString('he-IL')}</b><em class="${profitPct >= 0 ? 'up' : 'dn'}">${profitPct >= 0 ? '+' : ''}${profitPct.toFixed(1)}%</em></span>
+          </button></li>`;
       }).filter(Boolean).join('');
 
-      const totalProfit = totalCurrentValue - totalInvested;
-      const totalProfitPct = totalInvested > 0 ? (totalProfit / totalInvested) * 100 : 0;
-      const totalReturnFromInitial = userInitialCash > 0 ? ((userCash + totalCurrentValue - userInitialCash) / userInitialCash) * 100 : 0;
-      const totalProfitColor = totalProfit >= 0 ? 'var(--success)' : 'var(--danger)';
-      const totalReturnColor = totalReturnFromInitial >= 0 ? 'var(--success)' : 'var(--danger)';
-
-      portfolioStatsHTML = `
-        <div class="up-portfolio-summary">
-          <div class="up-portfolio-summary-item">
-            <div class="up-portfolio-summary-label">שווי תיק</div>
-            <div class="up-portfolio-summary-val">₪${(userCash + totalCurrentValue).toLocaleString('he-IL', {maximumFractionDigits: 0})}</div>
-          </div>
-          <div class="up-portfolio-summary-item">
-            <div class="up-portfolio-summary-label">תשואה כוללת</div>
-            <div class="up-portfolio-summary-val" style="color:${totalReturnColor}">${totalReturnFromInitial >= 0 ? '+' : ''}${totalReturnFromInitial.toFixed(1)}%</div>
-          </div>
-          <div class="up-portfolio-summary-item">
-            <div class="up-portfolio-summary-label">מניות בתיק</div>
-            <div class="up-portfolio-summary-val">${userPortfolio.length}</div>
-          </div>
+      const totalReturn = userInitialCash > 0 ? ((userCash + totalCurrentValue - userInitialCash) / userInitialCash) * 100 : 0;
+      portfolioHTML = `
+        <div class="bn-hrow"><h3 class="bn-h">התיק של ${displayName}</h3><span class="bn-k">${userPortfolio.length} מניות</span></div>
+        <div class="bn-stats" style="--n:3">
+          <div><b>₪${Math.round(userCash + totalCurrentValue).toLocaleString('he-IL')}</b><span>שווי תיק</span></div>
+          <div><b class="${totalReturn >= 0 ? 'up' : 'dn'}">${totalReturn >= 0 ? '+' : ''}${totalReturn.toFixed(1)}%</b><span>תשואה כוללת</span></div>
+          <div><b>${userPortfolio.length}</b><span>מניות בתיק</span></div>
         </div>
-      `;
-
-      portfolioHTML = portfolioRows;
+        <ul class="up2-holds">${rows}</ul>`;
+    } else {
+      portfolioHTML = `<p class="bn-empty">${isMe ? 'התיק שלך עוד ריק' : `${displayName} עוד לא קנה/תה מניות`}</p>`;
     }
 
-    // ===== FOLLOW BUTTON =====
-    const isMe = userId === currentUser;
-    const followButtonHTML = isMe ? '' : `
-      <button class="up-follow-btn ${isFollowing ? 'following' : ''}"
-              id="up-follow-btn-${escapeAttr(userId)}"
-              onclick="toggleFollowUser('${escapeAttr(userId)}', event)">
-        ${isFollowing ? '✓ עוקב/ת' : '+ עקוב/י'}
-      </button>
-    `;
+    // Past crowns: how many days each one was held
+    const medals = crownHistory.length > 0 ? `
+      <h3 class="bn-h">כתרים קודמים</h3>
+      <p class="up2-medals">${crownHistory.slice(0, 6).map(h => `<span>${escapeHtml((h.medalEarned && h.medalEarned.name) || 'הישג')} · ${(h.daysHeld || 0) === 1 ? 'יום אחד' : (h.daysHeld || 0) + ' ימים'}</span>`).join('')}${crownHistory.length > 6 ? `<span>ועוד ${crownHistory.length - 6}</span>` : ''}</p>` : '';
 
-    modal.innerHTML = `
-      <div class="user-profile-hero">
-        <button class="user-profile-close" onclick="closeUserProfile()">✕</button>
-        <div class="user-profile-avatar">${avatarHTML}</div>
-        <div class="user-profile-name">${displayName}${isMe ? ' (אני)' : ''}</div>
-        ${joinedDate ? `<div class="user-profile-meta">חבר/ה מאז ${joinedDate}</div>` : ''}
-        ${bio ? `<div style="font-size:12px;color:rgba(255,255,255,0.7);font-style:italic;margin-top:8px">"${bio}"</div>` : ''}
-        ${investorBadge}
-        ${followButtonHTML}
-        ${followerCount > 0 ? `<div style="margin-top:8px;font-size:11px;color:rgba(255,255,255,0.6)">${followerCount} עוקבים</div>` : ''}
-        ${leaderboardData && leaderboardData.currentMedal ? `
-          <div style="margin-top:10px;padding:10px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.4);border-radius:6px;display:flex;align-items:center;gap:10px;justify-content:center">
-            <div style="font-size:28px">👑</div>
-            <div style="text-align:right">
-              <div style="font-size:12px;font-weight:700;color:white">מלך הכתר - מקום #1</div>
-              <div style="font-size:10px;color:rgba(255,255,255,0.7)">${leaderboardData.currentMedal.emoji} ${leaderboardData.currentMedal.name} · ${leaderboardData.crownDays} ימים רצופים</div>
-            </div>
-          </div>
-        ` : ''}
+    modal.innerHTML = frame(`
+      <header class="up2-id">
+        ${bnAvatar(personalProfile, rawName, 64)}
+        <div class="up2-id-txt">
+          <h2>${displayName}${isMe ? ' <small>(אני)</small>' : ''}</h2>
+          ${meta.length ? `<span class="bn-k">${meta.join(' · ')}</span>` : ''}
+          ${bio ? `<p>${bio}</p>` : ''}
+        </div>
+      </header>
+      ${followButtonHTML}
+      ${crown}
+      <div class="bn-stats" style="--n:3">
+        <div><b>${posts.length}</b><span>פוסטים</span></div>
+        <div><b>${totalLikes}</b><span>לייקים</span></div>
+        <div><b>${posts.reduce((s, p) => s + (p.commentCount || 0), 0)}</b><span>תגובות</span></div>
       </div>
-
-      <div class="user-profile-stats">
-        <div class="user-profile-stat">
-          <div class="user-profile-stat-val">${posts.length}</div>
-          <div class="user-profile-stat-label">פוסטים</div>
-        </div>
-        <div class="user-profile-stat">
-          <div class="user-profile-stat-val">${totalLikes}</div>
-          <div class="user-profile-stat-label">לייקים</div>
-        </div>
-        <div class="user-profile-stat">
-          <div class="user-profile-stat-val">${posts.reduce((s, p) => s + (p.commentCount || 0), 0)}</div>
-          <div class="user-profile-stat-label">תגובות</div>
-        </div>
-      </div>
-
-      ${portfolioStatsHTML}
-
-      ${userPortfolio.length > 0 ? `
-        <div style="padding:14px 14px 6px;font-size:10px;font-weight:700;color:var(--text-tertiary);letter-spacing:0.08em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:baseline">
-          <span>💼 התיק של ${displayName}</span>
-          <span style="font-size:9px;color:var(--text-tertiary);font-weight:500">${userPortfolio.length} מניות</span>
-        </div>
-        <div class="up-portfolio-list">
-          ${portfolioHTML}
-        </div>
-      ` : `
-        <div style="padding:24px 16px;text-align:center;color:var(--text-tertiary);font-size:11px;border-top:1px solid var(--border)">
-          ${isMe ? 'התיק שלך ריק עדיין - לך לקנות מניות!' : `${displayName} עוד לא קנה/תה מניות`}
-        </div>
-      `}
-
-      ${crownHistory.length > 0 ? `
-        <div style="padding:14px 14px 6px;font-size:10px;font-weight:700;color:var(--text-tertiary);letter-spacing:0.08em;text-transform:uppercase">מדליות היסטוריות 🏆</div>
-        <div style="padding:0 14px 10px;display:flex;flex-wrap:wrap;gap:6px">
-          ${crownHistory.slice(0, 6).map(h => {
-            const medal = h.medalEarned || { emoji: '🏅', name: 'הישג', color: '#94a3b8' };
-            return `
-              <div style="display:flex;align-items:center;gap:4px;padding:6px 10px;background:${medal.color}15;border:1px solid ${medal.color}40;border-radius:4px;font-size:11px;color:${medal.color};font-weight:700">
-                ${medal.emoji} ${h.daysHeld}d
-              </div>
-            `;
-          }).join('')}
-          ${crownHistory.length > 6 ? `<div style="padding:6px 10px;font-size:11px;color:var(--text-tertiary)">+${crownHistory.length - 6} נוספים</div>` : ''}
-        </div>
-      ` : ''}
-
-      <div style="padding:14px 14px 6px;font-size:10px;font-weight:700;color:var(--text-tertiary);letter-spacing:0.08em;text-transform:uppercase">פוסטים אחרונים</div>
-      <div class="user-profile-posts">
-        ${postsHTML}
-      </div>
-    `;
+      ${portfolioHTML}
+      ${medals}
+      <h3 class="bn-h">פוסטים אחרונים</h3>
+      <div class="bn-posts">${postsHTML}</div>
+    `);
+    if (window.lucide && lucide.createIcons) { try { lucide.createIcons(); } catch (e) {} }
   } catch(e) {
     console.error('Load user profile failed:', e);
-    modal.innerHTML = `
-      <div class="user-profile-hero">
-        <button class="user-profile-close" onclick="closeUserProfile()">✕</button>
-        <div class="user-profile-avatar">⚠️</div>
-        <div class="user-profile-name">שגיאה בטעינה</div>
-        <div class="user-profile-meta">${(e.message || 'נסה שוב').substring(0, 80)}</div>
-      </div>
-    `;
+    modal.innerHTML = frame(`<p class="bn-empty"><b>שגיאה בטעינה</b>${escapeHtml((e.message || 'נסו שוב').substring(0, 80))}</p>`);
   }
 }
 
@@ -12658,9 +12515,9 @@ async function getAIExplanation(stockId) {
       const e = data && data.error;
       const errMsg = (typeof e === 'string' ? e : (e && (e.message || e.code || e.type)) || (e ? JSON.stringify(e) : ''))
         || ('HTTP ' + response.status);
-      resultDiv.innerHTML = `<div class="sp-ai-response error">❌ לא הצלחתי להביא הסבר כרגע. (${escapeHtml(errMsg)})<br>נסה שוב בעוד רגע.</div>`;
+      resultDiv.innerHTML = `<div class="sp-ai-response error">לא הצלחתי להביא הסבר כרגע. (${escapeHtml(errMsg)})<br>נסה שוב בעוד רגע.</div>`;
       btn.disabled = false;
-      btn.innerHTML = '<span>🔄</span><span>נסה שוב</span>';
+      btn.innerHTML = '<span>נסה שוב</span>';
       return;
     }
 
@@ -12670,9 +12527,9 @@ async function getAIExplanation(stockId) {
     btn.style.display = 'none';
 
   } catch (err) {
-    resultDiv.innerHTML = `<div class="sp-ai-response error">❌ בעיית חיבור. בדוק את האינטרנט ונסה שוב.</div>`;
+    resultDiv.innerHTML = `<div class="sp-ai-response error">בעיית חיבור. בדוק את האינטרנט ונסה שוב.</div>`;
     btn.disabled = false;
-    btn.innerHTML = '<span>🔄</span><span>נסה שוב</span>';
+    btn.innerHTML = '<span>נסה שוב</span>';
   }
 }
 
@@ -12684,12 +12541,12 @@ function formatAIText(text) {
 }
 
 function showAIExplanation(resultDiv, text, fromCache) {
-  const cacheLabel = fromCache ? '<span class="sp-ai-meta-item">⚡ מהזיכרון</span>' : '<span class="sp-ai-meta-item">🤖 Llama 3.3 70B</span>';
+  const cacheLabel = fromCache ? '<span class="sp-ai-meta-item">מהזיכרון</span>' : '<span class="sp-ai-meta-item">Llama 3.3 70B</span>';
   resultDiv.innerHTML = `
     <div class="sp-ai-response">${formatAIText(text)}</div>
     <div class="sp-ai-meta">
       ${cacheLabel}
-      <span class="sp-ai-meta-item">🔒 מאובטח דרך Cloudflare</span>
+      <span class="sp-ai-meta-item">מאובטח דרך Cloudflare</span>
     </div>
   `;
 }
@@ -13436,51 +13293,31 @@ function skipPersonalProfile() {
 
 // ========= SETTINGS CARD (integrated into settings page) =========
 function renderInvestorProfileSettingsCard() {
-  if (investorProfile) {
-    // User has completed profile — show current profile with "update" button
-    const p = investorProfile;
+  const p = ipResolve(investorProfile);
+  if (p) {
+    // Completed: the profile, with a way to see it in full or start over
     return `
-      <div style="background:linear-gradient(135deg,rgba(14,165,233,0.04),rgba(139,92,246,0.04));border:1px solid rgba(139,92,246,0.2);border-radius:4px;padding:14px;margin-bottom:8px">
-        <div style="font-size:11px;font-weight:700;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px">פרופיל משקיע</div>
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
-          <div style="font-size:32px">${p.emoji}</div>
-          <div style="flex:1">
-            <div style="font-size:16px;font-weight:800;color:var(--text-primary);margin-bottom:2px">${p.name}</div>
-            <div style="font-size:11px;color:var(--text-tertiary);line-height:1.5">${p.tagline}</div>
-          </div>
+      <section class="st-ip">
+        <span class="bn-k">פרופיל משקיע</span>
+        <h3>${escapeHtml(p.name)}</h3>
+        ${p.tagline ? `<p>${escapeHtml(p.tagline)}</p>` : ''}
+        <div class="bn-links">
+          <button type="button" class="bn-link" onclick="openInvestorProfileFlow(false)">לפרופיל המלא</button>
+          <button type="button" class="bn-link" onclick="openInvestorProfileFlow(true)">למלא מחדש</button>
+          <button type="button" class="bn-link" onclick="startGuidedTour(true)">הסיור המודרך</button>
         </div>
-        <div style="display:flex;gap:6px;margin-bottom:6px">
-          <button onclick="openInvestorProfileFlow(false)" style="flex:1;padding:8px;border:1px solid rgba(139,92,246,0.4);border-radius:4px;background:rgba(139,92,246,0.08);color:#a78bfa;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">
-            👁️ צפה בפרופיל
-          </button>
-          <button onclick="openInvestorProfileFlow(true)" style="flex:1;padding:8px;border:1px solid var(--border);border-radius:4px;background:var(--bg-base);color:var(--text-secondary);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">
-            🔄 מלא מחדש
-          </button>
-        </div>
-        <button onclick="startGuidedTour(true)" style="width:100%;padding:8px;border:1px solid rgba(14,165,233,0.4);border-radius:4px;background:rgba(14,165,233,0.06);color:#0ea5e9;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">
-          🎬 הפעל מחדש את הסיור המודרך
-        </button>
-      </div>
-    `;
-  } else {
-    // User hasn't completed profile — show invitation
-    return `
-      <div style="background:linear-gradient(135deg,rgba(14,165,233,0.06),rgba(139,92,246,0.06));border:1px solid rgba(139,92,246,0.3);border-radius:4px;padding:16px;margin-bottom:8px">
-        <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:12px">
-          <div style="font-size:28px">🧭</div>
-          <div style="flex:1">
-            <div style="font-size:14px;font-weight:800;color:var(--text-primary);margin-bottom:4px">גלה את פרופיל המשקיע שלך</div>
-            <div style="font-size:12px;color:var(--text-secondary);line-height:1.6">
-              שאלון קצר של 6 שאלות (כ-2 דקות) יעזור לנו להתאים את החוויה עבורך - מסלול למידה, הכוונה לסקטורים, וטיפים רלוונטיים.
-            </div>
-          </div>
-        </div>
-        <button onclick="openInvestorProfileFlow(false)" style="width:100%;padding:10px;border:none;border-radius:4px;background:linear-gradient(135deg,#0ea5e9,#8b5cf6);color:white;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">
-          🚀 התחל את השאלון
-        </button>
-      </div>
+      </section>
     `;
   }
+  // Not completed yet: an invitation
+  return `
+    <section class="st-ip">
+      <span class="bn-k">פרופיל משקיע</span>
+      <h3>איזה משקיע את/ה?</h3>
+      <p>שש שאלות קצרות, כשתי דקות. לפי התשובות נתאים לך מסלול למידה, סקטורים וטיפים.</p>
+      <button type="button" class="bn-btn" onclick="openInvestorProfileFlow(false)">להתחיל את השאלון</button>
+    </section>
+  `;
 }
 
 // ============================================================
@@ -13989,7 +13826,7 @@ function renderAddStocksList() {
     const cls = up ? 'up' : 'down';
     const sign = up ? '+' : '';
     const isFav = isFavorite(c.id);
-    const favIcon = isFav ? '⭐' : '☆';
+    const favIcon = isFav ? '★' : '☆';
     const favClass = isFav ? 'active' : '';
     
     return `
@@ -14002,7 +13839,7 @@ function renderAddStocksList() {
           <div class="add-stock-price-value">₪${c.price.toFixed(2)}</div>
           <div class="add-stock-change ${cls}">${sign}${c.changePercent.toFixed(2)}%</div>
         </div>
-        <button class="add-stock-fav ${favClass}" onclick="toggleFavoriteInModal('${c.id}')">
+        <button class="add-stock-fav ${favClass}" onclick="toggleFavoriteInModal('${c.id}')" aria-pressed="${isFav}" aria-label="${isFav ? 'הסרה מהמעקב' : 'הוספה למעקב'}">
           ${favIcon}
         </button>
       </div>
@@ -14953,16 +14790,16 @@ function renderCalculator() {
 
   c.innerHTML = `
     <div class="calc-hero">
-      <div class="calc-hero-title">🧮 מחשבון השקעה</div>
+      <div class="calc-hero-title">מחשבון השקעה</div>
       <div class="calc-hero-sub">חשב את הרווח הצפוי עם מס רווח הון 25%</div>
     </div>
 
     <!-- Stock picker -->
     <div class="calc-card">
-      <div class="calc-card-title">1. בחר מניה</div>
+      <div class="calc-card-title">1. בחירת מניה</div>
       <div class="calc-stock-picker">
         <div class="calc-stock-select" onclick="toggleCalcStockDropdown()">
-          <span>${selectedStock ? `${selectedStock.name} · ₪${selectedStock.price.toFixed(2)}` : 'בחר מניה מרשימת תל-35...'}</span>
+          <span>${selectedStock ? `${selectedStock.name} · ₪${selectedStock.price.toFixed(2)}` : 'בחירת מניה'}</span>
           <span class="arrow">▼</span>
         </div>
         <div class="calc-stock-dropdown" id="calc-stock-dropdown">
@@ -14978,11 +14815,11 @@ function renderCalculator() {
 
     <!-- Inputs -->
     <div class="calc-card">
-      <div class="calc-card-title">2. מלא פרטים</div>
+      <div class="calc-card-title">2. הפרטים</div>
 
       <div class="calc-input-row">
         <div class="calc-input-label">
-          <span><span class="icon">💰</span> סכום השקעה</span>
+          <span>סכום השקעה</span>
           <span class="calc-input-hint">כמה כסף אתה מתכנן להשקיע</span>
         </div>
         <div class="calc-input-wrap">
@@ -14993,7 +14830,7 @@ function renderCalculator() {
 
       <div class="calc-input-row">
         <div class="calc-input-label">
-          <span><span class="icon">📉</span> מחיר קנייה למניה</span>
+          <span>מחיר קנייה למניה</span>
           ${selectedStock ? `<button class="calc-use-current-btn" onclick="useCurrentPriceForBuy()">השתמש במחיר נוכחי (₪${selectedStock.price.toFixed(2)})</button>` : '<span class="calc-input-hint">מחיר למניה יחידה</span>'}
         </div>
         <div class="calc-input-wrap">
@@ -15004,7 +14841,7 @@ function renderCalculator() {
 
       <div class="calc-input-row">
         <div class="calc-input-label">
-          <span><span class="icon">📈</span> מחיר מכירה יעד</span>
+          <span>מחיר מכירה יעד</span>
           <span class="calc-input-hint">באיזה מחיר תמכור</span>
         </div>
         <div class="calc-input-wrap">
@@ -15030,7 +14867,6 @@ function renderCalculator() {
 
     <!-- Tax info -->
     <div class="calc-tax-info">
-      <div class="calc-tax-info-icon">ℹ️</div>
       <div>
         <b>מס רווח הון בישראל:</b> 25% על הרווח הנומינלי ממכירת ניירות ערך למשקיעים פרטיים. בפועל המס גובה ישירות דרך ברוקר. חישוב זה לצרכי הערכה בלבד.
       </div>
@@ -15131,7 +14967,6 @@ function renderCalcResults() {
   if (invest <= 0 || buyPrice <= 0 || sellPrice <= 0) {
     return `
       <div class="calc-empty-results">
-        <div class="calc-empty-icon">🧮</div>
         <div class="calc-empty-title">מלא את כל השדות כדי לחשב</div>
         <div class="calc-empty-sub">סכום השקעה, מחיר קנייה ומחיר מכירה</div>
       </div>
@@ -15171,52 +15006,48 @@ function renderCalcResults() {
       <div class="calc-card-title">פירוט החישוב</div>
       <div class="calc-breakdown">
         <div class="calc-breakdown-row">
-          <div class="calc-breakdown-label"><span class="emoji">🛒</span> כמות מניות</div>
+          <div class="calc-breakdown-label">כמות מניות</div>
           <div class="calc-breakdown-value">${shares.toLocaleString('he-IL')}</div>
         </div>
         <div class="calc-breakdown-row">
-          <div class="calc-breakdown-label"><span class="emoji">💵</span> השקעה בפועל</div>
+          <div class="calc-breakdown-label">השקעה בפועל</div>
           <div class="calc-breakdown-value">₪${formatNum(actualInvested)}</div>
         </div>
         ${leftover > 0.01 ? `
           <div class="calc-breakdown-row">
-            <div class="calc-breakdown-label"><span class="emoji">💱</span> עודף (לא הושקע)</div>
+            <div class="calc-breakdown-label">עודף (לא הושקע)</div>
             <div class="calc-breakdown-value" style="color:var(--text-tertiary)">₪${formatNum(leftover)}</div>
           </div>
         ` : ''}
         <div class="calc-breakdown-row highlight">
-          <div class="calc-breakdown-label"><span class="emoji">💹</span> שווי בזמן מכירה</div>
+          <div class="calc-breakdown-label">שווי בזמן מכירה</div>
           <div class="calc-breakdown-value">₪${formatNum(grossValue)}</div>
         </div>
         <div class="calc-breakdown-row">
-          <div class="calc-breakdown-label"><span class="emoji">📊</span> רווח/הפסד ברוטו</div>
+          <div class="calc-breakdown-label">רווח/הפסד ברוטו</div>
           <div class="calc-breakdown-value" style="color:${isProfit ? 'var(--success)' : 'var(--danger)'}">${isProfit ? '+' : ''}₪${formatNum(grossProfit)}</div>
         </div>
         ${isProfit ? `
           <div class="calc-breakdown-row tax">
-            <div class="calc-breakdown-label"><span class="emoji">🏛️</span> מס רווח הון (25%)</div>
+            <div class="calc-breakdown-label">מס רווח הון (25%)</div>
             <div class="calc-breakdown-value" style="color:var(--danger)">-₪${formatNum(tax)}</div>
           </div>
         ` : `
           <div class="calc-breakdown-row">
-            <div class="calc-breakdown-label" style="color:var(--text-tertiary)"><span class="emoji">🏛️</span> מס (אין מס על הפסדים)</div>
+            <div class="calc-breakdown-label" style="color:var(--text-tertiary)">מס (אין מס על הפסדים)</div>
             <div class="calc-breakdown-value" style="color:var(--text-tertiary)">₪0.00</div>
           </div>
         `}
         <div class="calc-breakdown-row final ${!isProfit ? 'negative' : ''}">
-          <div class="calc-breakdown-label"><span class="emoji">💎</span> סכום סופי לכיס</div>
+          <div class="calc-breakdown-label">סכום סופי לכיס</div>
           <div class="calc-breakdown-value">₪${formatNum(netValue)}</div>
         </div>
       </div>
     </div>
 
     <!-- Save calculation -->
-    <div style="display:flex;gap:8px;margin-top:12px">
-      <button id="calc-save-btn" onclick="saveCalcFromState()"
-              style="flex:1;padding:14px;border:none;border-radius:8px;background:linear-gradient(135deg, #0ea5e9, #6366f1);color:white;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(14,165,233,0.3)">
-        <span style="font-size:16px">💾</span>
-        <span>שמור חישוב</span>
-      </button>
+    <div>
+      <button type="button" id="calc-save-btn" class="bn-btn block calc-save" onclick="saveCalcFromState()">שמירת החישוב</button>
     </div>
   `;
 }
@@ -16192,7 +16023,7 @@ function renderManageLists() {
   if (!body) return;
   
   if (watchlists.length === 0) {
-    body.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-secondary);">אין רשימות. צור רשימה חדשה כדי להתחיל.</div>';
+    body.innerHTML = '<p class="bn-empty"><b>אין רשימות עדיין</b>צרו רשימה חדשה כדי לסדר את המניות במעקב.</p>';
     return;
   }
   
@@ -16201,9 +16032,9 @@ function renderManageLists() {
     const count = list.stocks.length;
     html += `
       <div class="manage-list-item">
-        <div class="manage-list-name">${list.name}</div>
+        <div class="manage-list-name">${escapeHtml(list.name)}</div>
         <div class="manage-list-count">${count} מניות</div>
-        <button class="manage-list-delete" onclick="deleteWatchlist('${list.id}')">🗑️</button>
+        <button class="manage-list-delete" onclick="deleteWatchlist('${list.id}')">מחיקה</button>
       </div>
     `;
   });
@@ -16637,7 +16468,7 @@ function openAlertsModal() {
   
   // Populate stock dropdown
   const select = document.getElementById('alert-stock-select');
-  select.innerHTML = '<option value="">בחר מניה</option>';
+  select.innerHTML = '<option value="">בחירת מניה</option>';
   
   // Add all stocks, sorted by name
   const sortedCompanies = listedCompanies().sort((a, b) => a.name.localeCompare(b.name, 'he'));
@@ -16647,6 +16478,7 @@ function openAlertsModal() {
     option.textContent = `${c.name} (${c.id}) - ₪${c.price.toFixed(2)}`;
     select.appendChild(option);
   });
+  alertShowNow();
   
   // Render alerts list
   renderAlertsList();
@@ -16664,56 +16496,50 @@ function closeAlertsModal(e) {
     document.getElementById('alert-stock-select').value = '';
     document.getElementById('alert-price-input').value = '';
     document.querySelector('input[name="alert-type"][value="above"]').checked = true;
+    alertShowNow();
   }
+}
+
+// The current price under the form, once a stock is chosen
+function alertShowNow() {
+  const el = document.getElementById('alert-now');
+  const sel = document.getElementById('alert-stock-select');
+  if (!el || !sel) return;
+  const c = companies.find(x => x.id === sel.value);
+  el.textContent = c ? `המחיר עכשיו: ₪${c.price.toFixed(2)}` : '';
 }
 
 // Render alerts list
 function renderAlertsList() {
   const container = document.getElementById('alerts-list');
-  
+
   if (alerts.length === 0) {
-    container.innerHTML = `
-      <div style="text-align:center;padding:30px;color:var(--text-secondary)">
-        <div style="font-size:48px;margin-bottom:10px">🔔</div>
-        <div style="font-size:14px">אין התראות פעילות</div>
-        <div style="font-size:12px;margin-top:6px">הוסף התראה ותקבל עדכון כשמניה מגיעה למחיר</div>
-      </div>
-    `;
+    container.innerHTML = `<p class="bn-empty"><b>אין התראות פעילות</b>הוסיפו התראה כאן למטה ותקבלו עדכון כשמניה מגיעה למחיר.</p>`;
     return;
   }
-  
-  container.innerHTML = alerts.map(alert => {
+
+  container.innerHTML = `<span class="bn-k">התראות פעילות</span>` + alerts.map(alert => {
     const company = companies.find(c => c.id === alert.stockId);
     if (!company) return '';
-    
-    const typeText = alert.type === 'above' ? 'גבוה מ-' : 'נמוך מ-';
+
     const currentPrice = company.price.toFixed(2);
     const targetPrice = alert.targetPrice.toFixed(2);
     const createdDate = new Date(alert.createdAt).toLocaleDateString('he-IL');
-    
-    // Check if alert is close to triggering
-    const diff = alert.type === 'above' 
+
+    // Within 5% of the target: marked as close
+    const diff = alert.type === 'above'
       ? ((alert.targetPrice - company.price) / company.price * 100)
       : ((company.price - alert.targetPrice) / alert.targetPrice * 100);
-    
-    const isClose = Math.abs(diff) < 5; // within 5%
-    
+    const isClose = Math.abs(diff) < 5;
+
     return `
-      <div class="alert-item" style="${isClose ? 'border-color:#f59e0b;background:rgba(245,158,11,0.05);' : ''}">
-        <div class="alert-item-header">
-          <div class="alert-item-title">${company.name}</div>
-          <button class="alert-item-delete" onclick="deleteAlert('${alert.id}')">🗑️ מחק</button>
+      <div class="al-item${isClose ? ' near' : ''}">
+        <div class="al-item-main">
+          <b>${escapeHtml(company.name)}</b>
+          <span>${alert.type === 'above' ? 'מעל ' : 'מתחת ל-'}₪${targetPrice} · עכשיו ₪${currentPrice}${isClose ? ' · <em>קרוב</em>' : ''}</span>
+          <small>נוצרה ב-${createdDate}</small>
         </div>
-        <div class="alert-item-info">
-          התראה כאשר המחיר ${typeText}₪${targetPrice}
-        </div>
-        <div class="alert-item-info" style="font-size:11px;color:#94a3b8">
-          נוצרה ב-${createdDate}
-        </div>
-        <div class="alert-item-status">
-          <span class="alert-item-current">מחיר נוכחי: ₪${currentPrice}</span>
-          ${isClose ? '<span style="color:#f59e0b">⚠️ קרוב!</span>' : ''}
-        </div>
+        <button type="button" class="al-del" onclick="deleteAlert('${escapeAttr(alert.id)}')">מחיקה</button>
       </div>
     `;
   }).join('');
@@ -16777,6 +16603,7 @@ async function saveAlert() {
   // Reset form
   document.getElementById('alert-stock-select').value = '';
   document.getElementById('alert-price-input').value = '';
+  alertShowNow();
   
   // Render
   renderAlertsList();
@@ -16910,18 +16737,16 @@ function updatePeriodBadge(stockId, period) {
   
   const val = info.value;
   if (val === null || val === undefined || isNaN(val)) {
-    badge.innerHTML = `<span style="font-size:11px;color:var(--text-tertiary)">⏳ הנתונים נטענים מ-Google Sheets · רענן בעוד 10-30 שניות</span>`;
+    badge.innerHTML = `<span class="sp-pchg-wait">הנתון לתקופה הזו עוד לא הגיע מהגיליון. נסו שוב בעוד רגע.</span>`;
     return;
   }
   
   // day is already in %, others are decimal (0.05 = 5%)
   const displayPct = info.isDirect ? val : (val * 100);
   const isUp = displayPct >= 0;
-  const color = isUp ? '#10b981' : '#ef4444';
-  const bg = isUp ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)';
   const sign = isUp ? '+' : '';
   
-  badge.innerHTML = `<span style="font-size:13px;font-weight:700;font-family:var(--font-mono);color:${color};background:${bg};padding:4px 10px;border-radius:4px">${sign}${displayPct.toFixed(2)}% ${info.label}</span>`;
+  badge.innerHTML = `<span class="sp-pchg ${isUp ? 'up' : 'dn'}">${sign}${displayPct.toFixed(2)}% ${info.label}</span>`;
 }
 
 function loadTVChart(stockId, rangeDays) {
@@ -18575,20 +18400,12 @@ async function renderProfile() {
   scrollToTop();
 
   if (!currentUser) {
-    c.innerHTML = `
-      <div style="padding:40px 20px;text-align:center;color:var(--text-tertiary);font-size:13px">
-        יש להתחבר כדי לצפות בפרופיל
-      </div>
-    `;
+    c.innerHTML = `<p class="bn-empty">יש להתחבר כדי לצפות בפרופיל</p>`;
     return;
   }
 
   // Show loading state
-  c.innerHTML = `
-    <div style="padding:40px 20px;text-align:center;color:var(--text-tertiary);font-size:13px">
-      ⏳ טוען את הפרופיל שלך...
-    </div>
-  `;
+  c.innerHTML = `<p class="bn-empty">טוען את הפרופיל שלך…</p>`;
 
   try {
     const user = auth.currentUser;
@@ -18602,21 +18419,14 @@ async function renderProfile() {
     } catch(e) { console.warn('Profile load:', e); }
 
     const personalProfile = userData.personalProfile || {};
-    const investorProfile = userData.investorProfile || null;
-    const displayName = escapeHtml(personalProfile.displayName || userName);
+    const ip = ipResolve(userData.investorProfile || null);
+    const rawName = personalProfile.displayName || userName;
+    const displayName = escapeHtml(rawName);
     const bio = escapeHtml(personalProfile.bio || '');
-    const avatar = escapeHtml(personalProfile.avatar || '👤');
-    const profilePic = escapeHtml(personalProfile.profilePic || '');
-
-    // Calculate portfolio stats
-    const stats = (typeof calculatePortfolioStats === 'function')
-      ? calculatePortfolioStats()
-      : { totalValue: 0, totalReturn: 0, totalReturnPct: 0, holdingsCount: 0 };
 
     // Count posts and likes
     let postCount = 0;
     let totalLikes = 0;
-    let totalComments = 0;
     try {
       const postsSnap = await db.collection('stock_posts')
         .where('userId', '==', currentUser)
@@ -18626,7 +18436,6 @@ async function renderProfile() {
         if (!data.hidden) {
           postCount++;
           totalLikes += (data.likeCount || 0);
-          totalComments += (data.commentCount || 0);
         }
       });
     } catch(e) { /* ignore */ }
@@ -18642,143 +18451,42 @@ async function renderProfile() {
       countSub('following').catch(() => 0),
       lbMyRank().catch(() => null)
     ]);
-
-    // Leaderboard rank
     const myRank = lbRank ? { position: lbRank.rank, total: lbRank.total } : null;
 
-    // Avatar HTML
-    const avatarHTML = profilePic
-      ? `<img src="${profilePic}" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,0.2)">`
-      : `<div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#0ea5e9,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:42px;border:3px solid rgba(255,255,255,0.2)">${avatar}</div>`;
+    // One line under the name: the investor type and the place in the competition
+    const meta = [];
+    if (ip) meta.push(`<span>${escapeHtml(ip.name)}</span>`);
+    if (myRank) meta.push(`<span${myRank.position <= 3 ? ' class="up"' : ''}>מקום ${myRank.position} מתוך ${myRank.total} בתחרות</span>`);
 
-    // Investor profile badge
-    const investorBadge = (investorProfile && investorProfile.emoji && investorProfile.name)
-      ? `<div style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.18);border-radius:20px;font-size:12px;font-weight:600;color:white;margin-top:10px">
-           ${investorProfile.emoji} ${investorProfile.name}
-         </div>`
-      : '';
-
-    // Rank line
-    const rankLine = myRank
-      ? `<div style="margin-top:10px;font-size:12px;color:rgba(255,255,255,0.75)">
-           📊 מקום <b style="color:white">#${myRank.position}</b> מתוך ${myRank.total} משקיעים
-         </div>`
-      : '';
-
-    // Compute portfolio stats for hero showcase
-    const portfolioStats = (typeof calculatePortfolioStats === 'function') ? calculatePortfolioStats() : { totalPortfolioWorth: 0, totalProfit: 0, totalProfitPercent: 0 };
-    const pfValue = portfolioStats.totalPortfolioWorth || 0;
-    const pfReturn = portfolioStats.totalProfitPercent || 0;
-    const pfProfit = portfolioStats.totalProfit || 0;
-    const pfReturnStr = (pfReturn >= 0 ? '+' : '') + pfReturn.toFixed(2) + '%';
-    const pfReturnColor = pfReturn >= 0 ? '#10b981' : '#ef4444';
-
-    // Build the page
     c.innerHTML = `
-      <!-- ========== HERO SECTION (PROFESSIONAL) ========== -->
-      <div style="position:relative;background:linear-gradient(160deg,var(--b-hero-1) 0%,var(--b-hero-2) 100%);border-radius:24px;padding:24px 18px 20px;margin-bottom:14px;color:white;overflow:hidden;box-shadow:var(--shadow-md)">
-
-        <!-- top bar: settings + share -->
-        <div style="position:relative;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
-          <div style="display:flex;align-items:center;gap:6px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);padding:4px 10px;border-radius:20px;font-size:10px;font-weight:700;color:#6ee7b7">
-            <span style="width:6px;height:6px;background:#10b981;border-radius:50%;box-shadow:0 0 8px #10b981"></span>
-            פעיל
-          </div>
-          <button onclick="goToSettings()"
-                  style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:10px;width:38px;height:38px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:white;font-family:inherit;transition:all 0.15s"
-                  onmouseover="this.style.background='rgba(255,255,255,0.16)'"
-                  onmouseout="this.style.background='rgba(255,255,255,0.08)'"
-                  title="הגדרות">
-            <i data-lucide="settings" style="width:18px;height:18px"></i>
-          </button>
+      <section class="pf-id">
+        ${bnAvatar(personalProfile, rawName, 72)}
+        <div class="pf-id-txt">
+          <h2>${displayName}</h2>
+          <span class="bn-k"><bdi>@${escapeHtml(userName)}</bdi></span>
+          ${bio ? `<p class="pf-bio">${bio}</p>` : ''}
+          ${meta.length ? `<p class="pf-meta">${meta.join('<i aria-hidden="true">·</i>')}</p>` : ''}
         </div>
+        <button type="button" class="pf-gear" onclick="goToSettings()" aria-label="הגדרות" title="הגדרות"><i data-lucide="settings"></i></button>
+      </section>
 
-        <!-- main row: avatar + name + badge -->
-        <div style="position:relative;display:flex;align-items:center;gap:14px;margin-bottom:18px">
-          <div style="position:relative;flex-shrink:0">
-            ${profilePic
-              ? `<img src="${profilePic}" style="width:72px;height:72px;border-radius:18px;object-fit:cover;border:2px solid rgba(255,255,255,0.18);box-shadow:0 6px 20px rgba(0,0,0,0.3)">`
-              : `<div style="width:72px;height:72px;border-radius:18px;background:linear-gradient(135deg,#6ef0be,#3fd1a1);display:flex;align-items:center;justify-content:center;font-size:36px;border:2px solid rgba(255,255,255,0.18);box-shadow:0 6px 20px rgba(0,0,0,0.3)">${avatar}</div>`}
-            ${myRank && myRank.position <= 3 ? `<div style="position:absolute;bottom:-4px;right:-4px;width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#fbbf24,#f59e0b);display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid #0c4a6e">${myRank.position === 1 ? '👑' : myRank.position === 2 ? '🥈' : '🥉'}</div>` : ''}
-          </div>
-          <div style="flex:1;min-width:0">
-            <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1.1;margin-bottom:4px">${displayName}</div>
-            ${bio ? `<div style="font-size:12px;color:rgba(255,255,255,0.7);font-style:italic;line-height:1.4;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">"${bio}"</div>` : ''}
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
-              ${investorProfile && investorProfile.emoji ? `
-                <div style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;background:rgba(255,255,255,0.1);border:0;border-radius:99px;font-size:11px;font-weight:500;color:var(--b-on-hero)">
-                  ${investorProfile.emoji} ${investorProfile.name}
-                </div>` : ''}
-              ${myRank ? `
-                <div style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;background:rgba(110,240,190,0.16);border:0;border-radius:99px;font-size:11px;font-weight:500;color:var(--b-mint)">
-                  📊 #${myRank.position} מתוך ${myRank.total}
-                </div>` : ''}
-            </div>
-          </div>
-        </div>
-
+      <div class="bn-stats" style="--n:4">
+        <button type="button" class="bn-stat" onclick="scrollToProfileSection('posts-section')"><b>${postCount}</b><span>פוסטים</span></button>
+        <div><b>${totalLikes}</b><span>לייקים</span></div>
+        <div><b>${followerCount}</b><span>עוקבים</span></div>
+        <div><b>${followingCount}</b><span>עוקב אחרי</span></div>
       </div>
 
-      <!-- ========== REAL HOLDINGS (US stocks, loaded async) ========== -->
-
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px">
-        <div onclick="scrollToProfileSection('posts-section')" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;padding:14px 8px;text-align:center;cursor:pointer;transition:all 0.15s;position:relative;overflow:hidden"
-             onmouseover="this.style.borderColor='var(--accent)';this.style.transform='translateY(-2px)'"
-             onmouseout="this.style.borderColor='var(--border)';this.style.transform='translateY(0)'">
-          <div style="width:32px;height:32px;border-radius:10px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;margin:0 auto 8px">
-            <i data-lucide="message-square" style="width:16px;height:16px;color:var(--accent)"></i>
-          </div>
-          <div style="font-size:18px;font-weight:800;color:var(--text-primary);font-family:var(--font-mono, monospace);line-height:1">${postCount}</div>
-          <div style="font-size:9px;font-weight:700;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.06em;margin-top:4px">פוסטים</div>
+      <section id="posts-section" class="pf-posts">
+        <div class="bn-hrow">
+          <h3 class="bn-h">הפוסטים שלי <small>${postCount}</small></h3>
+          <button type="button" class="bn-link" onclick="goToCommunity()">לקהילה</button>
         </div>
-        <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;padding:14px 8px;text-align:center">
-          <div style="width:32px;height:32px;border-radius:10px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;margin:0 auto 8px">
-            <i data-lucide="heart" style="width:16px;height:16px;color:var(--accent)"></i>
-          </div>
-          <div style="font-size:18px;font-weight:800;color:var(--text-primary);font-family:var(--font-mono, monospace);line-height:1">${totalLikes}</div>
-          <div style="font-size:9px;font-weight:700;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.06em;margin-top:4px">לייקים</div>
-        </div>
-        <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;padding:14px 8px;text-align:center">
-          <div style="width:32px;height:32px;border-radius:10px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;margin:0 auto 8px">
-            <i data-lucide="users" style="width:16px;height:16px;color:var(--accent)"></i>
-          </div>
-          <div style="font-size:18px;font-weight:800;color:var(--text-primary);font-family:var(--font-mono, monospace);line-height:1">${followerCount}</div>
-          <div style="font-size:9px;font-weight:700;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.06em;margin-top:4px">עוקבים</div>
-        </div>
-        <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;padding:14px 8px;text-align:center">
-          <div style="width:32px;height:32px;border-radius:10px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;margin:0 auto 8px">
-            <i data-lucide="user-check" style="width:16px;height:16px;color:var(--accent)"></i>
-          </div>
-          <div style="font-size:18px;font-weight:800;color:var(--text-primary);font-family:var(--font-mono, monospace);line-height:1">${followingCount}</div>
-          <div style="font-size:9px;font-weight:700;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.06em;margin-top:4px">עוקב</div>
-        </div>
-      </div>
+        <div id="profile-my-posts-list" class="bn-posts"></div>
+      </section>
 
-      <!-- ========== SAVED CALCULATIONS (rendered async) ========== -->
-
-      <!-- ========== MY POSTS (loaded async) ========== -->
-      <div id="posts-section" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px">
-        <div style="padding:12px 14px;font-size:11px;font-weight:800;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.08em;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,rgba(14,165,233,0.04),transparent)">
-          <div style="display:flex;align-items:center;gap:8px">
-            <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:13px"><i data-lucide="pen-line" style="width:14px;height:14px"></i></span>
-            <span>הפוסטים שלי</span>
-            <span style="background:var(--bg-base);padding:2px 8px;border-radius:10px;font-size:10px;color:var(--text-tertiary);font-weight:700">${postCount}</span>
-          </div>
-          <button onclick="goToCommunity()" style="background:none;border:none;color:var(--accent);font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;padding:4px 8px;border-radius:6px;transition:background 0.15s"
-                  onmouseover="this.style.background='rgba(14,165,233,0.08)'"
-                  onmouseout="this.style.background='transparent'">לקהילה ›</button>
-        </div>
-        <div id="profile-my-posts-list" style="min-height:60px"></div>
-      </div>
-
-      <!-- LEGAL FOOTER -->
-      <div style="margin-top:20px;padding:12px;background:var(--bg-base);border:1px solid var(--border);border-radius:4px;font-size:10px;color:var(--text-tertiary);line-height:1.6;text-align:center">
-        <b>⚠️ אפליקציה חינוכית בלבד</b> · הנתונים אינדיקטיביים · אינה ייעוץ השקעות
-      </div>
-
-      <div style="text-align:center;padding:12px 12px 20px;font-size:11px;color:var(--text-tertiary)">
-        מגמת צמיחה v2.5 · © 2026
-      </div>
+      <p class="bn-note"><b>אפליקציה חינוכית בלבד.</b> הנתונים אינדיקטיביים ואינם ייעוץ השקעות.</p>
+      <div class="bn-ver">מגמת צמיחה v2.5 · © 2026</div>
     `;
 
     // Re-init lucide icons after content rendered
@@ -18788,11 +18496,7 @@ async function renderProfile() {
 
   } catch(err) {
     console.error('renderProfile error:', err);
-    c.innerHTML = `
-      <div style="padding:40px 20px;text-align:center;color:var(--text-tertiary);font-size:13px">
-        שגיאה בטעינת הפרופיל. נסה לרענן את הדף.
-      </div>
-    `;
+    c.innerHTML = `<p class="bn-empty">שגיאה בטעינת הפרופיל. נסו לרענן את הדף.</p>`;
   }
 }
 
@@ -18800,6 +18504,42 @@ async function renderProfile() {
 function scrollToProfileSection(id) {
   const el = document.getElementById(id);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ---- Shared bits for the redesigned screens (banknote style) ----
+// A person's mark: their photo, the symbol they picked, or the first letter
+// of their name, in a thin ink circle.
+function bnAvatar(p, name, size) {
+  p = p || {};
+  const st = ` style="--av:${size || 64}px"`;
+  if (p.profilePic) return `<span class="bn-av"${st}><img src="${escapeAttr(p.profilePic)}" alt=""></span>`;
+  if (p.avatar && p.avatar !== '👤') return `<span class="bn-av emo"${st}>${escapeHtml(p.avatar)}</span>`;
+  const ch = (Array.from(String(name || '').trim())[0] || '·').toUpperCase();
+  return `<span class="bn-av"${st}>${escapeHtml(ch)}</span>`;
+}
+
+// An investor profile as saved, completed from its definition (a save that
+// kept only the type showed "undefined" in settings)
+function ipResolve(p) {
+  if (!p) return null;
+  const base = (typeof IP_PROFILES !== 'undefined' && IP_PROFILES[p.id || p.type]) || {};
+  const r = Object.assign({}, base, p);
+  return r.name ? r : null;
+}
+
+// One post in a short list (my profile, someone else's profile)
+const BN_SENT = { bullish: ['שורי', 'up'], bearish: ['דובי', 'dn'], question: ['שאלה', ''], news: ['חדשות', ''] };
+function bnPostRow(post, onclick, timeStr) {
+  const sym = post.stockId ? String(post.stockId).replace('TLV:', '') : '';
+  const co = sym && typeof companies !== 'undefined' ? companies.find(c => c.id === post.stockId || c.id === sym) : null;
+  const name = (co && co.name) || post.stockName || '';
+  const s = BN_SENT[post.sentiment];
+  const text = String(post.content || '');
+  return `<button type="button" class="bn-post" onclick="${onclick}">
+      <span class="bn-post-top">${sym ? `<b>${escapeHtml(sym)}</b>${name && name !== sym ? `<span>${escapeHtml(name)}</span>` : ''}` : ''}${s ? `<em class="${s[1]}">${s[0]}</em>` : ''}${post.trade ? '<em>עסקה</em>' : ''}<time>${escapeHtml(timeStr || '')}</time></span>
+      <span class="bn-post-txt">${escapeHtml(text.slice(0, 160))}${text.length > 160 ? '…' : ''}</span>
+      <span class="bn-post-meta"><span><i data-lucide="heart"></i>${post.likeCount || 0}</span><span><i data-lucide="message-circle"></i>${post.commentCount || 0}</span></span>
+    </button>`;
 }
 
 function goToSettings() {
@@ -18820,140 +18560,104 @@ function renderSettings() {
   const userName = user ? (user.email || '').replace('@ta35-stocks.com', '') : '';
   const stats = calculatePortfolioStats();
   const progress = getChallengeProgress();
-  
+
   // Load saved profile data
   const profileData = JSON.parse(localStorage.getItem('user_profile_' + currentUser) || '{}');
   const displayName = escapeHtml(profileData.displayName || userName);
   const bio = escapeHtml(profileData.bio || '');
-  const avatar = escapeHtml(profileData.avatar || '');
-  const profilePic = escapeHtml(profileData.profilePic || '');
-  
   const avatarEmojis = ['👤','👨‍💼','👩‍💼','👨‍💻','👩‍💻','🧑‍🎓','👨‍🎓','👩‍🎓','🦸‍♂️','🦸‍♀️','🧙‍♂️','🐂','🐻','📊','💹','🏆'];
-  
-  const avatarDisplay = profilePic 
-    ? `<img src="${profilePic}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--border);cursor:pointer" onclick="toggleAvatarPicker()" title="לחץ לשינוי">`
-    : `<div id="profile-avatar" onclick="toggleAvatarPicker()" style="font-size:48px;margin-bottom:8px;cursor:pointer" title="לחץ לשינוי">${avatar || '👤'}</div>`;
-  
+  const dark = (localStorage.getItem('theme') || 'light') === 'dark';
+  const marketOn = localStorage.getItem('market_alerts_enabled') === 'true';
+
+  // A row that opens something, and a row with an on/off switch
+  const row = (icon, label, onclick, sub, cls) => `
+      <button type="button" class="bn-row${cls ? ' ' + cls : ''}" onclick="${onclick}">
+        <i data-lucide="${icon}"></i><span class="bn-t">${label}${sub ? `<small>${sub}</small>` : ''}</span>${cls ? '' : '<i data-lucide="chevron-left" class="bn-chev"></i>'}
+      </button>`;
+  const sw = (icon, label, id, on, onchange, sub) => `
+      <label class="bn-row">
+        <i data-lucide="${icon}"></i><span class="bn-t">${label}${sub ? `<small>${sub}</small>` : ''}</span>
+        <span class="bn-switch"><input type="checkbox"${id ? ` id="${id}"` : ''}${on ? ' checked' : ''} onchange="${onchange}"><i></i></span>
+      </label>`;
+
   c.innerHTML = `
-    <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:20px;margin-bottom:8px;text-align:center">
-      ${avatarDisplay}
-      <div id="avatar-picker" style="display:none;margin-bottom:10px;padding:8px;background:var(--bg-base);border-radius:4px">
-        <div style="font-size:10px;color:var(--text-tertiary);margin-bottom:6px">בחר אוואטר:</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px">
-          ${avatarEmojis.map(e => `<span onclick="setAvatar('${e}')" style="font-size:24px;cursor:pointer;padding:4px;border-radius:4px;transition:background 0.1s" onmouseover="this.style.background='var(--bg-elevated)'" onmouseout="this.style.background='none'">${e}</span>`).join('')}
+    <section class="st-id">
+      <button type="button" class="bn-av-btn" onclick="toggleAvatarPicker()" aria-label="החלפת תמונת הפרופיל">${bnAvatar(profileData, profileData.displayName || userName, 72)}</button>
+      <div class="st-id-txt">
+        <h2>${displayName}</h2>
+        <span class="bn-k"><bdi>@${escapeHtml(userName)}</bdi></span>
+        ${bio ? `<p class="st-bio">${bio}</p>` : ''}
+        <div class="bn-links">
+          <button type="button" class="bn-link" onclick="showEditProfile()">עריכת פרופיל</button>
+          <button type="button" class="bn-link" onclick="toggleAvatarPicker()">החלפת תמונה</button>
         </div>
-        <div style="border-top:1px solid var(--border);padding-top:8px;margin-top:4px">
-          <div style="font-size:10px;color:var(--text-tertiary);margin-bottom:6px">או העלה תמונה:</div>
-          <input type="file" id="profile-pic-input" accept="image/*" onchange="handleProfilePic(event)" style="font-size:12px;font-family:inherit;width:100%">
-        </div>
       </div>
-      <div style="font-size:18px;font-weight:700;color:var(--text-primary);margin-bottom:2px">${displayName}</div>
-      <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:8px">@${userName}</div>
-      ${bio ? `<div style="font-size:12px;color:var(--text-secondary);font-style:italic">"${bio}"</div>` : ''}
-      <button onclick="showEditProfile()" style="margin-top:10px;padding:6px 16px;border:1px solid var(--border);border-radius:4px;background:none;color:var(--text-secondary);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">✏️ ערוך פרופיל</button>
+    </section>
+
+    <div id="avatar-picker" class="st-pick" style="display:none">
+      <span class="bn-k">סמל לפרופיל</span>
+      <div class="st-emojis">
+        ${avatarEmojis.map(e => `<button type="button" onclick="setAvatar('${e}')" aria-pressed="${profileData.avatar === e && !profileData.profilePic}">${e}</button>`).join('')}
+      </div>
+      <label class="bn-btn ghost st-upload">
+        <input type="file" id="profile-pic-input" accept="image/*" onchange="handleProfilePic(event)">
+        <i data-lucide="image-plus"></i> או תמונה משלך <small>עד 500KB</small>
+      </label>
     </div>
-    
-    <div id="edit-profile-section" style="display:none;background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:8px">
-      <div style="font-size:11px;font-weight:700;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px">עריכת פרופיל</div>
-      <div style="margin-bottom:8px">
-        <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:4px">🏷️ כינוי / שם תצוגה</label>
-        <input id="edit-display-name" type="text" value="${displayName}" placeholder="איך שנקרא לך באפליקציה" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:4px;background:var(--bg-base);color:var(--text-primary);font-size:14px;font-family:inherit;box-sizing:border-box">
-      </div>
-      <div style="margin-bottom:8px">
-        <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:4px">📧 מייל (אופציונלי)</label>
-        <input id="edit-email" type="email" value="${profileData.email || ''}" placeholder="לתזכורות על יעדי מחיר" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:4px;background:var(--bg-base);color:var(--text-primary);font-size:14px;font-family:inherit;box-sizing:border-box">
-        <div style="font-size:10px;color:var(--text-tertiary);margin-top:4px">לא חובה · לא נשתף אותו עם אף אחד</div>
-      </div>
-      <div style="margin-bottom:10px">
-        <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:4px">📝 ביו / משפט על עצמך</label>
-        <input id="edit-bio" type="text" value="${bio}" placeholder="למשל: משקיע מתחיל שאוהב טכנולוגיה" maxlength="60" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:4px;background:var(--bg-base);color:var(--text-primary);font-size:14px;font-family:inherit;box-sizing:border-box">
-      </div>
-      <div style="display:flex;gap:8px">
-        <button onclick="saveProfile()" style="flex:1;padding:8px;border:none;border-radius:4px;background:var(--accent);color:white;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">💾 שמור</button>
-        <button onclick="document.getElementById('edit-profile-section').style.display='none'" style="flex:1;padding:8px;border:1px solid var(--border);border-radius:4px;background:none;color:var(--text-secondary);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">ביטול</button>
+
+    <div id="edit-profile-section" class="st-edit" style="display:none">
+      <h3 class="bn-h">עריכת פרופיל</h3>
+      <label class="bn-field"><span>כינוי / שם תצוגה</span>
+        <input id="edit-display-name" class="bn-input" type="text" value="${displayName}" placeholder="איך שנקרא לך באפליקציה">
+      </label>
+      <label class="bn-field"><span>מייל (לא חובה)</span>
+        <input id="edit-email" class="bn-input" type="email" value="${escapeAttr(profileData.email || '')}" placeholder="לתזכורות על יעדי מחיר">
+        <small>לא נשתף אותו עם אף אחד</small>
+      </label>
+      <label class="bn-field"><span>משפט על עצמך</span>
+        <input id="edit-bio" class="bn-input" type="text" value="${bio}" placeholder="למשל: משקיע מתחיל שאוהב טכנולוגיה" maxlength="60">
+      </label>
+      <div class="st-acts">
+        <button type="button" class="bn-btn" onclick="saveProfile()">שמירה</button>
+        <button type="button" class="bn-btn ghost" onclick="document.getElementById('edit-profile-section').style.display='none'">ביטול</button>
       </div>
     </div>
-    
+
     ${renderInvestorProfileSettingsCard()}
 
-    <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:8px">
-      <div style="font-size:11px;font-weight:700;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px">סטטיסטיקות</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);border-radius:4px;overflow:hidden">
-        <div style="background:var(--bg-elevated);padding:10px;text-align:center">
-          <div style="font-size:9px;color:var(--text-tertiary);font-weight:600;text-transform:uppercase">מניות במעקב</div>
-          <div style="font-size:18px;font-weight:700;font-family:var(--font-mono);color:var(--text-primary)">${favorites.length}</div>
-        </div>
-        <div style="background:var(--bg-elevated);padding:10px;text-align:center">
-          <div style="font-size:9px;color:var(--text-tertiary);font-weight:600;text-transform:uppercase">מניות בתיק</div>
-          <div style="font-size:18px;font-weight:700;font-family:var(--font-mono);color:var(--text-primary)">${portfolio.length}</div>
-        </div>
-        <div style="background:var(--bg-elevated);padding:10px;text-align:center">
-          <div style="font-size:9px;color:var(--text-tertiary);font-weight:600;text-transform:uppercase">שווי תיק</div>
-          <div style="font-size:18px;font-weight:700;font-family:var(--font-mono);color:var(--text-primary)">₪${stats.totalPortfolioWorth.toLocaleString('he-IL',{maximumFractionDigits:0})}</div>
-        </div>
-        <div style="background:var(--bg-elevated);padding:10px;text-align:center">
-          <div style="font-size:9px;color:var(--text-tertiary);font-weight:600;text-transform:uppercase">אתגרים</div>
-          <div style="font-size:18px;font-weight:700;font-family:var(--font-mono);color:var(--text-primary)">${progress.completed}/${progress.total}</div>
-        </div>
-      </div>
-    </div>
-    
-    <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;margin-bottom:8px;overflow:hidden">
-      <div style="font-size:11px;font-weight:700;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.06em;padding:14px 14px 8px">פעולות</div>
-      <button onclick="toggleTheme();renderSettings()" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
-        <span>${(localStorage.getItem('theme') || 'light') === 'dark' ? '<i data-lucide="sun" style="width:16px;height:16px"></i>' : '<i data-lucide="moon" style="width:16px;height:16px"></i>'}</span> ${(localStorage.getItem('theme') || 'light') === 'dark' ? 'מצב יום (בהיר)' : 'מצב לילה (כהה)'}
-      </button>
-      <button onclick="openAlertsModal()" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
-        <span style="color:var(--accent)"><i data-lucide="bell" style="width:16px;height:16px"></i></span> התראות מחירים
-      </button>
-      <div style="width:100%;padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px">
-        <span style="color:var(--accent)"><i data-lucide="bell-ring" style="width:16px;height:16px"></i></span>
-        <span style="flex:1;font-size:14px;font-weight:500;color:var(--text-primary)">התראות פתיחה/סגירת מסחר</span>
-        <label style="position:relative;width:40px;height:22px;display:inline-block;cursor:pointer">
-          <input type="checkbox" id="market-alerts-toggle" onchange="toggleMarketAlerts(this.checked)" ${localStorage.getItem('market_alerts_enabled') === 'true' ? 'checked' : ''} style="opacity:0;width:0;height:0">
-          <span style="position:absolute;inset:0;background:${localStorage.getItem('market_alerts_enabled') === 'true' ? 'var(--accent)' : 'var(--border)'};border-radius:11px;transition:0.2s"></span>
-          <span style="position:absolute;top:2px;${localStorage.getItem('market_alerts_enabled') === 'true' ? 'left' : 'right'}:2px;width:18px;height:18px;background:white;border-radius:50%;transition:0.2s"></span>
-        </label>
-      </div>
-      <button onclick="openGlossary()" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
-        <span style="color:var(--accent)"><i data-lucide="book-open" style="width:16px;height:16px"></i></span> מילון מושגים
-      </button>
-      <button onclick="showAbout()" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
-        <span style="color:var(--accent)"><i data-lucide="info" style="width:16px;height:16px"></i></span> אודות מגמת צמיחה
-      </button>
-      ${window._isAdmin ? `<button onclick="openAdmin()" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
-        <span style="color:var(--accent)"><i data-lucide="bar-chart-3" style="width:16px;height:16px"></i></span> דף מנהלים · תנועה באפליקציה
-      </button>` : ''}
-      <button onclick="showOnboarding()" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
-        <span style="color:var(--accent)"><i data-lucide="graduation-cap" style="width:16px;height:16px"></i></span> מדריך למשתמש חדש
-      </button>
-      <button onclick="resetInitialCashOnly()" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
-        <span style="color:#f59e0b"><i data-lucide="rotate-ccw" style="width:16px;height:16px"></i></span> אפס סכום התחלתי ל-₪30,000
-        <span style="font-size:10px;color:var(--text-tertiary);font-weight:500;margin-right:auto">(שומר על המניות והרשימות)</span>
-      </button>
-      <button onclick="toggleActivityFeed()" id="settings-activity-toggle-btn" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
-        <span style="color:#a855f7"><i data-lucide="activity" style="width:16px;height:16px"></i></span>
-        <span>פיד פעילות בפרופיל</span>
-        <span id="settings-activity-toggle-state" style="font-size:11px;color:var(--text-tertiary);font-weight:600;margin-right:auto">${localStorage.getItem('activity_feed_hidden_' + currentUser) === 'true' ? 'מוסתר' : 'גלוי'}</span>
-      </button>
-      <button onclick="openTOS()" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
-        <span style="color:#0ea5e9"><i data-lucide="file-text" style="width:16px;height:16px"></i></span> תנאי שימוש ופטור מאחריות
-      </button>
-      <button onclick="showDisclaimerAgain()" style="width:100%;padding:12px 14px;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
-        <span style="color:#f59e0b"><i data-lucide="alert-triangle" style="width:16px;height:16px"></i></span> הצג שוב את ההסכמה החוקית
-      </button>
-      <button onclick="handleLogout()" style="width:100%;padding:12px 14px;border:none;background:none;color:#ef4444;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;text-align:right;display:flex;align-items:center;gap:10px">
-        <span style="color:#ef4444"><i data-lucide="log-out" style="width:16px;height:16px"></i></span> יציאה מהחשבון
-      </button>
+    <h3 class="bn-h">במספרים</h3>
+    <div class="bn-stats" style="--n:4">
+      <div><b>${favorites.length}</b><span>במעקב</span></div>
+      <div><b>${portfolio.length}</b><span>בתיק</span></div>
+      <div><b>${progress.completed}/${progress.total}</b><span>אתגרים</span></div>
+      <div><b>₪${Math.round(stats.totalPortfolioWorth || 0).toLocaleString('he-IL')}</b><span>שווי תיק</span></div>
     </div>
 
-    <div class="settings-legal-footer">
-      <b>⚠️ אפליקציה חינוכית בלבד</b> · הנתונים אינדיקטיביים ועלולים להיות לא מדויקים · אינה ייעוץ השקעות · השימוש באחריות המשתמש בלבד
+    <h3 class="bn-h">תצוגה והתראות</h3>
+    <div class="bn-rows">
+      ${sw('moon', 'מצב כהה', '', dark, 'toggleTheme()')}
+      ${row('bell', 'התראות מחיר', 'openAlertsModal()', 'התראה כשמניה מגיעה למחיר שקבעת')}
+      ${sw('bell-ring', 'פתיחת המסחר וסגירתו', 'market-alerts-toggle', marketOn, 'toggleMarketAlerts(this.checked)', 'התראה בדפדפן כשהבורסה נפתחת ונסגרת')}
     </div>
 
-    <div style="text-align:center;padding:12px;font-size:11px;color:var(--text-tertiary)">
-      מגמת צמיחה v2.5 · © 2026 Ethan Mimoun
+    <h3 class="bn-h">למידה ועזרה</h3>
+    <div class="bn-rows">
+      ${row('book-open', 'מילון מושגים', 'openGlossary()')}
+      ${row('graduation-cap', 'מדריך למשתמש חדש', 'showOnboarding()')}
+      ${row('info', 'אודות מגמת צמיחה', 'showAbout()')}
     </div>
+
+    <h3 class="bn-h">חשבון</h3>
+    <div class="bn-rows">
+      ${window._isAdmin ? row('bar-chart-3', 'דף מנהלים', 'openAdmin()', 'תנועה באפליקציה') : ''}
+      ${row('rotate-ccw', 'איפוס הסכום ההתחלתי ל-₪30,000', 'resetInitialCashOnly()', 'המניות והרשימות נשמרות')}
+      ${row('file-text', 'תנאי שימוש ופטור מאחריות', 'openTOS()')}
+      ${row('shield-check', 'ההסכמה החוקית', 'showDisclaimerAgain()', 'להציג אותה שוב')}
+      ${row('log-out', 'יציאה מהחשבון', 'handleLogout()', '', 'danger')}
+    </div>
+
+    <p class="bn-note"><b>אפליקציה חינוכית בלבד.</b> הנתונים אינדיקטיביים ועלולים להיות לא מדויקים. אין כאן ייעוץ השקעות, והשימוש באחריות המשתמש בלבד.</p>
+    <div class="bn-ver">מגמת צמיחה v2.5 · © 2026 Ethan Mimoun</div>
   `;
   // The rows use lucide icons; draw them now rather than wait for another screen to
   if (window.lucide && lucide.createIcons) { try { lucide.createIcons(); } catch (e) {} }
@@ -19075,35 +18779,29 @@ function showAbout() {
   if (!c) return;
   scrollToTop();
   c.innerHTML = `
-    <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:20px;text-align:center;margin-bottom:8px">
-      <div style="font-size:48px;margin-bottom:8px">📊</div>
-      <div style="font-size:20px;font-weight:700;color:var(--text-primary);margin-bottom:4px">מגמת צמיחה</div>
-      <div style="font-size:13px;color:var(--text-tertiary);margin-bottom:12px">The Israeli Bourse · חינוך פיננסי</div>
-      <div style="font-size:12px;color:var(--text-secondary);line-height:1.7;text-align:right;max-width:400px;margin:0 auto">
-        <b>מגמת צמיחה</b> היא אפליקציית חינוך פיננסי המיועדת לתלמידים ומשקיעים מתחילים.<br><br>
-        האפליקציה מאפשרת לעקוב אחר מניות הבורסה הישראלית (ת"א 125), לנהל תיק דמה וירטואלי, ללמוד מושגים פיננסיים, ולתרגל החלטות השקעה דרך סימולציות אינטראקטיביות.<br><br>
-        <b>הפיצ'רים:</b> מעקב מניות בזמן אמת, תיק דמה עם ₪30,000 וירטואליים, Trader Academy (משחק קריאת שוק עם 5 שלבים ומשחק יומי), מילון 26 מושגים, 15 אתגרים ומשימות, השוואת מניות, חיפוש חברים, ניהול תקציב, ועוד.
-      </div>
+    <button type="button" class="bn-link st-back" onclick="renderSettings()">חזרה להגדרות</button>
+    <section class="st-about">
+      <span class="bn-k">אודות</span>
+      <h2>מגמת צמיחה</h2>
+      <p class="st-lead">אפליקציית חינוך פיננסי לתלמידים ולמשקיעים מתחילים.</p>
+      <p>האפליקציה עוקבת אחר מניות הבורסה בתל אביב (ת"א 125), מנהלת תיק דמה וירטואלי, מלמדת מושגים פיננסיים ומאפשרת לתרגל החלטות השקעה בסימולציות.</p>
+      <p>בפנים: מעקב מניות, תיק דמה עם ₪30,000 וירטואליים, Trader Academy (משחק קריאת שוק בחמישה שלבים ומשחק יומי), מילון של 26 מושגים, 15 אתגרים, השוואת מניות, חיפוש חברים, ניהול תקציב ועוד.</p>
+    </section>
+    <h3 class="bn-h">פרטים</h3>
+    <dl class="st-dl">
+      <div><dt>פיתוח</dt><dd>איתן מימון</dd></div>
+      <div><dt>מוסד</dt><dd>אוניברסיטת רייכמן</dd></div>
+      <div><dt>טכנולוגיה</dt><dd>HTML, CSS, JS, Firebase, Chart.js</dd></div>
+      <div><dt>גרסה</dt><dd>2.5</dd></div>
+      <div><dt>יצירת קשר</dt><dd><bdi>ethan@megamat-tzmicha.co.il</bdi></dd></div>
+    </dl>
+    <h3 class="bn-h">הצהרת אחריות</h3>
+    <div class="st-legal">
+      <p>אפליקציה זו מיועדת <b>ללימוד והמחשה בלבד</b> ואינה מהווה ייעוץ השקעות, המלצה לרכישה או מכירה של ניירות ערך, או תחליף לייעוץ פיננסי מקצועי.</p>
+      <p>הנתונים עשויים להיות מושהים או משוערים. תיק הדמה וירטואלי ואינו כרוך בכסף אמיתי. <b>כל החלטת השקעה אמיתית צריכה להתבצע בליווי יועץ השקעות מורשה.</b></p>
+      <p>המפתחים אינם אחראים לכל נזק ישיר או עקיף הנובע משימוש באפליקציה.</p>
     </div>
-    <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:8px">
-      <div style="font-size:11px;font-weight:700;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px">פרטים</div>
-      <div style="font-size:13px;color:var(--text-secondary);line-height:2">
-        <i data-lucide="code-2" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-left:4px"></i> פיתוח: <b>איתן מימון</b><br>
-        <i data-lucide="graduation-cap" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-left:4px"></i> מוסד: <b>אוניברסיטת רייכמן</b><br>
-        <i data-lucide="wrench" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-left:4px"></i> טכנולוגיה: HTML, CSS, JS, Firebase, Chart.js<br>
-        <i data-lucide="smartphone" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-left:4px"></i> גרסה: 2.0<br>
-        <i data-lucide="mail" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-left:4px"></i> יצירת קשר: ethan@megamat-tzmicha.co.il
-      </div>
-    </div>
-    <div style="background:rgba(239,68,68,0.04);border:1px solid rgba(239,68,68,0.12);border-radius:4px;padding:14px;margin-bottom:8px">
-      <div style="font-size:11px;font-weight:700;color:#ef4444;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px"><i data-lucide="alert-triangle" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-left:3px;color:#ef4444"></i> הצהרת אחריות</div>
-      <div style="font-size:11px;color:var(--text-secondary);line-height:1.7">
-        אפליקציה זו מיועדת <b>ללימוד והמחשה בלבד</b> ואינה מהווה ייעוץ השקעות, המלצה לרכישה או מכירה של ניירות ערך, או תחליף לייעוץ פיננסי מקצועי.<br><br>
-        הנתונים המוצגים עשויים להיות מושהים או משוערים. תיק הדמה הוא וירטואלי ואינו כרוך בכסף אמיתי. <b>כל החלטת השקעה אמיתית צריכה להתבצע בליווי יועץ השקעות מורשה.</b><br><br>
-        המפתחים אינם אחראים לכל נזק ישיר או עקיף הנובע משימוש באפליקציה.
-      </div>
-    </div>
-    <button onclick="renderSettings()" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;background:var(--bg-elevated);color:var(--text-secondary);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">← חזרה להגדרות</button>
+    <button type="button" class="bn-btn ghost block st-back2" onclick="renderSettings()">חזרה להגדרות</button>
   `;
 }
 
@@ -19629,19 +19327,19 @@ function renderCompare() {
           <div class="cmp-slot-price">₪${slot1.price.toFixed(2)}</div>
           <div class="cmp-slot-change ${slot1.changePercent >= 0 ? 'up' : 'dn'}">${slot1.changePercent >= 0 ? '+' : ''}${slot1.changePercent.toFixed(2)}%</div>
         ` : `
-          <div class="cmp-slot-icon">📊</div>
-          <div style="font-size:12px;color:var(--text-tertiary)">בחר מניה</div>
+          <span class="cmp-slot-plus" aria-hidden="true">+</span>
+          <span class="cmp-slot-hint">בחירת מניה</span>
         `}
       </div>
-      <div class="cmp-vs">VS</div>
+      <div class="cmp-vs">מול</div>
       <div class="cmp-slot ${slot2 ? 'filled' : ''}" onclick="cmpOpenSelect(1)">
         ${slot2 ? `
           <div class="cmp-slot-name">${slot2.name}</div>
           <div class="cmp-slot-price">₪${slot2.price.toFixed(2)}</div>
           <div class="cmp-slot-change ${slot2.changePercent >= 0 ? 'up' : 'dn'}">${slot2.changePercent >= 0 ? '+' : ''}${slot2.changePercent.toFixed(2)}%</div>
         ` : `
-          <div class="cmp-slot-icon">📊</div>
-          <div style="font-size:12px;color:var(--text-tertiary)">בחר מניה</div>
+          <span class="cmp-slot-plus" aria-hidden="true">+</span>
+          <span class="cmp-slot-hint">בחירת מניה</span>
         `}
       </div>
     </div>
@@ -19650,7 +19348,7 @@ function renderCompare() {
   // Stock selector
   if (compareSelectingSlot >= 0) {
     html += `
-      <input class="cmp-search" id="cmp-search-input" placeholder="🔍 חפש מניה..." oninput="cmpFilterList()">
+      <input class="cmp-search" id="cmp-search-input" type="search" placeholder="חיפוש מניה" oninput="cmpFilterList()">
       <div class="cmp-stock-list" id="cmp-stock-list">
         ${listedCompanies().map(co => `
           <div class="cmp-stock-item" onclick="cmpSelectStock('${co.id}')">
@@ -19658,7 +19356,7 @@ function renderCompare() {
               <div class="cmp-stock-item-name">${co.name}</div>
               <div class="cmp-stock-item-id">${co.id} · ${co.sector}</div>
             </div>
-            <div style="font-weight:700;font-family:var(--font-mono);color:${co.changePercent>=0?'#10b981':'#ef4444'}">${co.changePercent>=0?'+':''}${co.changePercent.toFixed(2)}%</div>
+            <b class="${co.changePercent>=0?'up':'dn'}">${co.changePercent>=0?'+':''}${co.changePercent.toFixed(2)}%</b>
           </div>
         `).join('')}
       </div>
@@ -19667,21 +19365,36 @@ function renderCompare() {
   
   // Comparison results
   if (slot1 && slot2) {
+    const hi = (a, b) => a === b ? -1 : a > b ? 0 : 1;
     const rows = [
-      { label: 'מחיר', v1: `₪${slot1.price.toFixed(2)}`, v2: `₪${slot2.price.toFixed(2)}`, higher: slot1.price > slot2.price ? 0 : 1 },
-      { label: 'שינוי יומי', v1: `${slot1.changePercent >= 0?'+':''}${slot1.changePercent.toFixed(2)}%`, v2: `${slot2.changePercent >= 0?'+':''}${slot2.changePercent.toFixed(2)}%`, higher: slot1.changePercent > slot2.changePercent ? 0 : 1 },
-      { label: 'שווי שוק', v1: `₪${(slot1.marketCap/1e9).toFixed(1)}B`, v2: `₪${(slot2.marketCap/1e9).toFixed(1)}B`, higher: slot1.marketCap > slot2.marketCap ? 0 : 1 },
-      { label: 'נפח מסחר', v1: formatVolume(slot1.volume), v2: formatVolume(slot2.volume), higher: slot1.volume > slot2.volume ? 0 : 1 },
+      { label: 'מחיר', v1: `₪${slot1.price.toFixed(2)}`, v2: `₪${slot2.price.toFixed(2)}`, higher: -1 },
+      { label: 'שינוי יומי', v1: `${slot1.changePercent >= 0?'+':''}${slot1.changePercent.toFixed(2)}%`, v2: `${slot2.changePercent >= 0?'+':''}${slot2.changePercent.toFixed(2)}%`, higher: hi(slot1.changePercent, slot2.changePercent) },
+      { label: 'שווי שוק', v1: `₪${(slot1.marketCap/1e9).toFixed(1)}B`, v2: `₪${(slot2.marketCap/1e9).toFixed(1)}B`, higher: hi(slot1.marketCap, slot2.marketCap) },
+      { label: 'נפח מסחר', v1: formatVolume(slot1.volume), v2: formatVolume(slot2.volume), higher: hi(slot1.volume, slot2.volume) },
       { label: 'ענף', v1: slot1.sector, v2: slot2.sector, higher: -1 },
     ];
-    
+
+    // Returns over each period, from the sheet (the chart here used to draw
+    // made-up prices). The day is already in percent, the rest are fractions.
+    const PER = [['היום', c => c.changePercent, true], ['שבוע', c => c.weekChange], ['חודש', c => c.monthChange], ['3 חודשים', c => c.quarterChange], ['שנה', c => c.yearChange]];
+    const pv = (c, f, direct) => { const v = f(c); return v == null || isNaN(v) ? null : (direct ? v : v * 100); };
+    const perRows = PER.map(([l, f, d]) => [l, pv(slot1, f, d), pv(slot2, f, d)]).filter(r => r[1] != null || r[2] != null);
+    const maxAbs = Math.max(1, ...perRows.map(r => Math.max(Math.abs(r[1] || 0), Math.abs(r[2] || 0))));
+    const sym1 = slot1.id.replace('TLV:', ''), sym2 = slot2.id.replace('TLV:', '');
+    const bar = (v, sym) => `
+          <div class="cmp-bar">
+            <span class="cmp-bar-k">${escapeHtml(sym)}</span>
+            <span class="cmp-bar-t">${v == null ? '' : `<i class="${v >= 0 ? 'up' : 'dn'}" style="width:${Math.max(2, Math.abs(v) / maxAbs * 100).toFixed(1)}%"></i>`}</span>
+            <b class="${v == null ? '' : v >= 0 ? 'up' : 'dn'}">${v == null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(2) + '%'}</b>
+          </div>`;
+
     html += `
-      <div style="font-size:15px;font-weight:700;color:var(--text-primary);margin-bottom:12px;text-align:center">📊 השוואה</div>
-      <div class="cmp-results" style="background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:12px;padding:16px">
-        <div class="cmp-row" style="border-bottom:2px solid var(--border-strong)">
-          <div class="cmp-cell" style="font-size:13px;color:var(--accent)">${slot1.name}</div>
+      <h3 class="bn-h">השוואה</h3>
+      <div class="cmp-results">
+        <div class="cmp-row cmp-row-head">
+          <div class="cmp-cell">${escapeHtml(slot1.name)}</div>
           <div class="cmp-row-label"></div>
-          <div class="cmp-cell" style="font-size:13px;color:var(--accent)">${slot2.name}</div>
+          <div class="cmp-cell">${escapeHtml(slot2.name)}</div>
         </div>
         ${rows.map(r => `
           <div class="cmp-row">
@@ -19691,20 +19404,22 @@ function renderCompare() {
           </div>
         `).join('')}
       </div>
-      
-      <div class="cmp-chart-box"><canvas id="cmp-chart"></canvas></div>
+      ${perRows.length ? `
+      <h3 class="bn-h">תשואה לפי תקופה</h3>
+      <div class="cmp-per">
+        ${perRows.map(([l, a, b]) => `
+        <div class="cmp-per-row">
+          <span class="cmp-per-l">${l}</span>
+          ${bar(a, sym1)}${bar(b, sym2)}
+        </div>`).join('')}
+      </div>` : ''}
     `;
-  } else if (!compareSelectingSlot >= 0) {
-    html += `<div style="text-align:center;padding:20px;color:var(--text-tertiary);font-size:13px">בחר שתי מניות כדי להשוות</div>`;
+  } else if (compareSelectingSlot < 0) {
+    html += `<p class="bn-empty">בחרו שתי מניות כדי להשוות ביניהן</p>`;
   }
-  
+
   c.innerHTML = html;
-  
-  // Draw comparison chart
-  if (slot1 && slot2) {
-    setTimeout(() => cmpDrawChart(slot1, slot2), 100);
-  }
-  
+
   // Focus search
   if (compareSelectingSlot >= 0) {
     setTimeout(() => { const inp = document.getElementById('cmp-search-input'); if (inp) inp.focus(); }, 50);
@@ -19732,61 +19447,6 @@ function cmpFilterList() {
   });
 }
 
-let cmpChartInstance = null;
-function cmpDrawChart(s1, s2) {
-  const canvas = document.getElementById('cmp-chart');
-  if (!canvas) return;
-  if (cmpChartInstance) cmpChartInstance.destroy();
-  
-  // Generate simulated price history for both
-  const days = 30;
-  const data1 = [s1.price];
-  const data2 = [s2.price];
-  for (let i = 1; i <= days; i++) {
-    data1.unshift(data1[0] * (1 - (Math.random() - 0.48) * 0.03));
-    data2.unshift(data2[0] * (1 - (Math.random() - 0.48) * 0.03));
-  }
-  // Normalize to percentage change
-  const base1 = data1[0], base2 = data2[0];
-  const pct1 = data1.map(v => ((v - base1) / base1 * 100).toFixed(1));
-  const pct2 = data2.map(v => ((v - base2) / base2 * 100).toFixed(1));
-  
-  cmpChartInstance = new Chart(canvas.getContext('2d'), {
-    type: 'line',
-    data: {
-      labels: pct1.map((_, i) => i === 0 ? 'לפני חודש' : i === days ? 'היום' : ''),
-      datasets: [
-        { label: s1.name, data: pct1, borderColor: '#0ea5e9', fill: false, tension: 0.3, pointRadius: 0, borderWidth: 1.5 },
-        { label: s2.name, data: pct2, borderColor: '#a855f7', fill: false, tension: 0.3, pointRadius: 0, borderWidth: 1.5 },
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: true, position: 'top', labels: { font: { size: 10, family: 'Inter' }, boxWidth: 8, padding: 16, color: '#94a3b8' } },
-        tooltip: {
-          backgroundColor: 'rgba(15,23,42,0.95)',
-          borderColor: 'rgba(255,255,255,0.1)',
-          borderWidth: 1,
-          bodyFont: { size: 12, family: 'JetBrains Mono' },
-          titleFont: { size: 10, family: 'Inter' },
-          titleColor: '#94a3b8',
-          displayColors: true,
-          callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y}%` }
-        }
-      },
-      scales: {
-        y: {
-          grid: { color: 'rgba(148,163,184,0.08)', drawBorder: false },
-          border: { display: false },
-          ticks: { callback: v => v + '%', font: { size: 10, family: 'JetBrains Mono' }, color: '#94a3b8', padding: 8 }
-        },
-        x: { grid: { display: false }, border: { display: false }, ticks: { font: { size: 10 }, color: '#94a3b8' } }
-      }
-    }
-  });
-}
 
 // ===== CHALLENGES SYSTEM =====
 const CHALLENGES = [
@@ -20216,22 +19876,22 @@ function filterGlossarySearch() {
 
 function renderGlossary() {
   const body = document.getElementById('glossary-body');
-  
-  // Search + category filter tabs
+
+  // Search + category filter
+  const total = Object.keys(GLOSSARY).length;
   let html = `
-    <div style="padding:0 16px 12px">
-      <input type="text" id="glossary-search" placeholder="🔍 חפש מושג..." value="${glossarySearch}" oninput="filterGlossarySearch()" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:4px;background:var(--bg-base);color:var(--text-primary);font-size:13px;font-family:inherit;margin-bottom:8px;box-sizing:border-box">
-      <div style="display:flex;gap:4px;overflow-x:auto;padding-bottom:4px">
-        <button onclick="setGlossaryFilter('all')" style="padding:4px 10px;border:1px solid ${glossaryFilter==='all'?'var(--accent)':'var(--border)'};border-radius:4px;background:${glossaryFilter==='all'?'rgba(14,165,233,0.08)':'var(--bg-elevated)'};color:${glossaryFilter==='all'?'var(--accent)':'var(--text-tertiary)'};font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap">הכל (${Object.keys(GLOSSARY).length})</button>
+    <div class="gl-tools">
+      <input type="search" id="glossary-search" class="bn-input" placeholder="חיפוש מושג" value="${escapeAttr(glossarySearch)}" oninput="filterGlossarySearch()" aria-label="חיפוש מושג">
+      <div class="bn-chips" role="tablist">
+        <button type="button" onclick="setGlossaryFilter('all')" aria-pressed="${glossaryFilter === 'all'}">הכל <small>${total}</small></button>
         ${GLOSSARY_CATS.map(c => {
           const count = Object.values(GLOSSARY).filter(g => g.cat === c.key).length;
-          const active = glossaryFilter === c.key;
-          return `<button onclick="setGlossaryFilter('${c.key}')" style="padding:4px 10px;border:1px solid ${active?'var(--accent)':'var(--border)'};border-radius:4px;background:${active?'rgba(14,165,233,0.08)':'var(--bg-elevated)'};color:${active?'var(--accent)':'var(--text-tertiary)'};font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap">${c.icon} ${c.name} (${count})</button>`;
+          return `<button type="button" onclick="setGlossaryFilter('${c.key}')" aria-pressed="${glossaryFilter === c.key}">${c.name} <small>${count}</small></button>`;
         }).join('')}
       </div>
     </div>
   `;
-  
+
   // Filter terms
   const keys = Object.keys(GLOSSARY).filter(key => {
     const item = GLOSSARY[key];
@@ -20242,33 +19902,31 @@ function renderGlossary() {
     }
     return true;
   });
-  
+
   // Sort highlighted first
   if (highlightedGlossaryTerm) {
     keys.sort((a, b) => a === highlightedGlossaryTerm ? -1 : b === highlightedGlossaryTerm ? 1 : 0);
   }
-  
+
   if (keys.length === 0) {
-    html += '<div style="padding:20px;text-align:center;color:var(--text-tertiary);font-size:13px">לא נמצאו מושגים</div>';
+    html += '<p class="bn-empty">לא נמצאו מושגים</p>';
   }
-  
-  html += '<div style="padding:0 16px 16px">';
+
+  html += '<div class="gl-list">';
   keys.forEach(key => {
     const item = GLOSSARY[key];
     const isHighlighted = key === highlightedGlossaryTerm;
     const cat = GLOSSARY_CATS.find(c => c.key === item.cat);
     html += `
-      <div class="glossary-item ${isHighlighted ? 'highlighted' : ''}" id="glossary-item-${key}">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">
-          <div class="glossary-term">${item.term}</div>
-          <span style="font-size:9px;padding:2px 6px;border-radius:3px;background:var(--bg-base);color:var(--text-tertiary);font-weight:600;white-space:nowrap">${cat ? cat.icon + ' ' + cat.name : ''}</span>
-        </div>
-        <div class="glossary-def">${item.def}</div>
-        <div class="glossary-example">💡 ${item.example}</div>
-      </div>`;
+      <article class="glossary-item gl-item ${isHighlighted ? 'highlighted' : ''}" id="glossary-item-${key}">
+        ${cat ? `<span class="bn-k">${cat.name}</span>` : ''}
+        <h3 class="glossary-term">${item.term}</h3>
+        <p class="glossary-def">${item.def}</p>
+        ${item.example ? `<p class="glossary-example">${item.example}</p>` : ''}
+      </article>`;
   });
   html += '</div>';
-  
+
   body.innerHTML = html;
   
   // Restore focus on search
@@ -20480,12 +20138,12 @@ document.addEventListener('keydown', e => {
       type="text" 
       id="create-list-input" 
       class="create-list-input" 
-      placeholder="שם הרשימה..."
+      placeholder="שם הרשימה"
       maxlength="30"
     />
     <div class="create-list-actions">
+      <button class="create-list-submit" onclick="submitCreateList()">יצירת רשימה</button>
       <button class="create-list-cancel" onclick="closeCreateListPopup()">ביטול</button>
-      <button class="create-list-submit" onclick="submitCreateList()">צור רשימה</button>
     </div>
   </div>
 </div>
@@ -20495,7 +20153,7 @@ document.addEventListener('keydown', e => {
   <div class="manage-lists-box" onclick="event.stopPropagation()">
     <div class="manage-lists-header">
       <div class="manage-lists-title">ניהול רשימות</div>
-      <button class="modal-close" onclick="closeManageLists()">×</button>
+      <button class="modal-close" onclick="closeManageLists()" aria-label="סגירה">×</button>
     </div>
     <div class="manage-lists-body" id="manage-lists-body">
       <!-- Populated by JS -->
@@ -20606,69 +20264,44 @@ document.addEventListener('keydown', e => {
 
 <!-- Price Alerts Modal -->
 <div class="modal-overlay" id="alerts-modal-overlay" onclick="closeAlertsModal(event)">
-  <div class="modal" id="alerts-modal-box">
-    <div class="modal-header">
-      <div class="modal-header-top">
-        <div>
-          <span class="modal-badge">🔔</span>
-          <div class="modal-title">התראות מחיר</div>
-          <div class="modal-subtitle">קבל התראה כשמניה מגיעה למחיר שקבעת</div>
-        </div>
-        <button class="modal-close" onclick="closeAlertsModal()">×</button>
+  <div class="modal al-box" id="alerts-modal-box" role="dialog" aria-modal="true" aria-labelledby="al-title">
+    <div class="al-head">
+      <div>
+        <h2 id="al-title">התראות מחיר</h2>
+        <p>התראה כשמניה מגיעה למחיר שקבעת</p>
       </div>
+      <button type="button" class="bn-x" onclick="closeAlertsModal()" aria-label="סגירה">✕</button>
     </div>
-    <div class="modal-body">
-      
+    <div class="al-body">
+
       <!-- Alerts List -->
-      <div class="alerts-list" id="alerts-list">
+      <div class="al-list" id="alerts-list">
         <!-- Populated by JS -->
       </div>
-      
+
       <!-- Add Alert Form -->
-      <div class="alert-form">
-        <h3 style="font-size:15px;margin-bottom:14px;color:var(--text-primary);font-weight:700">הוסף התראה חדשה</h3>
-        
-        <div class="alert-form-row">
-          <label class="alert-form-label">מניה</label>
-          <select class="alert-form-select" id="alert-stock-select">
-            <option value="">בחר מניה</option>
-          </select>
+      <h3 class="bn-h">התראה חדשה</h3>
+      <label class="bn-field"><span>מניה</span>
+        <span class="bn-select"><select class="bn-input" id="alert-stock-select" onchange="alertShowNow()">
+          <option value="">בחירת מניה</option>
+        </select></span>
+      </label>
+      <div class="bn-field"><span>כשהמחיר</span>
+        <div class="bn-seg" role="radiogroup" aria-label="כיוון ההתראה">
+          <label><input type="radio" name="alert-type" value="above" checked>עולה מעל</label>
+          <label><input type="radio" name="alert-type" value="below">יורד מתחת</label>
         </div>
-        
-        <div class="alert-form-row">
-          <label class="alert-form-label">התראה כאשר המחיר</label>
-          <div class="alert-form-radios">
-            <label class="alert-form-radio">
-              <input type="radio" name="alert-type" value="above" checked>
-              <span>גבוה מ-</span>
-            </label>
-            <label class="alert-form-radio">
-              <input type="radio" name="alert-type" value="below">
-              <span>נמוך מ-</span>
-            </label>
-          </div>
-        </div>
-        
-        <div class="alert-form-row">
-          <label class="alert-form-label">מחיר יעד (₪)</label>
-          <input type="number" class="alert-form-input" id="alert-price-input" placeholder="0.00" step="0.01" min="0">
-        </div>
-        
-        <div class="alert-form-row">
-          <label class="alert-form-checkbox">
-            <input type="checkbox" id="alert-notify-checkbox" checked>
-            <span>שלח התראת דפדפן</span>
-          </label>
-        </div>
-        
-        <div class="alert-form-actions">
-          <button class="alert-form-btn alert-form-btn-primary" onclick="saveAlert()">
-            💾 שמור התראה
-          </button>
-        </div>
-        
       </div>
-      
+      <label class="bn-field"><span>מחיר יעד (₪)</span>
+        <input type="number" class="bn-input" id="alert-price-input" placeholder="0.00" step="0.01" min="0" inputmode="decimal">
+        <small id="alert-now"></small>
+      </label>
+      <label class="bn-check">
+        <input type="checkbox" id="alert-notify-checkbox" checked>
+        <span>גם התראה בדפדפן</span>
+      </label>
+      <button type="button" class="bn-btn block al-save" onclick="saveAlert()">שמירת ההתראה</button>
+
     </div>
   </div>
 </div>
@@ -20677,8 +20310,8 @@ document.addEventListener('keydown', e => {
 <div class="glossary-overlay" id="glossary-overlay" onclick="if(event.target===this)closeGlossary()">
   <div class="glossary-box">
     <div class="glossary-header">
-      <div class="glossary-title">📖 מילון מושגים</div>
-      <button class="glossary-close" onclick="closeGlossary()">×</button>
+      <div class="glossary-title">מילון מושגים</div>
+      <button class="glossary-close" onclick="closeGlossary()" aria-label="סגירה">×</button>
     </div>
     <div class="glossary-body" id="glossary-body"></div>
   </div>
@@ -22470,23 +22103,23 @@ async function admCopy(text) {
       <div id="compose-trade-container" style="display:none">
         <div class="compose-trade-card">
           <button class="compose-trade-remove" onclick="removeComposeTrade()">✕</button>
-          <div class="compose-trade-label">📊 עסקה מצורפת</div>
+          <div class="compose-trade-label">עסקה מצורפת</div>
           <div class="compose-trade-content" id="compose-trade-content"></div>
         </div>
       </div>
 
       <!-- Stock picker chip -->
       <button class="compose-stock-picker" id="compose-stock-picker" onclick="openStockPicker()">
-        <span style="font-size:15px">📊</span>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
         <span id="compose-stock-label">קשר למניה (אופציונלי)</span>
       </button>
 
       <!-- Sentiment chips -->
       <div class="compose-sentiments">
-        <button class="compose-sentiment" data-sentiment="bullish" onclick="toggleSentiment('bullish')">🚀 שורי</button>
-        <button class="compose-sentiment" data-sentiment="bearish" onclick="toggleSentiment('bearish')">📉 דובי</button>
-        <button class="compose-sentiment" data-sentiment="question" onclick="toggleSentiment('question')">❓ שאלה</button>
-        <button class="compose-sentiment" data-sentiment="news" onclick="toggleSentiment('news')">📰 חדשות</button>
+        <button class="compose-sentiment" data-sentiment="bullish" onclick="toggleSentiment('bullish')">שורי</button>
+        <button class="compose-sentiment" data-sentiment="bearish" onclick="toggleSentiment('bearish')">דובי</button>
+        <button class="compose-sentiment" data-sentiment="question" onclick="toggleSentiment('question')">שאלה</button>
+        <button class="compose-sentiment" data-sentiment="news" onclick="toggleSentiment('news')">חדשות</button>
       </div>
     </div>
     <div class="compose-toolbar">
@@ -22852,7 +22485,7 @@ function renderPostV2(post) {
       news: { emoji: '📰', label: 'חדשות' }
     };
     const s = sMap[post.sentiment];
-    if (s) sentimentHTML = `<span class="feed-post-v2-sentiment ${post.sentiment}">${s.emoji} ${s.label}</span>`;
+    if (s) sentimentHTML = `<span class="feed-post-v2-sentiment ${post.sentiment}">${s.label}</span>`;
   }
 
   // Stock tag
@@ -22876,16 +22509,18 @@ function renderPostV2(post) {
   if (post.trade) {
     const t = post.trade;
     const tStockShort = (t.stockId || '').replace('TLV:', '');
-    const actionLabel = t.action === 'buy' ? '🛒 קנה' : '💰 מכר';
-    const totalValue = (t.shares || 0) * (t.price || 0);
+    const isBuy = (t.action || t.type) === 'buy';
+    const tShares = Number(t.shares != null ? t.shares : t.quantity) || 0;
+    const tPrice = Number(t.price) || 0;
+    const totalValue = tShares * tPrice;
     tradeHTML = `
       <div class="feed-post-v2-trade" onclick="openModal('${escapeAttr(t.stockId)}')">
         <div class="feed-post-v2-trade-icon">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
         </div>
         <div class="feed-post-v2-trade-info">
-          <div class="feed-post-v2-trade-action">${actionLabel} · ${escapeHtml(tStockShort)}</div>
-          <div class="feed-post-v2-trade-detail">${t.shares} מניות @ ₪${(t.price || 0).toFixed(2)} · ₪${totalValue.toLocaleString('he-IL', {maximumFractionDigits:0})}</div>
+          <div class="feed-post-v2-trade-action"><span class="${isBuy ? 'up' : 'dn'}">${isBuy ? 'קנייה' : 'מכירה'}</span> · ${escapeHtml(tStockShort)}</div>
+          <div class="feed-post-v2-trade-detail">${tShares ? `${tShares.toLocaleString('he-IL')} מניות · ` : ''}₪${tPrice.toFixed(2)} למניה${tShares ? ` · ₪${Math.round(totalValue).toLocaleString('he-IL')}` : ''}</div>
         </div>
       </div>
     `;
@@ -23783,7 +23418,6 @@ async function renderDiscoverPage() {
 
     <div class="discover-section">
       <div class="discover-title">
-        <span class="discover-title-icon">🔥</span>
         מניות שמדברות עליהן
       </div>
       <div id="discover-trending-stocks">
@@ -23797,21 +23431,19 @@ async function renderDiscoverPage() {
 
     <div class="discover-section">
       <div class="discover-title">
-        <span class="discover-title-icon">👑</span>
         משקיעים מובילים
       </div>
       <div id="discover-top-investors">
-        <div style="text-align:center;padding:20px;color:var(--text-tertiary);font-size:12px">⏳ טוען...</div>
+        <p class="bn-empty">טוען…</p>
       </div>
     </div>
 
     <div class="discover-section">
       <div class="discover-title">
-        <span class="discover-title-icon">✨</span>
         מומלצים בשבילך
       </div>
       <div id="discover-suggested">
-        <div style="text-align:center;padding:20px;color:var(--text-tertiary);font-size:12px">⏳ טוען...</div>
+        <p class="bn-empty">טוען…</p>
       </div>
     </div>
   `;
@@ -24144,7 +23776,7 @@ async function saveCalculation(invest, buyPrice, sellPrice, netProfit, returnPct
   const btnOrigHTML = btn ? btn.innerHTML : null;
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<span style="font-size:16px">⏳</span><span>שומר...</span>';
+    btn.textContent = 'שומר…';
     btn.style.opacity = '0.7';
   }
   try {
@@ -24164,12 +23796,12 @@ async function saveCalculation(invest, buyPrice, sellPrice, netProfit, returnPct
 
     // Success state on button
     if (btn) {
-      btn.innerHTML = '<span style="font-size:16px">✓</span><span>נשמר!</span>';
-      btn.style.background = 'linear-gradient(135deg, #10b981, #059669)';
+      btn.textContent = '✓ נשמר';
+      btn.classList.add('ok');
       setTimeout(() => {
         if (btn && btnOrigHTML) {
           btn.innerHTML = btnOrigHTML;
-          btn.style.background = 'linear-gradient(135deg, #0ea5e9, #6366f1)';
+          btn.classList.remove('ok');
           btn.style.opacity = '1';
           btn.disabled = false;
         }
@@ -24201,11 +23833,8 @@ async function loadSavedCalculationsForProfile() {
   const target = document.getElementById('profile-saved-calcs-section');
   if (!target || !currentUser || !db) return;
 
-  target.innerHTML = `
-    <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:12px">
-      <div style="font-size:11px;color:var(--text-tertiary);text-align:center">טוען חישובים שמורים...</div>
-    </div>
-  `;
+  const head = n => `<h3 class="bn-h">חישובים שמורים${n ? ` <small>${n}</small>` : ''}</h3>`;
+  target.innerHTML = head('') + `<p class="bn-empty">טוען חישובים שמורים…</p>`;
 
   try {
     const snapshot = await db.collection('users').doc(currentUser).collection('saved_calculations')
@@ -24214,89 +23843,36 @@ async function loadSavedCalculationsForProfile() {
       .get();
 
     if (snapshot.empty) {
-      target.innerHTML = `
-        <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px">
-          <div style="padding:12px 14px;font-size:11px;font-weight:800;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.08em;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,rgba(14,165,233,0.04),transparent)">
-            <div style="display:flex;align-items:center;gap:8px">
-              <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;background:linear-gradient(135deg,#0ea5e9,#6366f1);font-size:13px">💾</span>
-              <span>חישובים שמורים</span>
-            </div>
-          </div>
-          <div style="padding:32px 20px;text-align:center">
-            <div style="width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,rgba(14,165,233,0.12),rgba(99,102,241,0.08));display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:28px">🧮</div>
-            <div style="font-size:14px;font-weight:700;color:var(--text-primary);margin-bottom:4px">אין חישובים שמורים</div>
-            <div style="font-size:11px;color:var(--text-tertiary);margin-bottom:16px;line-height:1.5">חשב תרחיש במחשבון השקעה<br>ושמור אותו כדי לעקוב אחר הרעיונות שלך</div>
-            <button onclick="goToCalculator()" style="padding:10px 20px;border:none;border-radius:8px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:white;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:0 4px 12px rgba(14,165,233,0.3);transition:transform 0.15s"
-                    onmouseover="this.style.transform='translateY(-1px)'"
-                    onmouseout="this.style.transform='translateY(0)'">
-              לפתיחת המחשבון ›
-            </button>
-          </div>
-        </div>
-      `;
+      target.innerHTML = head('') + `<p class="bn-empty"><b>אין חישובים שמורים</b>חשבו תרחיש במחשבון ושמרו אותו כדי לחזור אליו.</p>`;
       return;
     }
 
     const items = snapshot.docs.map(doc => {
       const c = doc.data();
-      const id = doc.id;
+      const id = escapeAttr(doc.id);
       const isProfit = (c.netProfit || 0) >= 0;
-      const sign = isProfit ? '+' : '';
-      const color = isProfit ? '#10b981' : '#ef4444';
-      const bg = isProfit ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)';
+      const sign = isProfit ? '+' : '-';
       const dateStr = c.createdAt && c.createdAt.toDate ?
         c.createdAt.toDate().toLocaleDateString('he-IL', { day: 'numeric', month: 'short' }) : '';
-
       return `
-        <div style="padding:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;transition:background 0.15s"
-             onmouseover="this.style.background='var(--bg-base)'"
-             onmouseout="this.style.background='transparent'">
-          <div style="width:42px;height:42px;border-radius:12px;background:${bg};border:1px solid ${color}33;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">
-            ${isProfit ? '📈' : '📉'}
+        <div class="sc-row">
+          <div class="sc-main">
+            <b>${c.stockName ? escapeHtml(c.stockName) : 'חישוב כללי'}</b>
+            <span>₪${(c.invest || 0).toLocaleString('he-IL')} · ₪${(c.buyPrice || 0).toFixed(2)} ← ₪${(c.sellPrice || 0).toFixed(2)}${dateStr ? ' · ' + dateStr : ''}</span>
+            <span class="sc-acts">
+              <button type="button" class="bn-link" onclick="shareCalculationToFeed('${id}')">שיתוף בקהילה</button>
+              <button type="button" class="bn-link sc-del" onclick="deleteSavedCalculation('${id}')">מחיקה</button>
+            </span>
           </div>
-          <div style="flex:1;min-width:0">
-            <div style="font-size:13px;font-weight:700;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2">
-              ${c.stockName ? escapeHtml(c.stockName) : 'חישוב כללי'}
-            </div>
-            <div style="font-size:10px;color:var(--text-tertiary);margin-top:3px;font-family:var(--font-mono, monospace)">
-              ₪${(c.invest || 0).toLocaleString('he-IL')} · ₪${(c.buyPrice || 0).toFixed(2)} → ₪${(c.sellPrice || 0).toFixed(2)}${dateStr ? ' · ' + dateStr : ''}
-            </div>
-          </div>
-          <div style="text-align:left;flex-shrink:0;padding-${(document.body.dir === 'rtl' || document.documentElement.dir === 'rtl') ? 'left' : 'right'}:6px">
-            <div style="font-size:14px;font-weight:800;color:${color};font-family:var(--font-mono, monospace);line-height:1">
-              ${sign}₪${Math.abs(c.netProfit || 0).toLocaleString('he-IL', {maximumFractionDigits:0})}
-            </div>
-            <div style="font-size:11px;color:${color};font-weight:700;margin-top:2px;font-family:var(--font-mono, monospace)">
-              ${sign}${(c.returnPct || 0).toFixed(2)}%
-            </div>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0">
-            <button onclick="shareCalculationToFeed('${id}')" title="שתף לקהילה" style="width:30px;height:30px;border:none;border-radius:8px;background:rgba(14,165,233,0.12);color:#0ea5e9;cursor:pointer;font-size:13px;transition:all 0.15s"
-                    onmouseover="this.style.background='rgba(14,165,233,0.22)'"
-                    onmouseout="this.style.background='rgba(14,165,233,0.12)'">📢</button>
-            <button onclick="deleteSavedCalculation('${id}')" title="מחק" style="width:30px;height:30px;border:none;border-radius:8px;background:rgba(239,68,68,0.1);color:#ef4444;cursor:pointer;font-size:13px;transition:all 0.15s"
-                    onmouseover="this.style.background='rgba(239,68,68,0.2)'"
-                    onmouseout="this.style.background='rgba(239,68,68,0.1)'">🗑</button>
+          <div class="sc-res ${isProfit ? 'up' : 'dn'}">
+            <b>${sign}₪${Math.abs(c.netProfit || 0).toLocaleString('he-IL', { maximumFractionDigits: 0 })}</b>
+            <span>${(c.returnPct || 0) >= 0 ? '+' : ''}${(c.returnPct || 0).toFixed(2)}%</span>
           </div>
         </div>
       `;
     }).join('');
 
-    target.innerHTML = `
-      <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px">
-        <div style="padding:12px 14px;font-size:11px;font-weight:800;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.08em;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,rgba(14,165,233,0.04),transparent)">
-          <div style="display:flex;align-items:center;gap:8px">
-            <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;background:linear-gradient(135deg,#0ea5e9,#6366f1);font-size:13px">💾</span>
-            <span>חישובים שמורים</span>
-            <span style="background:var(--bg-base);padding:2px 8px;border-radius:10px;font-size:10px;color:var(--text-tertiary);font-weight:700">${snapshot.size}</span>
-          </div>
-          <button onclick="goToCalculator()" style="background:none;border:none;color:#0ea5e9;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:6px;transition:background 0.15s"
-                  onmouseover="this.style.background='rgba(14,165,233,0.08)'"
-                  onmouseout="this.style.background='transparent'">+ חדש</button>
-        </div>
-        ${items}
-      </div>
-    `;
+    target.innerHTML = head(snapshot.size) + `<div class="sc-list">${items}</div>`;
   } catch (err) {
     console.error('loadSavedCalculationsForProfile error:', err);
     target.innerHTML = '';
@@ -24478,9 +24054,7 @@ async function loadMyPostsForProfile() {
   const target = document.getElementById('profile-my-posts-list');
   if (!target || !currentUser || !db) return;
 
-  target.innerHTML = `
-    <div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:11px">טוען פוסטים...</div>
-  `;
+  target.innerHTML = `<p class="bn-empty">טוען פוסטים…</p>`;
 
   try {
     const snapshot = await db.collection('stock_posts')
@@ -24501,76 +24075,23 @@ async function loadMyPostsForProfile() {
 
     if (posts.length === 0) {
       target.innerHTML = `
-        <div style="padding:32px 20px;text-align:center">
-          <div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,rgba(14,165,233,0.12),rgba(99,102,241,0.08));display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:24px">📝</div>
-          <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:4px">עדיין לא פרסמת</div>
-          <div style="font-size:11px;color:var(--text-tertiary);margin-bottom:14px">שתף את דעתך על מניות או צרף עסקה מהתיק שלך</div>
-          <button onclick="if(typeof openCompose==='function') openCompose(); else goToCommunity();" style="padding:9px 18px;border:none;border-radius:8px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:white;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:0 4px 12px rgba(14,165,233,0.3)">
-            פוסט חדש +
-          </button>
+        <div class="bn-empty">
+          <b>עדיין לא פרסמת</b>
+          שתפו דעה על מניה או צרפו עסקה מהתיק.
+          <button type="button" class="bn-btn" onclick="if(typeof openCompose==='function') openCompose(); else goToCommunity();">פוסט חדש</button>
         </div>
       `;
       return;
     }
 
-    // Show top 5 posts in a compact list
-    const topPosts = posts.slice(0, 5);
-    const itemsHTML = topPosts.map(post => {
-      const ts = post.createdAt;
-      const timeStr = (typeof formatPostTime === 'function') ? formatPostTime(ts) : '';
-      const content = (post.content || '').slice(0, 120);
-      const hasMore = (post.content || '').length > 120;
-
-      // Sentiment chip
-      const sentMap = {
-        bullish: { e: '📈', t: 'שורי', c: '#10b981', bg: 'rgba(16,185,129,0.12)' },
-        bearish: { e: '📉', t: 'דובי', c: '#ef4444', bg: 'rgba(239,68,68,0.12)' },
-        question: { e: '❓', t: 'שאלה', c: '#f59e0b', bg: 'rgba(245,158,11,0.12)' },
-        news: { e: '📰', t: 'חדשות', c: '#0ea5e9', bg: 'rgba(14,165,233,0.12)' }
-      };
-      const sentChip = post.sentiment && sentMap[post.sentiment]
-        ? `<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 8px;background:${sentMap[post.sentiment].bg};color:${sentMap[post.sentiment].c};border-radius:6px;font-size:10px;font-weight:700">${sentMap[post.sentiment].e} ${sentMap[post.sentiment].t}</span>`
-        : '';
-
-      // Stock tag
-      const stockTag = post.stockId
-        ? `<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 8px;background:rgba(99,102,241,0.12);color:#6366f1;border-radius:6px;font-size:10px;font-weight:700">$${post.stockName || post.stockId}</span>`
-        : '';
-
-      // Trade indicator
-      const tradeIndicator = post.trade
-        ? `<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 8px;background:rgba(16,185,129,0.12);color:#10b981;border-radius:6px;font-size:10px;font-weight:700">📊 עסקה</span>`
-        : '';
-
-      return `
-        <div onclick="openMyPostFromProfile('${post.id}')" style="padding:12px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background 0.15s"
-             onmouseover="this.style.background='var(--bg-base)'"
-             onmouseout="this.style.background='transparent'">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;align-items:center">
-            ${sentChip}${stockTag}${tradeIndicator}
-            <span style="margin-${(document.body.dir === 'rtl' || document.documentElement.dir === 'rtl') ? 'right' : 'left'}:auto;font-size:10px;color:var(--text-tertiary);font-family:var(--font-mono, monospace)">${timeStr}</span>
-          </div>
-          <div style="font-size:13px;color:var(--text-primary);line-height:1.45;margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">
-            ${escapeHtml(content)}${hasMore ? '...' : ''}
-          </div>
-          <div style="display:flex;gap:14px;font-size:10px;color:var(--text-tertiary);font-weight:700">
-            <span style="display:inline-flex;align-items:center;gap:4px">
-              <i data-lucide="heart" style="width:12px;height:12px"></i>
-              ${post.likeCount || 0}
-            </span>
-            <span style="display:inline-flex;align-items:center;gap:4px">
-              <i data-lucide="message-circle" style="width:12px;height:12px"></i>
-              ${post.commentCount || 0}
-            </span>
-          </div>
-        </div>
-      `;
+    // The latest five, then a link to the rest
+    const itemsHTML = posts.slice(0, 5).map(post => {
+      const timeStr = (typeof formatPostTime === 'function') ? formatPostTime(post.createdAt) : '';
+      return bnPostRow(post, `openMyPostFromProfile('${escapeAttr(post.id)}')`, timeStr);
     }).join('');
 
     const moreLink = posts.length > 5
-      ? `<div onclick="goToCommunity();setTimeout(()=>{if(typeof setCommunityTab==='function') setCommunityTab('following');},100)" style="padding:12px;text-align:center;font-size:11px;color:#0ea5e9;font-weight:700;cursor:pointer;background:linear-gradient(135deg,rgba(14,165,233,0.04),transparent);border-top:1px solid var(--border)">
-          ראה את כל ${posts.length} הפוסטים בקהילה ›
-        </div>`
+      ? `<button type="button" class="bn-link bn-more" onclick="goToCommunity();setTimeout(()=>{if(typeof setCommunityTab==='function') setCommunityTab('following');},100)">כל ${posts.length} הפוסטים בקהילה</button>`
       : '';
 
     target.innerHTML = itemsHTML + moreLink;
@@ -24581,9 +24102,7 @@ async function loadMyPostsForProfile() {
     }
   } catch (err) {
     console.error('loadMyPostsForProfile error:', err);
-    target.innerHTML = `
-      <div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:11px">לא ניתן לטעון פוסטים</div>
-    `;
+    target.innerHTML = `<p class="bn-empty">לא ניתן לטעון פוסטים</p>`;
   }
 }
 
@@ -29056,15 +28575,10 @@ body[data-page="market"] .holdings-summary, body[data-page="market"] #watchlist-
    Secondary screens (layout המסלול, step 6)
    ============================================================ */
 /* Profile hero: from a dark card to the page itself */
-#profile-content > div:first-child,
 [style*="linear-gradient(160deg,var(--b-hero-1) 0%,var(--b-hero-2) 100%);border-radius:24px"] {
   background: transparent !important; color: var(--ba-ink) !important; box-shadow: none !important;
   border-radius: 0 !important; border-bottom: 1px solid var(--ba-rule) !important; padding-inline: 2px !important;
 }
-#profile-content > div:first-child [style*="color:white"], #profile-content > div:first-child [style*="color: white"] { color: var(--ba-ink) !important; }
-#profile-content > div:first-child [style*="font-size:22px;font-weight:800"] { font-family: var(--ba-serif); font-size: 28px !important; }
-#profile-content > div:first-child button { background: transparent !important; border: 1px solid var(--ba-rule) !important; color: var(--ba-ink) !important; }
-#profile-content > div:first-child [style*="width:72px;height:72px"] { background: transparent !important; border: 1.5px solid var(--ba-ink) !important; box-shadow: none !important; border-radius: 50% !important; }
 
 /* Calculator header */
 .calc-hero { background: transparent !important; color: var(--ba-ink) !important; border-radius: 0 !important; box-shadow: none !important;
@@ -29587,6 +29101,418 @@ html.lm-open .toast-container { z-index: 100002; } /* "copied" and other toasts 
   .lm-ticker-track { animation: none !important; }
   .lm-stage .lm-ring .fg { animation-duration: 8s !important; } /* the countdown is information, keep it */
 }
+/* ============================================================
+   Design sweep: the screens still in the old style (settings,
+   profiles, popups, tools) set in the note's paper and ink.
+   Shared pieces first, then each screen.
+   ============================================================ */
+.bn-k { display: block; font-size: 12px; color: var(--ba-ink-2); letter-spacing: .02em; }
+.bn-h { margin: 24px 0 6px; font-family: var(--ba-serif); font-size: 19px; font-weight: 700; line-height: 1.25; color: var(--ba-ink); }
+.bn-h small { margin-inline-start: 6px; font-family: var(--ba-sans); font-size: 13px; font-weight: 400; color: var(--ba-ink-2); }
+.bn-hrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.bn-hrow .bn-h { flex: 1; min-width: 0; }
+.bn-av { --av: 64px; display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--av); height: var(--av); box-sizing: border-box;
+  border: 1.5px solid var(--ba-ink); border-radius: 50%; background: transparent; color: var(--ba-ink); overflow: hidden;
+  font-family: var(--ba-serif); font-size: calc(var(--av) * .44); font-weight: 700; line-height: 1; }
+.bn-av.emo { font-family: inherit; font-size: calc(var(--av) * .5); font-weight: 400; }
+.bn-av img { width: 100%; height: 100%; object-fit: cover; }
+.bn-av-btn { flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.bn-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 18px; box-sizing: border-box;
+  border: 1px solid var(--ba-ink); border-radius: 6px; background: var(--ba-ink); color: var(--ba-paper); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.bn-btn.ghost { background: none; color: var(--ba-ink); border-color: var(--ba-rule); }
+.bn-btn.block { display: flex; width: 100%; }
+.bn-btn:disabled { opacity: .5; cursor: default; }
+.bn-link { padding: 6px 0; border: 0; background: none; color: var(--ba-ink); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.bn-links { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 6px; }
+.bn-stats { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--ba-rule); border-bottom: 1px solid var(--ba-rule); }
+.bn-stats > * { min-width: 0; padding: 12px 0; border: 0; background: none; font: inherit; color: inherit; text-align: right; }
+.bn-stats > * + * { border-inline-start: 1px solid var(--ba-rule); padding-inline-start: 12px; }
+.bn-stats b { display: block; font-family: var(--ba-serif); font-size: clamp(17px, 5.2vw, 22px); font-weight: 700; line-height: 1.2; color: var(--ba-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.bn-stats span { display: block; margin-top: 2px; font-size: 12px; color: var(--ba-ink-2); }
+.bn-stats .up { color: var(--ba-up); } .bn-stats .dn { color: var(--ba-down); }
+button.bn-stat { cursor: pointer; }
+.bn-rows { border-top: 1px solid var(--ba-rule); }
+.bn-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 10px 0; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--ba-rule);
+  background: none; color: var(--ba-ink); font: inherit; font-size: 15px; text-align: right; cursor: pointer; }
+.bn-row > svg { flex: none; width: 18px; height: 18px; color: var(--ba-ink-2); }
+.bn-row > svg.bn-chev { width: 16px; height: 16px; }
+.bn-t { flex: 1; min-width: 0; }
+.bn-t small { display: block; margin-top: 1px; font-size: 12px; color: var(--ba-ink-2); }
+.bn-row.danger, .bn-row.danger > svg { color: var(--ba-down); font-weight: 600; }
+.bn-row:active { background: var(--accent-soft); }
+.bn-switch { position: relative; flex: none; width: 46px; height: 28px; }
+.bn-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.bn-switch i { position: absolute; inset: 0; border-radius: 14px; background: var(--border-strong, var(--ba-rule)); transition: background .2s; pointer-events: none; }
+.bn-switch i::after { content: ''; position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .2s; }
+.bn-switch input:checked + i { background: var(--ba-up); }
+.bn-switch input:checked + i::after { transform: translateX(-18px); }
+.bn-field { display: block; margin: 0 0 12px; }
+.bn-field > span { display: block; margin-bottom: 4px; font-size: 13px; color: var(--ba-ink-2); }
+.bn-field > small { display: block; margin-top: 4px; font-size: 12px; color: var(--ba-ink-2); }
+.bn-input { display: block; width: 100%; min-height: 46px; padding: 8px 12px; box-sizing: border-box; border: 1px solid var(--ba-rule); border-radius: 6px;
+  background: transparent; color: var(--ba-ink); font: inherit; font-size: 16px; }
+.bn-input:focus { outline: none; border-color: var(--ba-ink); }
+.bn-input::placeholder { color: var(--ba-ink-2); opacity: .8; }
+.bn-seg { display: flex; gap: 4px; padding: 3px; margin: 0; border-radius: 6px; background: var(--accent-soft); }
+.bn-seg button, .bn-seg label { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 4px 6px; border: 0; border-radius: 4px;
+  background: none; color: var(--ba-ink-2); font: inherit; font-size: 14px; cursor: pointer; position: relative; }
+.bn-seg input { position: absolute; opacity: 0; pointer-events: none; }
+.bn-seg button[aria-pressed="true"], .bn-seg label:has(input:checked) { background: var(--ba-paper); color: var(--ba-ink); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 34, 48, .12); }
+.bn-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--ba-ink); cursor: pointer; }
+.bn-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--ba-ink); flex: none; }
+.bn-note { margin: 24px 0 0; padding-top: 12px; border-top: 1px solid var(--ba-rule); font-size: 12px; line-height: 1.6; color: var(--ba-ink-2); }
+.bn-note b { color: var(--ba-ink); font-weight: 600; }
+.bn-ver { padding: 8px 0 28px; font-size: 12px; color: var(--ba-ink-2); }
+.bn-empty { margin: 0; padding: 28px 8px; text-align: center; font-size: 14px; line-height: 1.6; color: var(--ba-ink-2); }
+.bn-empty b { display: block; margin-bottom: 2px; font-family: var(--ba-serif); font-size: 18px; color: var(--ba-ink); }
+.bn-empty .bn-btn { margin-top: 14px; }
+.bn-posts { display: flex; flex-direction: column; }
+.bn-post { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid var(--ba-rule); background: none;
+  color: var(--ba-ink); font: inherit; text-align: right; cursor: pointer; }
+.bn-post:active { background: var(--accent-soft); }
+.bn-post-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--ba-ink-2); }
+.bn-post-top b { font-size: 12px; font-weight: 700; letter-spacing: .1em; color: var(--ba-down); }
+.bn-post-top em { font-style: normal; font-weight: 600; color: var(--ba-ink); }
+.bn-post-top em.up { color: var(--ba-up); } .bn-post-top em.dn { color: var(--ba-down); }
+.bn-post-top time { margin-inline-start: auto; }
+.bn-post-txt { font-size: 15px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.bn-post-meta { display: flex; gap: 14px; font-size: 12px; color: var(--ba-ink-2); }
+.bn-post-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.bn-post-meta svg { width: 13px; height: 13px; }
+.bn-more { display: block; margin: 8px auto 0; }
+.bn-row:focus-visible, .bn-btn:focus-visible, .bn-link:focus-visible, .bn-av-btn:focus-visible, .bn-post:focus-visible, button.bn-stat:focus-visible,
+.bn-switch input:focus-visible + i, .bn-seg button:focus-visible, .bn-seg label:has(input:focus-visible) { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+
+/* ---- Settings ---- */
+.st-id { display: flex; align-items: center; gap: 16px; padding: 18px 0 16px; border-bottom: 1px solid var(--ba-rule); }
+.st-id-txt { flex: 1; min-width: 0; }
+.st-id h2, .pf-id h2, .up2-id h2 { margin: 0; font-family: var(--ba-serif); font-size: 26px; font-weight: 700; line-height: 1.15; color: var(--ba-ink); overflow-wrap: anywhere; }
+.st-bio, .pf-bio { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--ba-ink-2); }
+.st-pick { padding: 14px 0 4px; border-bottom: 1px solid var(--ba-rule); }
+.st-emojis { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 8px 0 14px; }
+.st-emojis button { aspect-ratio: 1; padding: 0; border: 1px solid var(--ba-rule); border-radius: 6px; background: none; font-size: 22px; line-height: 1; cursor: pointer; }
+.st-emojis button[aria-pressed="true"] { border: 1.5px solid var(--ba-ink); }
+.st-upload { position: relative; width: 100%; margin-bottom: 14px; }
+.st-upload input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.st-upload svg { width: 18px; height: 18px; }
+.st-upload small { font-size: 12px; font-weight: 400; color: var(--ba-ink-2); }
+.st-upload:focus-within { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+.st-edit { padding-bottom: 4px; border-bottom: 1px solid var(--ba-rule); }
+.st-acts { display: flex; gap: 10px; margin: 4px 0 14px; }
+.st-acts .bn-btn { flex: 1; }
+.st-ip { padding: 16px 0; border-bottom: 1px solid var(--ba-rule); }
+.st-ip h3 { margin: 2px 0 4px; font-family: var(--ba-serif); font-size: 21px; color: var(--ba-ink); }
+.st-ip p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ba-ink-2); }
+.st-ip .bn-btn { margin-top: 12px; }
+.st-back { margin: 12px 0 4px; }
+.st-about { padding: 8px 0 16px; border-bottom: 1px solid var(--ba-rule); }
+.st-about h2 { margin: 2px 0 8px; font-family: var(--ba-serif); font-size: 30px; color: var(--ba-ink); }
+.st-about p { margin: 0 0 10px; font-size: 15px; line-height: 1.65; color: var(--ba-ink-2); }
+.st-about .st-lead { font-size: 17px; color: var(--ba-ink); }
+.st-dl { margin: 0; border-top: 1px solid var(--ba-rule); }
+.st-dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--ba-rule); font-size: 14px; }
+.st-dl dt { color: var(--ba-ink-2); }
+.st-dl dd { margin: 0; color: var(--ba-ink); text-align: left; overflow-wrap: anywhere; }
+.st-legal { padding: 2px 14px; border-inline-start: 3px solid var(--ba-down); }
+.st-legal p { margin: 8px 0; font-size: 13px; line-height: 1.65; color: var(--ba-ink-2); }
+.st-legal b { color: var(--ba-ink); }
+.st-back2 { margin: 20px 0 28px; }
+
+/* ---- My profile ---- */
+.pf-id { display: flex; align-items: center; gap: 16px; padding: 18px 0 16px; }
+.pf-id-txt { flex: 1; min-width: 0; }
+.pf-id h2 { font-size: 28px; }
+.pf-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 6px 0 0; font-size: 13px; color: var(--ba-ink); }
+.pf-meta i { font-style: normal; color: var(--ba-ink-2); }
+.pf-meta .up { color: var(--ba-up); font-weight: 600; }
+.pf-gear { align-self: flex-start; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
+  border: 1px solid var(--ba-rule); border-radius: 50%; background: none; color: var(--ba-ink); cursor: pointer; }
+.pf-gear svg { width: 18px; height: 18px; }
+.pf-gear:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+.pf-posts { margin-top: 6px; }
+
+/* ---- Someone's profile (the window from the community) ---- */
+.user-profile-modal { padding: 0 !important; }
+.up2 { position: relative; padding: 18px 18px 22px; }
+.up2-x { position: absolute; top: 12px; left: 12px; width: 36px; height: 36px; padding: 0; border: 1px solid var(--ba-rule); border-radius: 50%; background: none;
+  color: var(--ba-ink-2); font-size: 14px; cursor: pointer; }
+.up2-id { display: flex; align-items: center; gap: 14px; padding: 6px 44px 14px 0; }
+.up2-id-txt { flex: 1; min-width: 0; }
+.up2-id h2 { font-size: 24px; }
+.up2-id h2 small { font-family: var(--ba-sans); font-size: 13px; font-weight: 400; color: var(--ba-ink-2); }
+.up2-id p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--ba-ink-2); }
+.up2 .up-follow-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin: 0 0 12px; padding: 8px 16px;
+  border: 1px solid var(--ba-ink) !important; border-radius: 6px !important; background: var(--ba-ink) !important; color: var(--ba-paper) !important; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.up2 .up-follow-btn.following { background: none !important; color: var(--ba-ink) !important; border-color: var(--ba-rule) !important; }
+.up2-crown { margin: 0 0 12px; padding: 8px 12px; border-inline-start: 3px solid var(--ba-up); font-size: 14px; color: var(--ba-ink-2); }
+.up2-crown b { color: var(--ba-ink); }
+.up2-holds { list-style: none; margin: 0; padding: 0; }
+.up2-hold { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid var(--ba-rule);
+  background: none; color: var(--ba-ink); font: inherit; text-align: right; cursor: pointer; }
+.up2-hold-n { display: flex; flex-direction: column; min-width: 0; }
+.up2-hold-n b { font-family: var(--ba-serif); font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.up2-hold-n span { font-size: 12px; color: var(--ba-ink-2); }
+.up2-hold-v { display: flex; flex-direction: column; align-items: flex-end; flex: none; font-variant-numeric: tabular-nums; }
+.up2-hold-v b { font-weight: 400; font-size: 16px; }
+.up2-hold-v em { font-style: normal; font-size: 13px; font-weight: 600; }
+.up2-hold-v .up, .up2 .bn-stats b.up { color: var(--ba-up); } .up2-hold-v .dn, .up2 .bn-stats b.dn { color: var(--ba-down); }
+.up2-medals { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.up2-medals span { padding: 3px 8px; border: 1px solid var(--ba-rule); border-radius: 3px; font-size: 12px; color: var(--ba-ink); }
+.up2-x:focus-visible, .up2-hold:focus-visible, .up2 .up-follow-btn:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+/* ---- Popups: shared frame pieces ---- */
+.bn-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--ba-rule); border-radius: 50%;
+  background: none; color: var(--ba-ink-2); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.bn-x:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+.bn-select { position: relative; display: block; }
+.bn-select select { appearance: none; -webkit-appearance: none; padding-left: 36px; }
+.bn-select::after { content: ''; position: absolute; left: 15px; top: 50%; width: 7px; height: 7px; border-left: 1.5px solid var(--ba-ink-2); border-bottom: 1.5px solid var(--ba-ink-2);
+  transform: translateY(-70%) rotate(-45deg); pointer-events: none; }
+.bn-select option { background: var(--ba-paper); color: var(--ba-ink); }
+.bn-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
+.bn-chips::-webkit-scrollbar { display: none; }
+.bn-chips button { flex: none; min-height: 34px; padding: 4px 12px; border: 1px solid var(--ba-rule); border-radius: 99px; background: none; color: var(--ba-ink-2);
+  font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.bn-chips button small { font-size: 11px; opacity: .8; }
+.bn-chips button[aria-pressed="true"] { background: var(--ba-ink); border-color: var(--ba-ink); color: var(--ba-paper); }
+.bn-chips button:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+.bn-pop { width: 100%; max-width: 360px; max-height: 86dvh; overflow-y: auto; padding: 20px 18px 18px; box-sizing: border-box; background: var(--ba-paper);
+  border: 1.5px solid var(--ba-ink); border-radius: 6px; box-shadow: var(--shadow-lg); color: var(--ba-ink); }
+.bn-pop h2 { margin: 0 0 2px; font-family: var(--ba-serif); font-size: 21px; color: var(--ba-ink); }
+.bn-pop .st-acts { margin: 16px 0 0; }
+.bn-checkrow { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--ba-rule); font-size: 15px; color: var(--ba-ink); cursor: pointer; }
+.bn-checkrow input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--ba-ink); }
+.bn-checkrow em { font-style: normal; font-size: 12px; color: var(--ba-ink-2); }
+.bn-checks { margin-top: 8px; border-top: 1px solid var(--ba-rule); }
+
+/* ---- Price alerts ---- */
+.al-box { max-width: 460px !important; display: flex; flex-direction: column; overflow: hidden !important; max-height: min(88dvh, 760px) !important; }
+.al-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 12px; border-bottom: 1px solid var(--ba-rule); }
+.al-head h2 { margin: 0; font-family: var(--ba-serif); font-size: 23px; color: var(--ba-ink); }
+.al-head p { margin: 2px 0 0; font-size: 13px; color: var(--ba-ink-2); }
+.al-body { overflow-y: auto; overscroll-behavior: contain; padding: 6px 18px 18px; }
+.al-list { margin-top: 8px; }
+.al-list > .bn-k { margin-bottom: 2px; }
+.al-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--ba-rule); }
+.al-item.near { border-inline-start: 3px solid var(--ba-up); padding-inline-start: 10px; }
+.al-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.al-item-main b { font-family: var(--ba-serif); font-size: 17px; color: var(--ba-ink); }
+.al-item-main span { font-size: 13px; color: var(--ba-ink); font-variant-numeric: tabular-nums; }
+.al-item-main em { font-style: normal; font-weight: 700; color: var(--ba-up); }
+.al-item-main small { font-size: 11px; color: var(--ba-ink-2); }
+.al-del { flex: none; padding: 6px 0; border: 0; background: none; color: var(--ba-down); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.al-save { margin-top: 8px; }
+
+/* ---- Add stocks to the watchlist ---- */
+.add-stocks-modal { z-index: 100000; background: var(--ba-paper); }   /* above the bottom nav, which hid the done button */
+body:has(.add-stocks-modal.open) .toast-container { z-index: 100002; }
+.add-stocks-header { background: var(--ba-paper); border: 0; border-bottom: 1px solid var(--ba-rule); padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 12px; }
+.add-stocks-title { font-family: var(--ba-serif); font-size: 24px; color: var(--ba-ink); }
+.add-stocks-close { background: none; border: 1px solid var(--ba-rule); color: var(--ba-ink-2); font-size: 14px; }
+.add-stocks-close:hover { background: none; border-color: var(--ba-ink-2); color: var(--ba-ink); }
+.add-stocks-search input { min-height: 46px; border: 1px solid var(--ba-rule); border-radius: 6px; background: transparent; color: var(--ba-ink); font-size: 16px; }
+.add-stocks-search input:focus { border-color: var(--ba-ink); box-shadow: none; }
+.add-stocks-search-icon { color: var(--ba-ink-2); }
+.add-stocks-list { max-width: 640px; padding: 0 16px 100px; }
+.add-stock-item { gap: 12px; margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--ba-rule); border-radius: 0; background: none; }
+.add-stock-item:hover { border-color: var(--ba-rule); box-shadow: none; }
+.add-stock-name { font-family: var(--ba-serif); font-size: 17px; color: var(--ba-ink); }
+.add-stock-symbol { font-size: 11px; letter-spacing: .12em; color: var(--ba-down); }
+.add-stock-price { margin: 0; }
+.add-stock-price-value { font-size: 16px; font-weight: 400; color: var(--ba-ink); font-variant-numeric: tabular-nums; }
+.add-stock-change.up { color: var(--ba-up); } .add-stock-change.down { color: var(--ba-down); }
+.add-stock-fav { flex: none; width: 40px; height: 40px; border: 1px solid var(--ba-rule); background: none; color: var(--ba-ink-2); font-size: 18px; line-height: 1; }
+.add-stock-fav:hover { border-color: var(--ba-ink-2); background: none; transform: none; }
+.add-stock-fav.active { border-color: var(--ba-ink); background: var(--ba-ink); color: var(--ba-paper); }
+.add-stock-fav:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+.add-stocks-footer { background: var(--ba-paper); border-top: 1px solid var(--ba-rule); box-shadow: none; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+.add-stocks-done-btn { min-height: 48px; border-radius: 6px; background: var(--ba-ink); color: var(--ba-paper); }
+.add-stocks-done-btn:hover { background: var(--ba-ink); transform: none; box-shadow: none; }
+
+/* ---- New list, manage lists, a real holding ---- */
+.create-list-popup, .manage-lists-overlay, .holding-popup { background: rgba(8, 16, 24, .45); }
+.create-list-box, .manage-lists-box, .holding-box { background: var(--ba-paper); border: 1.5px solid var(--ba-ink); border-radius: 6px; box-shadow: var(--shadow-lg); color: var(--ba-ink); }
+.create-list-title, .manage-lists-title, .holding-title { font-family: var(--ba-serif); font-size: 21px; font-weight: 700; color: var(--ba-ink); }
+.holding-title { margin-bottom: 4px; }
+.holding-subtitle, .holding-label { color: var(--ba-ink-2); }
+.manage-lists-header { padding: 16px 18px; border-bottom: 1px solid var(--ba-rule); }
+.manage-lists-body { padding: 4px 18px 14px; }
+.create-list-input, .holding-input { min-height: 46px; border: 1px solid var(--ba-rule); border-radius: 6px; background: transparent; color: var(--ba-ink); font-size: 16px; }
+.create-list-input:focus, .holding-input:focus { border-color: var(--ba-ink); }
+.create-list-submit, .holding-save { min-height: 44px; border: 1px solid var(--ba-ink); border-radius: 6px; background: var(--ba-ink); color: var(--ba-paper); font-size: 15px; }
+.create-list-submit:hover, .holding-save:hover { background: var(--ba-ink); }
+.create-list-cancel, .holding-cancel { min-height: 44px; border: 1px solid var(--ba-rule); border-radius: 6px; background: none; color: var(--ba-ink); font-size: 15px; }
+.holding-delete { min-height: 44px; border: 1px solid var(--ba-down); border-radius: 6px; background: none; color: var(--ba-down); }
+.holding-delete:hover { background: none; }
+.manage-list-item { gap: 12px; margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--ba-rule); border-radius: 0; background: none; }
+.manage-list-name { font-family: var(--ba-serif); font-size: 17px; color: var(--ba-ink); }
+.manage-list-count { color: var(--ba-ink-2); }
+.manage-list-delete { padding: 6px 0; color: var(--ba-down); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.manage-lists-box .modal-close { width: 36px; height: 36px; border: 1px solid var(--ba-rule); border-radius: 50%; font-size: 18px; color: var(--ba-ink-2); }
+
+/* ---- Glossary ---- */
+.glossary-overlay { background: rgba(8, 16, 24, .45); }
+.glossary-box { max-height: 86dvh; }
+.glossary-header { padding: 16px 18px 12px; border-bottom: 1px solid var(--ba-rule); background: var(--ba-paper); }
+.glossary-title { font-family: var(--ba-serif); font-size: 23px; color: var(--ba-ink); }
+.glossary-close { width: 36px; height: 36px; border: 1px solid var(--ba-rule); border-radius: 50%; font-size: 18px; line-height: 1; color: var(--ba-ink-2); }
+.glossary-body { padding: 0; }
+.gl-tools { position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px 18px 8px; background: var(--ba-paper); border-bottom: 1px solid var(--ba-rule); }
+.gl-list { padding: 0 18px 18px; }
+.glossary-item.gl-item { margin: 0; padding: 14px 0; border: 0; border-bottom: 1px solid var(--ba-rule); border-radius: 0; background: none; }
+.glossary-item.gl-item.highlighted { margin-inline: -18px; padding-inline: 15px 18px; border-inline-start: 3px solid var(--ba-up); background: var(--accent-soft); }
+.gl-item .glossary-term { margin: 2px 0 4px; font-family: var(--ba-serif); font-size: 19px; color: var(--ba-ink); }
+.gl-item .glossary-def { margin: 0; font-size: 14px; line-height: 1.65; color: var(--ba-ink); }
+.gl-item .glossary-example { margin: 8px 0 0; padding-inline-start: 10px; border-inline-start: 2px solid var(--ba-rule); font-size: 13px; line-height: 1.55; font-weight: 400; color: var(--ba-ink-2); }
+/* ---- Community: trade card, sentiment, new post, discover ---- */
+.feed-post-v2-trade { background: none; border: 1px solid var(--ba-rule); border-radius: 6px; }
+.feed-post-v2-trade-icon, [data-theme="dark"] .feed-post-v2-trade-icon { background: none; border: 1px solid var(--ba-rule); border-radius: 50%; color: var(--ba-ink); }
+.feed-post-v2-trade-action { font-size: 12px; letter-spacing: .04em; text-transform: none; color: var(--ba-ink-2); }
+.feed-post-v2-trade-action .up { color: var(--ba-up); } .feed-post-v2-trade-action .dn { color: var(--ba-down); }
+.feed-post-v2-trade-detail { font-family: inherit; font-weight: 500; color: var(--ba-ink); font-variant-numeric: tabular-nums; }
+.feed-post-v2-sentiment, .feed-post-v2-sentiment.bullish, .feed-post-v2-sentiment.bearish, .feed-post-v2-sentiment.question, .feed-post-v2-sentiment.news {
+  background: none; border: 1px solid currentColor; border-radius: 3px; padding: 0 6px; font-size: 11px; font-weight: 600; color: var(--ba-ink-2); }
+.feed-post-v2-sentiment.bullish { color: var(--ba-up); } .feed-post-v2-sentiment.bearish { color: var(--ba-down); }
+.compose-sentiment { min-height: 34px; border-color: var(--ba-rule); background: none; color: var(--ba-ink-2); }
+.compose-sentiment.active, .compose-sentiment[data-sentiment].active { background: var(--ba-ink); border-color: var(--ba-ink); color: var(--ba-paper); }
+.compose-sentiment[data-sentiment="bullish"].active { background: var(--ba-up); border-color: var(--ba-up); color: var(--ba-paper); }
+.compose-sentiment[data-sentiment="bearish"].active { background: var(--ba-down); border-color: var(--ba-down); color: var(--ba-paper); }
+.compose-stock-picker { border-color: var(--ba-rule); background: none; color: var(--ba-ink); }
+.compose-stock-picker svg { width: 16px; height: 16px; flex: none; color: var(--ba-ink-2); }
+.discover-title { margin: 0 0 8px; font-family: var(--ba-serif); font-size: 19px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ba-ink); }
+.discover-title-icon { display: none; }
+
+/* ---- Stock page: a real holding, the period's change ---- */
+.sp-real { display: flex; align-items: center; gap: 14px; margin: 0 0 6px; padding: 14px 0; border-bottom: 1px solid var(--ba-rule); }
+.sp-real-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sp-real-txt b { font-family: var(--ba-serif); font-size: 17px; color: var(--ba-ink); }
+.sp-real-txt span { font-size: 13px; line-height: 1.5; color: var(--ba-ink-2); }
+.sp-real .bn-btn { flex: none; }
+.sp-real.big { flex-direction: column; align-items: stretch; text-align: right; border: 0; }
+.sp-real.big .sp-real-txt b { font-size: 20px; }
+.sp-pchg { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sp-pchg.up { color: var(--ba-up); } .sp-pchg.dn { color: var(--ba-down); }
+.sp-pchg-wait { font-size: 12px; color: var(--ba-ink-2); }
+
+/* ---- Investment calculator ---- */
+.calc-card { background: none; border: 0; border-bottom: 1px solid var(--ba-rule); border-radius: 0; padding: 14px 0; margin: 0; }
+.calc-card-title { font-size: 12px; font-weight: 400; letter-spacing: .02em; text-transform: none; color: var(--ba-ink-2); }
+.calc-stock-select { min-height: 46px; border-color: var(--ba-rule); border-radius: 6px; background: none; color: var(--ba-ink); font-size: 15px; }
+.calc-stock-select .arrow { font-size: 10px; color: var(--ba-ink-2); }
+.calc-stock-dropdown { background: var(--ba-paper); border: 1.5px solid var(--ba-ink); border-radius: 6px; box-shadow: var(--shadow-lg); }
+.calc-stock-search { background: var(--ba-paper); border-bottom-color: var(--ba-rule); }
+.calc-stock-search input { min-height: 40px; border-color: var(--ba-rule); background: none; color: var(--ba-ink); font-size: 16px; }
+.calc-stock-option { border-bottom-color: var(--ba-rule); }
+.calc-stock-option:hover { background: var(--accent-soft); }
+.calc-stock-option-name { font-size: 14px; color: var(--ba-ink); }
+.calc-stock-option-price { font-family: inherit; font-weight: 400; color: var(--ba-ink-2); font-variant-numeric: tabular-nums; }
+.calc-input-label { font-size: 14px; font-weight: 600; color: var(--ba-ink); }
+.calc-input-hint { font-size: 12px; font-weight: 400; color: var(--ba-ink-2); }
+.calc-input { min-height: 48px; font-family: inherit; font-weight: 400; font-size: 18px; font-variant-numeric: tabular-nums; }
+.calc-input:focus, .calc-input:not(:placeholder-shown) { border-color: var(--ba-ink) !important; box-shadow: none; }
+.calc-currency { color: var(--ba-ink-2); font-weight: 400; }
+.calc-use-current-btn { padding: 4px 0; border: 0; background: none; color: var(--ba-ink); font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.calc-use-current-btn:hover { background: none; }
+.calc-scenario-btn { min-height: 36px; border-color: var(--ba-rule); border-radius: 99px; background: none; color: var(--ba-ink); font-size: 13px; }
+.calc-scenario-btn:hover { border-color: var(--ba-ink); color: var(--ba-ink); }
+.calc-results-header, .calc-results-header.negative { margin: 0; padding: 18px 0 14px; background: none; border: 0; border-bottom: 1px solid var(--ba-rule); border-radius: 0; text-align: right; }
+.calc-results-label { font-size: 12px; font-weight: 400; letter-spacing: .02em; text-transform: none; color: var(--ba-ink-2); }
+.calc-profit-amount { font-family: var(--ba-serif); font-size: clamp(34px, 10vw, 44px); font-weight: 700; letter-spacing: -.01em; color: var(--ba-up); font-variant-numeric: tabular-nums; }
+.calc-profit-amount.negative { color: var(--ba-down); }
+.calc-profit-pct { font-family: inherit; font-weight: 600; }
+.calc-profit-pct.positive { color: var(--ba-up); } .calc-profit-pct.negative { color: var(--ba-down); }
+.calc-breakdown-row { border-bottom-color: var(--ba-rule); }
+.calc-breakdown-row.highlight, .calc-breakdown-row.final { margin: 0; padding: 10px 0; background: none; border-radius: 0; }
+.calc-breakdown-label { font-size: 14px; color: var(--ba-ink-2); }
+.calc-breakdown-value { font-family: inherit; font-size: 15px; font-weight: 500; color: var(--ba-ink); font-variant-numeric: tabular-nums; }
+.calc-breakdown-row.final .calc-breakdown-label { font-size: 15px; color: var(--ba-ink); }
+.calc-breakdown-row.final .calc-breakdown-value { font-family: var(--ba-serif); font-size: 19px; font-weight: 700; color: var(--ba-up); }
+.calc-breakdown-row.final.negative .calc-breakdown-value { color: var(--ba-down); }
+#calc-results-container [style*="var(--success)"] { color: var(--ba-up) !important; }
+#calc-results-container [style*="var(--danger)"] { color: var(--ba-down) !important; }
+.calc-save { margin-top: 14px; }
+.calc-save.ok { background: var(--ba-up); border-color: var(--ba-up); }
+.calc-tax-info { display: block; margin-top: 18px; padding: 2px 12px; background: none; border: 0; border-inline-start: 3px solid var(--ba-rule); border-radius: 0; font-size: 13px; line-height: 1.6; color: var(--ba-ink-2); }
+.calc-tax-info b { color: var(--ba-ink); }
+.calc-empty-results { margin: 0; padding: 26px 8px; background: none; border: 0; border-bottom: 1px solid var(--ba-rule); border-radius: 0; }
+.calc-empty-title { font-family: var(--ba-serif); font-size: 18px; color: var(--ba-ink); }
+.calc-empty-sub { font-size: 13px; color: var(--ba-ink-2); }
+
+/* ---- Compare two stocks ---- */
+.cmp-picker { gap: 8px; margin: 14px 0 6px; }
+.cmp-slot { min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 12px 8px;
+  border: 1px solid var(--ba-rule); border-radius: 6px; background: none; }
+.cmp-slot:hover { border-color: var(--ba-ink-2); }
+.cmp-slot.filled { border: 1.5px solid var(--ba-ink); background: none; }
+.cmp-slot-plus { font-family: var(--ba-serif); font-size: 30px; line-height: 1; color: var(--ba-ink-2); }
+.cmp-slot-hint { font-size: 13px; color: var(--ba-ink-2); }
+.cmp-slot-name { font-family: var(--ba-serif); font-size: 17px; color: var(--ba-ink); text-align: center; }
+.cmp-slot-price { font-family: inherit; font-size: 18px; font-weight: 300; color: var(--ba-ink); font-variant-numeric: tabular-nums; }
+.cmp-slot-change, .cmp-slot-change.up, .cmp-slot-change.dn { margin: 0; padding: 0; background: none; font-size: 13px; font-weight: 600; }
+.cmp-slot-change.up { color: var(--ba-up); } .cmp-slot-change.dn { color: var(--ba-down); }
+.cmp-vs { font-family: var(--ba-serif); font-size: 15px; font-weight: 700; color: var(--ba-ink-2); }
+.cmp-search { min-height: 46px; margin: 8px 0 6px; border: 1px solid var(--ba-rule); border-radius: 6px; background: none; color: var(--ba-ink); font-size: 16px; }
+.cmp-search:focus { border-color: var(--ba-ink); }
+.cmp-stock-list { max-height: 280px; border: 0; border-top: 1px solid var(--ba-rule); border-radius: 0; }
+.cmp-stock-item { padding: 12px 0; border-bottom: 1px solid var(--ba-rule); }
+.cmp-stock-item:hover { background: var(--accent-soft); }
+.cmp-stock-item-name { font-family: var(--ba-serif); font-size: 16px; color: var(--ba-ink); }
+.cmp-stock-item-id { color: var(--ba-ink-2); }
+.cmp-stock-item b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cmp-stock-item b.up { color: var(--ba-up); } .cmp-stock-item b.dn { color: var(--ba-down); }
+.cmp-results { margin: 0; border-top: 1px solid var(--ba-rule); }
+.cmp-row { padding: 10px 0; border-bottom: 1px solid var(--ba-rule); }
+.cmp-row:last-child { border-bottom: 1px solid var(--ba-rule); }
+.cmp-row-head .cmp-cell { font-family: var(--ba-serif); font-size: 15px; font-weight: 700; color: var(--ba-ink); }
+.cmp-row-label { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ba-ink-2); }
+.cmp-cell { font-family: inherit; font-size: 15px; font-weight: 400; color: var(--ba-ink); font-variant-numeric: tabular-nums; }
+.cmp-cell.winner { color: var(--ba-ink); font-weight: 700; }
+.cmp-cell.winner::after { color: var(--ba-up); }
+.cmp-per { border-top: 1px solid var(--ba-rule); }
+.cmp-per-row { padding: 10px 0; border-bottom: 1px solid var(--ba-rule); }
+.cmp-per-l { display: block; margin-bottom: 4px; font-size: 12px; color: var(--ba-ink-2); }
+.cmp-bar { display: grid; grid-template-columns: 52px minmax(0, 1fr) 66px; gap: 8px; align-items: center; min-height: 22px; }
+.cmp-bar-k { font-size: 11px; font-weight: 700; letter-spacing: .1em; color: var(--ba-down); }
+.cmp-bar-t { height: 6px; border-radius: 3px; background: var(--ba-rule); overflow: hidden; }
+.cmp-bar-t i { display: block; height: 100%; border-radius: 3px; }
+.cmp-bar-t i.up { background: var(--ba-up); } .cmp-bar-t i.dn { background: var(--ba-down); }
+.cmp-bar b { font-size: 13px; font-weight: 600; text-align: left; font-variant-numeric: tabular-nums; color: var(--ba-ink-2); }
+.cmp-bar b.up { color: var(--ba-up); } .cmp-bar b.dn { color: var(--ba-down); }
+/* ---- Saved calculations (under the calculator) ---- */
+.sc-list { border-top: 1px solid var(--ba-rule); }
+.sc-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--ba-rule); }
+.sc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sc-main b { font-family: var(--ba-serif); font-size: 17px; color: var(--ba-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-main > span { font-size: 12px; color: var(--ba-ink-2); font-variant-numeric: tabular-nums; }
+.sc-acts { display: flex; gap: 16px; margin-top: 2px; }
+.sc-acts .bn-link { font-size: 13px; padding: 4px 0; }
+.sc-acts .sc-del { color: var(--ba-down); }
+.sc-res { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.sc-res b { font-size: 16px; font-weight: 600; }
+.sc-res span { font-size: 12px; font-weight: 600; }
+.sc-res.up { color: var(--ba-up); } .sc-res.dn { color: var(--ba-down); }
+
+/* ---- Stock page: the AI explanation ---- */
+.sp-ai-section { margin: 0 0 6px; padding: 14px 0; background: none !important; border: 0 !important; border-bottom: 1px solid var(--ba-rule) !important; border-radius: 0 !important; box-shadow: none !important; }
+.sp-ai-title { font-family: var(--ba-serif); font-size: 18px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ba-ink); }
+.sp-ai-badge { padding: 1px 6px; background: none !important; border: 1px solid var(--ba-rule); border-radius: 3px !important; color: var(--ba-ink-2) !important; font-family: var(--ba-sans); font-size: 10px; }
+.sp-ai-button { min-height: 46px; border-radius: 6px !important; }
+.sp-ai-response { margin-top: 12px; padding: 2px 12px; background: none; border: 0; border-inline-start: 3px solid var(--ba-up); border-radius: 0 !important; font-size: 15px; line-height: 1.75; color: var(--ba-ink); }
+.sp-ai-response.error { border-inline-start-color: var(--ba-down); color: var(--ba-down); font-size: 14px; }
+.sp-ai-loading { color: var(--ba-ink-2); font-size: 13px; }
+.sp-ai-spinner { border-color: var(--ba-rule); border-top-color: var(--ba-ink); }
+.sp-ai-meta { border-top-color: var(--ba-rule); font-size: 11px; color: var(--ba-ink-2); }
+.sp-ai-disclaimer { margin-top: 10px; padding: 0; background: none; border: 0; font-size: 12px; line-height: 1.55; color: var(--ba-ink-2); }
+/* ---- Notifications panel ---- */
+.notif-title { font-family: var(--ba-serif); font-size: 21px; color: var(--ba-ink); }
+.notif-header { border-bottom: 1px solid var(--ba-rule); background: var(--ba-paper); }
+.compose-toolbar { background: var(--ba-paper); border-top-color: var(--ba-rule); }
+.compose-tool-btn { color: var(--ba-ink-2); }
+.discover-section { padding: 16px 0; border-bottom: 1px solid var(--ba-rule); }
+.discover-search { min-height: 46px; border: 1px solid var(--ba-rule); border-radius: 6px; background: none; color: var(--ba-ink); font-size: 16px; }
+.discover-search:focus { border-color: var(--ba-ink); }
+.notif-action-link { color: var(--ba-ink); text-decoration: underline; text-underline-offset: 3px; }
+.notif-close { width: 36px; height: 36px; border: 1px solid var(--ba-rule); border-radius: 50%; background: none; color: var(--ba-ink-2); }
+.notif-preview { font-size: 12px; color: var(--ba-ink-2); }
 </style>
 
 </body>
