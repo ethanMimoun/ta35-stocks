@@ -7214,26 +7214,32 @@ setTimeout(() => {
   <div id="dashboard-view" class="dashboard">
 
     <!-- ===== היום (layout "המסלול") ===== -->
-    <section class="td" aria-label="היום">
-      <div class="td-date">
-        <span id="td-date-text"></span>
-        <span class="td-market" id="market-status-bar"></span>
+    <section class="td td2" aria-label="היום">
+      <div class="td2-hi">
+        <div><span class="td2-greet" id="td-greet"></span><b class="td2-name" id="dashboard-user-name"></b></div>
+        <span class="td2-date" id="td-date-text"></span>
       </div>
 
-      <div class="td-value">
-        <canvas class="ba-guilloche" id="ba-guilloche" aria-hidden="true"></canvas>
-        <div class="td-label">שווי התיק</div>
+      <!-- the portfolio as a banknote: the value is its denomination -->
+      <div class="td2-note">
+        <svg class="ar-rose" aria-hidden="true"><use href="#x3-rose"/></svg>
+        <div class="td2-top"><span class="td-market" id="market-status-bar"></span><span class="ba-serial" id="ba-serial"></span></div>
+        <div class="td2-label">שווי התיק</div>
         <div class="td-big" id="dashboard-portfolio-value">₪0</div>
         <div class="td-delta" id="dashboard-today-change">—</div>
-        <div class="td-meta">
-          <span class="ba-serial" id="ba-serial"></span>
-          <span><b id="dashboard-cash">₪0</b> מזומן · <b id="dashboard-portfolio-count">0</b> מניות</span>
+        <svg class="td2-spark" id="td-spark" aria-hidden="true"></svg>
+        <div class="td2-foot">
+          <span><b id="dashboard-cash">₪0</b> מזומן</span>
+          <span><b id="dashboard-portfolio-count">0</b> מניות</span>
+          <button type="button" class="td2-foot-go" onclick="goToPortfolio()">לתיק</button>
         </div>
       </div>
+      <div class="td2-ix" id="td-ix" role="group" aria-label="המדדים היום"></div>
 
       <section id="ctl-sponsor" class="ctl-sp" aria-label="בחסות Cocktailisimo" hidden></section>
-      <div class="ba-route td-route" id="home-route">
-        <svg class="ba-route-line" aria-hidden="true"></svg>
+      <h3 class="td2-h">מה מחכה לך היום</h3>
+      <div class="td2-route" id="home-route">
+        <svg class="td2-rail" aria-hidden="true"></svg>
         <div id="td-stations"></div>
       </div>
 
@@ -14109,6 +14115,7 @@ function renderDashboard() {
     todayChangeEl.classList.toggle('dn', !up);
   }
   try { recordPortfolioSnapshot(portfolioValue); } catch (e) { console.warn('portfolio chart:', e); }
+  try { renderHomeNote(totalGain >= 0); } catch (e) { console.warn('home note:', e); }
   try { renderHomeStations(); } catch (e) { console.warn('home stations:', e); }
   try {
     const sn = document.getElementById('ba-serial');
@@ -17382,11 +17389,13 @@ function renderMarketView() {
   const main = avgOf(ix);
   const others = ['all', '35', '90'].filter(k => k !== ix);
   const ups = uni.filter(c => mkVal(c) > 0).length, downs = uni.filter(c => mkVal(c) < 0).length;
-  idx.innerHTML = `
+  x3Sprite();
+  idx.innerHTML = `${x3Rose()}
     <div><span class="td-label">${names[ix]} ${perName}${main.official ? '' : ' · הערכה לפי המניות'}</span>
       <div class="mk-avg ${main.v >= 0 ? 'up' : 'dn'}">${mkPct(main.v)}</div>
       <span class="mk-ix2">${others.map(k => { const m = avgOf(k); return `${names[k]} <b class="${m.v >= 0 ? 'up' : 'dn'}">${mkPct(m.v)}</b>${m.official ? '' : '<sup title="הערכה לפי המניות">*</sup>'}`; }).join(' · ')}</span></div>
-    <div class="mk-breadth"><span><b class="up">${ups}</b> עולות</span><span><b class="dn">${downs}</b> יורדות</span></div>`;
+    <div class="mk-breadth"><span><b class="up">${ups}</b> עולות</span><span><b class="dn">${downs}</b> יורדות</span>
+      <span class="mk-bb" aria-hidden="true"><i style="width:${ups + downs ? Math.round(ups / (ups + downs) * 100) : 50}%"></i></span></div>`;
 
   const ixf = document.getElementById('mk-ixf');
   if (ixf) ixf.innerHTML = [['all', 'ת"א 125'], ['35', 'ת"א 35'], ['90', 'ת"א 90']].map(([k, l]) =>
@@ -17563,11 +17572,13 @@ function renderPortfolioView() {
   }
 
   box.innerHTML = `
-    <div class="td-value pf-value">
-      <div class="td-label">שווי התיק</div>
+    <div class="td-value pf-value td2-note">
+      ${x3Rose()}
+      <div class="td2-label">שווי התיק</div>
       <div class="td-big">${Math.round(st.totalPortfolioWorth).toLocaleString('he-IL')}<small> ₪</small></div>
       <div class="td-delta ${up ? '' : 'dn'}">${up ? '+' : '−'}${Math.abs(st.totalProfitPercent).toFixed(2)}% מאז שהתחלת</div>
-      <div class="td-meta"><span><b>${fmt(st.cash)}</b> מזומן (${cashPct}%)</span><span><b>${fmt(st.totalCurrentValue)}</b> במניות · <b>${(portfolio || []).length}</b> החזקות</span></div>
+      <span class="pf-mix" aria-hidden="true"><i style="width:${100 - cashPct}%"></i></span>
+      <div class="td2-foot"><span><b>${fmt(st.cash)}</b> מזומן (${cashPct}%)</span><span><b>${fmt(st.totalCurrentValue)}</b> במניות · <b>${(portfolio || []).length}</b> החזקות</span></div>
     </div>
     <div class="pf-tabs" role="tablist">
       ${[['history', 'היסטוריה'], ['holdings', 'החזקות'], ['sectors', 'ענפים']].map(([k, l]) =>
@@ -18016,20 +18027,22 @@ function todayStations() {
     const { h, c } = moves[0];
     const up = c.changePercent >= 0;
     out.push({ when: 'עכשיו', title: `${c.hebrewName || c.name} ${up ? 'עלתה' : 'ירדה'} ${Math.abs(c.changePercent).toFixed(1)}%`,
-      text: `יש לך ${h.quantity} מניות, שוות ${fmt(c.price * h.quantity)}.`, cta: 'לפתוח', action: `openModal('${escapeAttr(c.id)}')`, tone: up ? 'up' : 'dn' });
+      text: `יש לך ${h.quantity} מניות, שוות ${fmt(c.price * h.quantity)}.`, cta: 'לפתוח', action: `openModal('${escapeAttr(c.id)}')`, tone: up ? 'up' : 'dn',
+      icon: up ? 'trending-up' : 'trending-down', metal: up ? '' : 'bronze' });
   }
 
   // 2. Next learning step
   try {
     const step = getNextLearningStep();
-    out.push({ when: 'היום', title: step.title, text: step.sub, cta: step.cta, action: step.action, pct: step.pct });
+    out.push({ when: 'היום', title: step.title, text: step.sub, cta: step.cta, action: step.action, pct: step.pct, icon: step.icon || 'graduation-cap' });
   } catch (e) {}
 
   // 3. First challenge not done yet
   try {
     const next = CHALLENGES.find(ch => { try { return !ch.check(); } catch (e) { return false; } });
     const prog = getChallengeProgress();
-    if (next) out.push({ when: 'אתגר', title: next.title, text: `${next.desc}. ${prog.completed} מתוך ${prog.total} אתגרים הושלמו.`, cta: 'לאתגרים', action: 'goToChallenges()' });
+    if (next) out.push({ when: 'המדליה הבאה', title: next.title, text: `${next.desc}. ${prog.completed} מתוך ${prog.total} מדליות שלך.`, cta: 'לפרטים', action: `goToChallenges(); setTimeout(() => openChallenge('${next.id}'), 120)`,
+      icon: next.icon, metal: (CH_LEVELS.find(l => l.key === next.level) || {}).metal || '' });
   } catch (e) {}
 
   // 4. Competition: rank and the gap to the next place
@@ -18037,25 +18050,65 @@ function todayStations() {
   out.push(r ? {
     when: 'עונה 2', title: `מקום ${r.rank} מתוך ${r.total} בתחרות`,
     text: r.rank > 1 ? `חסרים לך ${r.gap.toFixed(1)}% כדי לעבור את ${escapeHtml(r.nextName)}.` : 'אתה בראש הטבלה. שמור על המקום.',
-    cta: 'לדירוג', action: 'goToCompetition()'
-  } : { when: 'עונה 2', title: 'זירת התחרות', text: 'כולם מתחילים מ-0%. הדירוג לפי השינוי בתיק מתחילת העונה.', cta: 'לדירוג', action: 'goToCompetition()' });
+    cta: 'לדירוג', action: 'goToCompetition()', icon: 'trophy', metal: 'silver'
+  } : { when: 'עונה 2', title: 'זירת התחרות', text: 'כולם מתחילים מ-0%. הדירוג לפי השינוי בתיק מתחילת העונה.', cta: 'לדירוג', action: 'goToCompetition()', icon: 'trophy', metal: 'silver' });
 
   // 5. Daily tip
-  try { const t = getDailyTip(); out.push({ when: 'טיפ', title: 'טיפ היום', text: t.tip }); } catch (e) {}
+  try { const t = getDailyTip(); out.push({ when: 'טיפ היום', title: t.tip, icon: 'lightbulb', metal: 'dark', kind: 'tip' }); } catch (e) {}
   return out;
+}
+
+// The top of "היום": a greeting by the time of day, the value history as a
+// line across the note, and today's move of the three indices
+function renderHomeNote(up) {
+  x3Sprite();
+  window._tdUp = up;
+  const h = taseClock().il.getHours();
+  const g = document.getElementById('td-greet');
+  if (g) g.textContent = h >= 5 && h < 12 ? 'בוקר טוב' : h < 17 && h >= 12 ? 'צהריים טובים' : h >= 17 && h < 22 ? 'ערב טוב' : 'לילה טוב';
+  const sp = document.getElementById('td-spark');
+  if (sp) {
+    let vals = [];
+    const keep = _pvRange;
+    try { _pvRange = 'all'; vals = (_pvSeries() || []).map(p => p[1]); } catch (e) {} finally { _pvRange = keep; }
+    const W = Math.round(sp.getBoundingClientRect().width) || 300, H = 64;
+    if (vals.length < 2) vals = [1, 1];
+    const min = Math.min(...vals), max = Math.max(...vals), n = vals.length;
+    // time runs right to left, like the text; the last point is today
+    const pts = vals.map((v, i) => [W - 10 - i / (n - 1) * (W - 34), max > min ? 10 + (1 - (v - min) / (max - min)) * (H - 20) : H / 2]);
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+    sp.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    sp.innerHTML = `<defs><linearGradient id="td-spark-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".18"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+      <path d="${line}L${pts[n - 1][0].toFixed(1)} ${H}L${pts[0][0].toFixed(1)} ${H}Z" fill="url(#td-spark-g)"/><path d="${line}" class="ln"/>
+      <circle cx="${pts[n - 1][0].toFixed(1)}" cy="${pts[n - 1][1].toFixed(1)}" r="4" class="pt"/>`;
+    sp.classList.toggle('dn', !up);
+  }
+  const ix = document.getElementById('td-ix');
+  if (ix && typeof mkIndexMove === 'function' && companies && companies.length) {
+    ix.innerHTML = [['35', 'ת"א 35'], ['90', 'ת"א 90'], ['all', 'ת"א 125']].map(([k, name]) => {
+      const m = mkIndexMove(k), upk = m.v >= 0;
+      return `<button type="button" class="td2-ixc ${upk ? 'up' : 'dn'}" onclick="goToMarket(); setTimeout(() => { try { setMkIndex('${k}'); } catch (e) {} }, 60)">
+        <span>${name}</span><b>${upk ? '▲' : '▼'} ${Math.abs(m.v).toFixed(2)}%</b></button>`;
+    }).join('');
+  }
 }
 
 function renderHomeStations() {
   const box = document.getElementById('td-stations');
   if (!box) return;
-  box.innerHTML = todayStations().map(st => `
-    <div class="ba-station td-st${st.tone ? ' ' + st.tone : ''}">
-      <span class="td-when">${st.when}</span>
-      <b>${st.title}</b>
-      <span class="td-text">${st.text || ''}</span>
-      ${st.pct != null ? `<span class="learn-bar"><i style="width:${st.pct}%"></i></span>` : ''}
-      ${st.action ? `<button type="button" class="td-cta" onclick="${st.action}">${st.cta || 'לפתוח'}</button>` : ''}
+  x3Sprite();
+  box.innerHTML = todayStations().map((st, i) => `
+    <div class="td2-st${st.tone ? ' ' + st.tone : ''}${st.kind ? ' ' + st.kind : ''}" style="--i:${i}">
+      ${x3Coin(`<i data-lucide="${st.icon || 'circle'}"></i>`, st.metal || '', i === 0 ? 'shine' : '', 46)}
+      <div class="td2-body">
+        <span class="td-when">${st.when}</span>
+        <b>${st.title}</b>
+        ${st.text ? `<span class="td-text">${st.text}</span>` : ''}
+        ${st.pct != null ? `<span class="lw-bar td2-bar"><i style="width:${st.pct}%"></i></span>` : ''}
+        ${st.action ? `<button type="button" class="td2-cta${i === 0 ? ' first' : ''}" onclick="${st.action}">${st.cta || 'לפתוח'}<i data-lucide="arrow-left"></i></button>` : ''}
+      </div>
     </div>`).join('');
+  x3Icons();
 
   // Looked up once per session (null = not on the board yet; a save retries).
   // Before, a player outside the top 200 re-read 200 entries on every refresh.
@@ -18073,7 +18126,28 @@ function renderHomeStations() {
 }
 
 // The rail is the portfolio's own value history, drawn top to bottom
-function drawHomeRoute() { drawRoute(document.getElementById('home-route')); }
+function drawHomeRoute() {
+  const route = document.getElementById('home-route');
+  const svg = route && route.querySelector('.td2-rail');
+  if (!svg || !route.offsetHeight) return;
+  const box = route.getBoundingClientRect();
+  const coins = [...route.querySelectorAll('.td2-st > .x3c')].map(c => { const r = c.getBoundingClientRect(); return [r.left - box.left + r.width / 2, r.top - box.top + r.height / 2]; });
+  if (coins.length < 2) { svg.innerHTML = ''; return; }
+  let vals = [];
+  const keep = _pvRange;
+  try { _pvRange = 'all'; vals = (_pvSeries() || []).map(p => p[1]); } catch (e) {} finally { _pvRange = keep; }
+  if (vals.length < 2) vals = [0, 0];
+  const x0 = coins[0][0], y0 = coins[0][1], y1 = coins[coins.length - 1][1];
+  const n = 48, min = Math.min(...vals), max = Math.max(...vals);
+  const d = Array.from({ length: n }, (_, i) => {
+    const v = vals[Math.round(i / (n - 1) * (vals.length - 1))];
+    const x = max > min ? x0 + ((v - min) / (max - min) - 0.5) * 14 : x0;
+    return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (y0 + i / (n - 1) * (y1 - y0)).toFixed(1);
+  }).join('');
+  const up = vals[vals.length - 1] >= vals[0];
+  svg.setAttribute('viewBox', `0 0 ${box.width.toFixed(1)} ${box.height.toFixed(1)}`);
+  svg.innerHTML = `<path d="${d}" class="${up ? '' : 'dn'}"/>`;
+}
 function drawRoute(route) {
   const svg = route && route.querySelector('.ba-route-line');
   if (!svg || !route.offsetHeight) return;
@@ -18100,7 +18174,7 @@ function drawRoute(route) {
   svg.innerHTML = `<path d="${d}" class="ba-rail ${up ? '' : 'dn'}"/>${dots}`;
   route.classList.toggle('dn', !up);
 }
-window.addEventListener('resize', () => { try { drawHomeRoute(); drawRoute(document.getElementById('pf-route')); document.querySelectorAll('.ln-route').forEach(drawRoute); } catch (e) {} });
+window.addEventListener('resize', () => { try { if (window._tdUp !== undefined) renderHomeNote(window._tdUp); drawHomeRoute(); drawRoute(document.getElementById('pf-route')); document.querySelectorAll('.ln-route').forEach(drawRoute); } catch (e) {} });
 
 // Guilloche rosette behind the portfolio value, in the current ink color
 function drawGuilloche(canvas) {
@@ -18151,12 +18225,12 @@ function learningPath() {
   const done = new Set(JSON.parse(localStorage.getItem('completed_lessons_' + currentUser) || '[]'));
   const lesson = i => {
     const L = LESSONS[i]; if (!L) return null;
-    return { kind: 'שיעור ' + (i + 1), title: L.title, meta: L.duration || '', done: done.has(L.id), action: `goToLessons(); setTimeout(() => startLesson(${i}), 60)` };
+    return { type: 'lesson', n: i + 1, kind: 'שיעור ' + (i + 1), title: L.title, meta: L.duration || '', done: done.has(L.id), action: `goToLessons(); setTimeout(() => startLesson(${i}), 60)` };
   };
   const stage = n => {
     const S = LM_STAGES[n - 1]; if (!S) return null;
     const open = taStageOpen(n);
-    return { kind: 'תרגול · Trader Academy', title: `שלב ${n}: ${S.name}`, meta: open ? S.short : `ייפתח אחרי שלב ${n - 1}`,
+    return { type: 'stage', n, kind: 'תרגול · Trader Academy', title: `שלב ${n}: ${S.name}`, meta: open ? S.short : `ייפתח אחרי שלב ${n - 1}`,
       done: taCareer(n).passed, locked: !open, action: open ? `goToSimulator(); setTimeout(() => { try { lmStart('stage', ${n}); } catch (e) {} }, 120)` : '' };
   };
   // The lessons spread evenly before the practice stages (two and then a stage)
@@ -18165,7 +18239,7 @@ function learningPath() {
   LM_STAGES.forEach(S => { for (let k = 0; k < per && li < LESSONS.length; k++) path.push(lesson(li++)); path.push(stage(S.n)); });
   while (li < LESSONS.length) path.push(lesson(li++));
   const prog = getChallengeProgress();
-  path.push({ kind: 'אתגרים', title: `${prog.completed} מתוך ${prog.total} אתגרים`, meta: 'משימות קטנות בתיק ובשוק', done: prog.completed >= prog.total, action: 'goToChallenges()' });
+  path.push({ type: 'medals', kind: 'אתגרים', title: `${prog.completed} מתוך ${prog.total} מדליות`, meta: 'פעולות בתיק, בשוק ובלימוד', done: prog.completed >= prog.total, action: 'goToChallenges()' });
   const list = path.filter(Boolean);
   const now = list.find(p => !p.done && !p.locked);
   if (now) now.now = true;
@@ -18274,29 +18348,51 @@ function renderFunctions() {
     taLoadStats().then(() => { window._taStatsLoading = false; if (document.body.dataset.page === 'learn') renderFunctions(); }).catch(() => { window._taStatsLoading = false; });
   }
   if (window._lnView !== 'path') { renderLearnArcade(c); return; }
+  x3Sprite();
   const path = learningPath();
   const doneCount = path.filter(p => p.done).length;
+  const now = path.find(p => p.now);
+  const face = p => p.type === 'lesson' ? String(p.n) : `<i data-lucide="${p.type === 'stage' ? (p.locked ? 'lock' : 'gamepad-2') : 'award'}"></i>`;
+  const metal = p => p.done || p.now ? (p.type === 'stage' ? 'silver' : p.type === 'medals' ? 'bronze' : '') : 'dark';
   c.innerHTML = `
-    <section class="ln" aria-label="מסלול הלימוד">
+    <section class="ln2" aria-label="מסלול הלימוד">
       <button type="button" class="bn-link ln-back" onclick="window._lnView = 'arcade'; renderFunctions(); scrollToTop()">כל הלימוד</button>
-      <div class="td-value ln-head">
-        <div class="td-label">המסלול שלך</div>
-        <div class="td-big">${doneCount}<small> מתוך ${path.length}</small></div>
-        <span class="learn-bar"><i style="width:${Math.round(doneCount / path.length * 100)}%"></i></span>
+      <header class="x3h ar-path">
+        ${x3Rose()}
+        <span class="x3h-k">מסלול · שני שיעורים, ואז תרגול</span>
+        <h2 class="x3w"><span>המסלול</span><span>שלך</span></h2>
+        <div class="x3h-stats">
+          <span class="x3h-stat">${x3Coin('', '', '', 24)}${doneCount} <small>מתוך ${path.length} תחנות</small></span>
+        </div>
+        <p class="x3h-sub">${now ? 'זהב: שיעורים, כסף: שלבים לתרגל ב-Trader Academy. בסוף, ארון המדליות.' : 'עברת את כל המסלול. אפשר לחזור לכל תחנה.'}</p>
+        ${now ? `<button type="button" class="x3b" onclick="${now.action}">התחנה הבאה: ${escapeHtml(now.title)}</button>` : ''}
+      </header>
+      <div class="x3map" id="ln-map">
+        <svg class="x3map-road" aria-hidden="true"></svg>
+        ${path.map((p, i) => {
+          const flip = LS_FLIP[i % 6], go = p.action && !p.locked;
+          const tag = go ? 'button type="button"' : 'div';
+          return `
+          <${tag} class="x3node${flip ? ' flip' : ''}${p.done ? ' is-done' : p.now ? ' is-now' : p.locked ? ' is-locked' : ' is-todo'} t-${p.type}" style="--x:${LS_X[i % 6]}"${go ? ` onclick="${p.action}"` : ' aria-disabled="true"'}>
+            ${x3Coin(face(p), metal(p), p.now ? 'glow shine' : p.done ? 'shine' : '')}
+            <span class="x3node-l">
+              <small>${escapeHtml(p.kind)}${p.done ? ' · הושלם' : ''}</small>
+              <b>${escapeHtml(p.title)}</b>
+              ${p.meta && (p.now || p.locked || p.type !== 'lesson') ? `<small class="x3node-m">${escapeHtml(p.meta)}</small>` : ''}
+              ${p.now ? `<span class="x3b sm">להתחיל</span>` : ''}
+            </span>
+          </${go ? 'button' : 'div'}>`;
+        }).join('')}
       </div>
-      <div class="ba-route ln-route" id="ln-route">
-        <svg class="ba-route-line" aria-hidden="true"></svg>
-        ${path.map(p => `
-          <div class="ba-station td-st ln-st${p.done ? ' is-done' : ''}${p.now ? ' is-now' : ''}${p.locked ? ' is-locked' : ''}">
-            <span class="td-when">${escapeHtml(p.kind)}${p.meta ? ' · ' + escapeHtml(p.meta) : ''}</span>
-            <b>${escapeHtml(p.title)}</b>
-            ${p.now ? '<span class="td-text">זו התחנה הבאה שלך.</span>' : ''}
-            ${p.action && !p.locked ? `<button type="button" class="td-cta" onclick="${p.action}">${p.done ? 'לחזור על זה' : p.now ? 'להתחיל' : 'לפתוח'}</button>` : ''}
-          </div>`).join('')}
-      </div>
-      <button type="button" class="ln-glossary" onclick="openGlossary()"><b>מילון מושגים</b><span>${Object.keys(GLOSSARY).length} מושגים, מ"מניה" ועד "מס רווחי הון"</span></button>
+      <button type="button" class="ln2-gl ar-glossary" onclick="openGlossary()">
+        ${x3Rose()}
+        <span class="x3h-k">בדרך: מילון הבורסה</span>
+        <b>${Object.keys(GLOSSARY).length} מושגים, וכרטיסיות לתרגול</b>
+        <em>לפתוח</em>
+      </button>
     </section>`;
-  requestAnimationFrame(() => drawRoute(document.getElementById('ln-route')));
+  x3Icons();
+  requestAnimationFrame(() => x3Road(document.getElementById('ln-map')));
 }
 
 // ===== SETTINGS & PROFILE =====
@@ -18440,6 +18536,8 @@ async function renderProfile() {
         <div><b>${followerCount}</b><span>עוקבים</span></div>
         <div><b>${followingCount}</b><span>עוקב אחרי</span></div>
       </div>
+
+      ${profileTrophies()}
 
       <section id="posts-section" class="pf-posts">
         <div class="bn-hrow">
@@ -19327,7 +19425,7 @@ function x3Road(map) {
   svg.setAttribute('viewBox', `0 0 ${f(box.width)} ${f(box.height)}`);
   svg.innerHTML = `<path class="r1" d="${d}"/>${gold ? `<path class="r3" d="${gold}"/>` : ''}<path class="r2" d="${d}"/>`;
 }
-window.addEventListener('resize', () => { const m = document.getElementById('ls-map'); if (m && m.offsetParent) x3Road(m); });
+window.addEventListener('resize', () => { ['ls-map', 'ln-map', 'ta-route'].forEach(id => { const m = document.getElementById(id); if (m && m.offsetParent) x3Road(m); }); });
 
 function startLesson(index) {
   if (!LESSONS[index]) return;
@@ -22867,7 +22965,9 @@ async function renderCommunityRanking() {
   if (window._socialState.currentTab !== 'rank') return;
   const total = list.length;
   const me = list.findIndex(e => e.userId === currentUser);
+  const podium = total >= 3;
   const rows = list.map((e, i) => {
+    if (podium && i < 3) return '';
     const r = e.returnPercent || 0, mine = e.userId === currentUser;
     return `<button type="button" class="cm-row${mine ? ' me' : ''}" onclick="${mine ? 'goToPortfolio()' : `openUserProfile('${escapeAttr(e.userId)}')`}">
       <span class="cm-n">${i + 1}</span>
@@ -22888,10 +22988,59 @@ async function renderCommunityRanking() {
         ${gap}
         <p class="cm-rule">כולם התחילו את העונה מ-0%. הדירוג לפי השינוי בתיק מאז.</p>
       </div>
-      <div class="cm-rows">${rows || '<p class="pf-empty">עוד אין משתתפים בעונה.</p>'}</div>
+      ${podium ? cmPodium(list.slice(0, 3)) : ''}
+      <div class="cm-rows">${rows || (podium ? '' : '<p class="pf-empty">עוד אין משתתפים בעונה.</p>')}</div>
       ${list.length ? '<h3 class="cm-h">התיקים של המובילים</h3><div class="comp-top-portfolios" id="comp-top-portfolios"></div>' : ''}
     </section>`;
   try { loadTopPortfolios(list.slice(0, 3)); } catch (e) {}
+}
+
+// The profile's shelf: the medals earned (the newest metals first) and
+// the lesson coins, both opening their pages
+function profileTrophies() {
+  x3Sprite();
+  const won = CHALLENGES.filter(chDone);
+  const byMetal = CH_LEVELS.map(l => ({ l, n: won.filter(c => c.level === l.key).length, of: CHALLENGES.filter(c => c.level === l.key).length }));
+  const order = ['advanced', 'intermediate', 'beginner'];
+  const shelf = won.slice().sort((a, b) => order.indexOf(a.level) - order.indexOf(b.level)).slice(0, 7);
+  const lessons = (() => { try { const d = lessonsDone(); return LESSONS.filter(L => d.includes(L.id)).length; } catch (e) { return 0; } })();
+  const metal = c => (CH_LEVELS.find(l => l.key === c.level) || {}).metal || '';
+  return `
+    <section class="pt" aria-label="ההישגים שלי">
+      <div class="bn-hrow"><h3 class="bn-h">ההישגים שלי</h3><button type="button" class="bn-link" onclick="goToChallenges()">לארון המדליות</button></div>
+      <button type="button" class="pt-note ar-challenges" onclick="goToChallenges()" aria-label="${won.length} מדליות מתוך ${CHALLENGES.length}">
+        ${x3Rose()}
+        <span class="pt-shelf">${shelf.length ? shelf.map(c => x3Coin(`<i data-lucide="${c.icon}"></i>`, metal(c), '', 40)).join('') : '<span class="pt-empty">המדליה הראשונה מחכה לך</span>'}</span>
+        <span class="pt-count">${byMetal.map(b => `<span>${x3Coin('', b.l.metal, '', 18)}${b.n}/${b.of}</span>`).join('')}</span>
+      </button>
+      <button type="button" class="pt-row" onclick="goToLessons()">
+        ${x3Coin(String(lessons), lessons ? '' : 'dark', '', 34)}
+        <span><b>${lessons} מתוך ${LESSONS.length} מטבעות שיעור</b><small>${lessonStars()} מתוך ${LESSONS.length * 3} כוכבים בחידונים</small></span>
+        <i data-lucide="chevron-left" aria-hidden="true"></i>
+      </button>
+    </section>`;
+}
+
+// The first three on a podium: second, first, third, each with a coin of
+// its metal and the place on an extruded block
+function cmPodium(top) {
+  x3Sprite();
+  const metals = ['', 'silver', 'bronze'];
+  return `<div class="pd" role="list" aria-label="שלושת הראשונים">
+    ${[1, 0, 2].map(k => {
+      const e = top[k]; if (!e) return '';
+      const r = e.returnPercent || 0, mine = e.userId === currentUser;
+      const name = e.displayName || 'משקיע';
+      return `<button type="button" role="listitem" class="pd-col pd-${k + 1}${mine ? ' me' : ''}" style="--i:${k}" onclick="${mine ? 'goToPortfolio()' : `openUserProfile('${escapeAttr(e.userId)}')`}"
+        aria-label="מקום ${k + 1}: ${escapeAttr(name)}, ${r >= 0 ? 'עלייה' : 'ירידה'} של ${Math.abs(r).toFixed(1)}%">
+        ${k === 0 ? '<i class="pd-crown" aria-hidden="true"></i>' : ''}
+        ${x3Coin(escapeHtml(name.trim().charAt(0) || '?'), metals[k], k === 0 ? 'shine' : '', k === 0 ? 66 : 54)}
+        <b>${escapeHtml(name)}${mine ? ' (אני)' : ''}</b>
+        <span class="pd-r ${r >= 0 ? 'up' : 'dn'}">${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}%</span>
+        <span class="pd-block x3m-${metals[k] || 'gold'}"><span class="x3w">${k + 1}</span></span>
+      </button>`;
+    }).join('')}
+  </div>`;
 }
 
 // ============================================================================
@@ -27796,19 +27945,25 @@ async function renderSimulatorMenu() {
         <h3 class="ch-level-title">הקריירה</h3>
         <span class="ch-level-meta">${starsAll} מתוך ${LM_STAGES.length * 3} כוכבים · כל שלב מוסיף רעיון אחד</span>
       </div>
-      <div class="ba-route ln-route ta-route" id="ta-route">
-        <svg class="ba-route-line" aria-hidden="true"></svg>
-        ${LM_STAGES.map(St => {
+      <div class="x3map ta-map" id="ta-route">
+        <svg class="x3map-road" aria-hidden="true"></svg>
+        ${LM_STAGES.map((St, i) => {
           const cr = taCareer(St.n, S), open = taStageOpen(St.n, S), now = St.n === nextStage;
           const saved = open ? lmLoadSaved('stage', St.n) : null;
-          const starRow = `<span class="ta-st-stars" aria-label="${cr.got.filter(Boolean).length} מתוך 3 כוכבים">${cr.got.map(x => `<i class="${x ? 'on' : ''}" aria-hidden="true">★</i>`).join('')}</span>`;
+          const got = cr.got.filter(Boolean).length;
+          const act = open ? (saved ? `lmResume('stage',${St.n})` : `lmStart('stage',${St.n})`) : '';
+          const flip = LS_FLIP[i % 6];
           return `
-          <div class="ba-station td-st ln-st${cr.passed ? ' is-done' : ''}${now ? ' is-now' : ''}${open ? '' : ' is-locked'}">
-            <span class="td-when">שלב ${St.n} · ${St.months} חודשים${cr.passed ? ' · עברת' : open ? '' : ' · נעול'}</span>
-            <b>${escapeHtml(St.name)} ${open ? starRow : ''}</b>
-            <span class="td-text">${escapeHtml(open ? St.short : `ייפתח אחרי שתעבור/י את שלב ${St.n - 1}`)}</span>
-            ${open ? `<button type="button" class="td-cta" onclick="${saved ? `lmResume('stage',${St.n})` : `lmStart('stage',${St.n})`}">${saved ? `להמשיך · חודש ${Math.min(saved.month + 1, St.months)}` : cr.passed ? 'לשחק שוב' : cr.plays ? 'לנסות שוב' : 'לשחק'}</button>` : ''}
-          </div>`;
+          <${open ? 'button type="button"' : 'div aria-disabled="true"'} class="x3node${flip ? ' flip' : ''}${cr.passed ? ' is-done' : now ? ' is-now' : open ? ' is-todo' : ' is-locked'}" style="--x:${LS_X[i % 6]}"${open ? ` onclick="${act}"` : ''}>
+            ${x3Coin(open ? String(St.n) : '<i data-lucide="lock"></i>', cr.passed ? 'silver' : now ? '' : 'dark', now ? 'glow shine' : cr.passed ? 'shine' : '')}
+            <span class="x3node-l">
+              <small>שלב ${St.n} · ${St.months} חודשים${cr.passed ? ' · עברת' : open ? '' : ' · נעול'}</small>
+              <b>${escapeHtml(St.name)}</b>
+              ${open ? `<span class="x3node-st" aria-label="${got} מתוך 3 כוכבים">${x3Stars(got)}</span>` : ''}
+              <small class="x3node-m">${escapeHtml(open ? St.short : `ייפתח אחרי שלב ${St.n - 1}`)}</small>
+              ${open && (now || saved) ? `<span class="x3b sm">${saved ? `להמשיך · חודש ${Math.min(saved.month + 1, St.months)}` : cr.plays ? 'לנסות שוב' : 'לשחק'}</span>` : ''}
+            </span>
+          </${open ? 'button' : 'div'}>`;
         }).join('')}
       </div>
 
@@ -27839,7 +27994,8 @@ async function renderSimulatorMenu() {
         ${LM_ACH.map(a => `<li class="${earned.includes(a.k) ? 'on' : ''}"><i aria-hidden="true">${a.icon}</i><b>${escapeHtml(a.name)}</b><span>${escapeHtml(a.desc)}</span></li>`).join('')}
       </ul>
     </section>`;
-  requestAnimationFrame(() => { drawRoute(lmEl('ta-route')); taHero(); });
+  x3Sprite(); x3Icons();
+  requestAnimationFrame(() => { x3Road(lmEl('ta-route')); taHero(); });
   taStartClock();
   taLoadBoard();
 }
@@ -30631,6 +30787,144 @@ body:has(.add-stocks-modal.open) .toast-container { z-index: 100002; }
 .fc-done h3 { margin: 0; font-family: var(--ba-serif); font-size: 22px; }
 .fc-done p { margin: 0; font-size: 15px; color: var(--ba-ink-2); }
 @media (prefers-reduced-motion: reduce) { .fc-card.in { animation: none; } }
+/* ============================================================
+   "היום": a greeting, the portfolio as a banknote (its value is the
+   denomination, the value history runs across it), the indices, and
+   the day's stops as cards, each with a coin on the rail
+   ============================================================ */
+.td2 { padding-top: 2px; }
+.td2-hi { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; padding: 8px 0 12px; }
+.td2-greet { display: block; font-size: 13px; color: var(--ba-ink-2); }
+.td2-name { display: block; font-family: var(--ba-serif); font-size: 25px; line-height: 1.15; color: var(--ba-ink); }
+.td2-date { font-size: 12.5px; color: var(--ba-ink-2); text-align: left; }
+/* the note sits on the paper: a cream banknote with a frame of ink and a
+   gold hairline, fine engraving lines, a gold rosette, a red serial */
+.td2-note, .mk-index { --gold: #b8892b; --nb: color-mix(in srgb, #f2c04a 5%, var(--ba-paper));
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 18px; color: var(--ba-ink);
+  border: 1px solid color-mix(in srgb, var(--ba-ink) 26%, transparent);
+  background: radial-gradient(80% 90% at 100% 0%, color-mix(in srgb, #f2c04a 12%, transparent), transparent 62%),
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--ba-ink) 4%, transparent) 0 1px, transparent 1px 6px), var(--nb);
+  box-shadow: inset 0 0 0 5px var(--nb), inset 0 0 0 6px color-mix(in srgb, var(--gold) 60%, transparent),
+    0 2px 0 color-mix(in srgb, var(--ba-ink) 9%, transparent), 0 24px 38px -28px color-mix(in srgb, var(--ba-ink) 75%, transparent); }
+.td2-note { padding: 16px 20px 0; animation: ar-in .45s cubic-bezier(.2, .8, .2, 1) both; }
+.td2-note .ar-rose { position: absolute; left: -84px; top: 48%; width: 270px; height: 270px; transform: translateY(-50%) rotate(14deg); stroke: var(--gold); stroke-width: .5; opacity: .26; }
+.td2-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 22px; }
+.td2-note .td-market { padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--ba-ink) 6%, transparent); }
+.td2-note .td-market span { font-size: 11.5px !important; }
+.td2-note .td-market span:nth-child(n+3) { color: var(--ba-ink-2) !important; }
+.td2-note .ba-serial { margin: 0; font-size: 11px; letter-spacing: .22em; color: var(--ba-down); }
+.td2-label { margin-top: 14px; font-size: 13px; color: var(--ba-ink-2); }
+.td2-note .td-big { margin-top: 0; color: var(--ba-ink); }
+.td2-note .td-delta { display: inline-flex; margin-top: 8px; padding: 4px 12px !important; border-radius: 99px; background: color-mix(in srgb, var(--ba-up) 12%, transparent) !important; color: var(--ba-up); font-size: 14px; }
+.td2-note .td-delta.dn { background: color-mix(in srgb, var(--ba-down) 11%, transparent) !important; color: var(--ba-down); }
+.td2-spark { display: block; width: calc(100% + 26px); height: 64px; margin: 10px -13px 0; color: var(--ba-up); overflow: visible; }
+.td2-spark.dn { color: var(--ba-down); }
+.td2-spark .ln { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.td2-spark .pt { fill: var(--ba-paper); stroke: currentColor; stroke-width: 2.5; }
+.td2-foot { display: flex; align-items: center; gap: 16px; margin: 0 -13px 7px; padding: 11px 13px 12px; border-top: 1px solid color-mix(in srgb, var(--gold) 40%, var(--ba-rule));
+  font-size: 13px; color: var(--ba-ink-2); }
+.td2-foot b { font-weight: 700; color: var(--ba-ink); }
+.td2-foot-go { margin-inline-start: auto; padding: 5px 14px; border: 1px solid color-mix(in srgb, var(--ba-ink) 35%, transparent); border-radius: 99px; background: none; color: var(--ba-ink);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.td2-foot-go:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+.td2-ix { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 0 4px; }
+.td2-ix:empty { display: none; }
+.td2-ixc { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 11px 10px; border: 1px solid var(--ba-rule); border-radius: 14px; background: var(--ba-paper);
+  box-shadow: 0 3px 0 var(--ba-rule); color: var(--ba-ink); font: inherit; text-align: right; cursor: pointer; transition: transform .08s, box-shadow .08s; }
+.td2-ixc:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ba-rule); }
+.td2-ixc:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
+.td2-ixc span { font-size: 12px; color: var(--ba-ink-2); }
+.td2-ixc b { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.td2-ixc.up b { color: var(--ba-up); } .td2-ixc.dn b { color: var(--ba-down); }
+.td2-h { margin: 22px 0 10px; font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--ba-ink-2); }
+.td2-route { position: relative; }
+.td2-rail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.td2-rail path { fill: none; stroke: var(--ba-up); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 6; }
+.td2-rail path.dn { stroke: var(--ba-down); }
+.td2-st { position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: start; gap: 12px; padding-bottom: 14px;
+  animation: ar-in .45s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(120ms + var(--i) * 70ms); }
+.td2-st > .x3c { z-index: 1; margin-top: 8px; }
+.td2-body { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 12px 14px 14px; border: 1px solid var(--ba-rule); border-radius: 16px;
+  background: var(--ba-paper); box-shadow: 0 3px 0 var(--ba-rule); }
+.td2-st b { font-family: var(--ba-serif); font-size: 19px; font-weight: 700; line-height: 1.25; color: var(--ba-ink); }
+.td2-st.up b { color: var(--ba-up); } .td2-st.dn b { color: var(--ba-down); }
+.td2-st .td-text { font-size: 14px; }
+.td2-bar { width: 100%; max-width: 240px; height: 8px; margin-top: 6px; }
+.td2-bar i:first-child { background: linear-gradient(90deg, #f2c04a, #ffe08a); }
+.td2-cta { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 7px 14px; border: 0; border-radius: 99px; background: var(--ba-ink); color: var(--ba-paper);
+  font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.td2-cta svg { width: 15px; height: 15px; }
+.td2-cta.first { background: linear-gradient(180deg, #ffe591, #f2c04a); color: #2a1c02; box-shadow: 0 3px 0 #9c6f15; }
+.td2-cta:active { transform: translateY(2px); }
+.td2-cta:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 3px; }
+.td2-st.tip .td2-body { background: color-mix(in srgb, #f2c04a 12%, var(--ba-paper)); border-color: color-mix(in srgb, #f2c04a 40%, var(--ba-rule)); box-shadow: 0 3px 0 color-mix(in srgb, #f2c04a 40%, var(--ba-rule)); }
+.td2-st.tip b { font-size: 16.5px; font-weight: 500; line-height: 1.6; }
+@media (prefers-reduced-motion: reduce) { .td2-note, .td2-st { animation: none; } }
+/* "המסלול שלך": the same road of coins as the lessons */
+.ln2 { padding-bottom: 24px; }
+.x3node.is-locked { opacity: .55; cursor: default; }
+.x3node.is-locked:active .x3c { transform: none; }
+.x3node-m { max-width: 30ch; }
+.ln2-gl { --i: 5; position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "k em" "b em"; align-items: center; gap: 2px 12px;
+  width: 100%; margin-top: 18px; padding: 16px 18px; border: 0; border-radius: 18px; color: #f6f1e4; font: inherit; text-align: right; cursor: pointer;
+  background: radial-gradient(110% 90% at 90% 0%, color-mix(in srgb, var(--c2) 85%, transparent), transparent 62%), repeating-linear-gradient(135deg, rgba(255, 255, 255, .045) 0 1px, transparent 1px 7px), var(--c1);
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--c1) 55%, #000), inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.ln2-gl .ar-rose { left: -60px; top: 50%; width: 200px; height: 200px; transform: translateY(-50%); opacity: .2; }
+.ln2-gl .x3h-k { grid-area: k; }
+.ln2-gl b { grid-area: b; font-family: var(--ba-serif); font-size: 18px; }
+.ln2-gl em { grid-area: em; padding: 7px 14px; border-radius: 99px; background: rgba(0, 0, 0, .3); border: 1px solid rgba(255, 255, 255, .2); font-style: normal; font-size: 13.5px; font-weight: 700; }
+.ln2-gl:focus-visible { outline: 3px solid var(--ba-ink); outline-offset: 3px; }
+/* Trader Academy career: the same road of coins */
+.ta-map { margin-top: 10px; }
+/* the competition podium */
+.pd { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; margin: 22px 0 6px; padding: 0 2px; }
+.pd-col { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--ba-ink);
+  cursor: pointer; animation: ar-in .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 90ms); -webkit-tap-highlight-color: transparent; }
+.pd-col:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 4px; border-radius: 12px; }
+.pd-col .x3c { margin-bottom: 8px; }
+.pd-col b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--ba-serif); font-size: 16px; }
+.pd-col.me b { color: var(--ba-up); }
+.pd-r { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pd-r.up { color: var(--ba-up); } .pd-r.dn { color: var(--ba-down); }
+.pd-block { display: grid; place-items: center; width: 100%; margin-top: 6px; border-radius: 12px 12px 4px 4px;
+  background: linear-gradient(180deg, var(--x3-1) 0 6px, var(--x3-2) 6px, var(--x3-3)); box-shadow: inset 0 -6px 0 var(--x3-e), 0 8px 16px -10px rgba(0, 0, 0, .6); }
+.pd-1 .pd-block { height: 92px; } .pd-2 .pd-block { height: 68px; } .pd-3 .pd-block { height: 52px; }
+.pd-block .x3w { --fill: #fff; --line: var(--x3-i); --deep: var(--x3-i); font-size: 46px; transform: none; }
+.pd-1 .pd-block .x3w { font-size: 58px; }
+.pd-crown { position: absolute; top: -18px; width: 30px; height: 20px; background: linear-gradient(180deg, #ffe591, #e2ad33);
+  clip-path: polygon(0 100%, 0 25%, 25% 60%, 50% 0, 75% 60%, 100% 25%, 100% 100%); filter: drop-shadow(0 2px 0 #9c6f15); animation: x3-bob 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pd-col, .pd-crown { animation: none; } }
+/* the profile's shelf of medals and lesson coins */
+.pt { margin: 22px 0 6px; }
+.pt-note { --i: 2; position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: 100%; margin-top: 8px; padding: 16px;
+  border: 0; border-radius: 18px; color: #f6f1e4; font: inherit; text-align: right; cursor: pointer;
+  background: radial-gradient(110% 90% at 90% 0%, color-mix(in srgb, var(--c2) 85%, transparent), transparent 62%), repeating-linear-gradient(135deg, rgba(255, 255, 255, .045) 0 1px, transparent 1px 7px), var(--c1);
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--c1) 55%, #000), inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.pt-note .ar-rose { left: -50px; top: 50%; width: 220px; height: 220px; transform: translateY(-50%); opacity: .2; }
+.pt-note:focus-visible, .pt-row:focus-visible { outline: 3px solid var(--ba-ink); outline-offset: 3px; }
+.pt-shelf { display: flex; flex-wrap: wrap; gap: 8px; min-height: 46px; align-items: center; }
+.pt-empty { font-family: var(--ba-serif); font-size: 17px; }
+.pt-count { display: flex; gap: 14px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .14); font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pt-count > span { display: inline-flex; align-items: center; gap: 6px; }
+.pt-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--ba-rule);
+  border-radius: 16px; background: var(--ba-paper); box-shadow: 0 3px 0 var(--ba-rule); color: var(--ba-ink); font: inherit; text-align: right; cursor: pointer; }
+.pt-row .x3c { font-size: 19px; }
+.pt-row b { display: block; font-size: 15px; }
+.pt-row small { display: block; font-size: 12.5px; color: var(--ba-ink-2); }
+.pt-row > svg { width: 18px; height: 18px; color: var(--ba-ink-2); }
+/* the portfolio page wears the same note as "היום" */
+.pf-value.td2-note { margin: 12px 0 14px; padding-bottom: 0; border-bottom: 0; }
+.pf-value.td2-note .td-big small { color: var(--ba-ink-2); }
+.pf-mix { display: flex; height: 8px; margin: 14px 0 12px; border-radius: 99px; overflow: hidden; background: var(--ba-rule); }
+.pf-mix i { display: block; height: 100%; background: linear-gradient(90deg, #d9a632, #f2c94c); border-radius: 99px; }
+.pf-value.td2-note .td2-foot { justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; }
+/* the market's index on the same note, with the share of rising stocks */
+.mk-index { margin: 12px 0 14px; padding: 16px 20px; }
+.mk-index > div { position: relative; }
+.mk-index .ar-rose { position: absolute; left: -70px; top: 50%; width: 220px; height: 220px; transform: translateY(-50%); stroke: var(--gold); stroke-width: .5; opacity: .26; }
+.mk-bb { display: flex; width: 72px; height: 6px; margin-top: 6px; border-radius: 99px; overflow: hidden; background: var(--ba-down); }
+.mk-bb i { display: block; height: 100%; background: var(--ba-up); }
+.pf-id .bn-av { box-shadow: 0 0 0 3px var(--ba-paper), 0 0 0 5px #f2c04a, 0 6px 14px -6px rgba(0, 0, 0, .5); }
 /* ---- Cocktailisimo, full screen on entering Learn: black marble and gold ---- */
 html.ctl-ad-open, html.ctl-ad-open body { overflow: hidden; }
 html.ctl-ad-open .toast-container { z-index: 100006; }
