@@ -15459,23 +15459,28 @@ function goBack() {
     else if (previousPage === 'portfolio') { goToPortfolio(); }
     else { goToAllStocks(); }
   }
-  // אם בסימולטור — אם במשחק, חזור לתפריט. אם בתפריט, חזור הביתה
+  // Trader Academy: from a game to its menu, from the menu up to Learn
   else if (simulatorView && simulatorView.style.display === 'block') {
     if (typeof lm !== 'undefined' && lm) {
       renderSimulatorMenu();
     } else {
-      goToDashboard();
+      goToLearn();
     }
   }
-  // אם בשיעורים — אם בשיעור, חזור לתפריט. אם בתפריט, חזור הביתה
+  // Lessons: from a lesson to the list, from the list up to Learn
   else if (lessonsView && lessonsView.style.display === 'block') {
     if (currentLesson !== null) {
       currentLesson = null;
       renderLessonsMenu();
     } else {
-      goToDashboard();
+      goToLearn();
     }
   }
+  // The other sub-pages go up to their section
+  else if (document.body.dataset.page === 'challenges') { goToLearn(); }
+  else if (document.body.dataset.page === 'learn' && window._lnView === 'path') { window._lnView = 'arcade'; renderFunctions(); scrollToTop(); }
+  else if (document.body.dataset.page === 'calc' || document.body.dataset.page === 'budget') { goToPortfolio(); }
+  else if (document.body.dataset.page === 'competition') { goToCommunity(); }
   // אם בהשוואה, חזור לכל המניות
   else if (compareView && compareView.style.display === 'block') {
     goToAllStocks();
@@ -19104,6 +19109,7 @@ function startLesson(index) {
   if (!LESSONS[index]) return;
   currentLesson = index;
   lessonStep = 0;
+  history.pushState({ page: 'lessons', lesson: index }, '', '#lessons');
   renderLessonStep();
 }
 
@@ -27428,15 +27434,31 @@ function taStartClock() {
     };
   }
 
-  // Every screen change already calls history.pushState({ page }); hook it
+  // Every screen change already calls history.pushState({ page }); hook it.
+  // While a page is being restored from history (below), its own push
+  // replaces the entry instead of adding one.
   const originalPush = history.pushState.bind(history);
+  let restoring = false;
   history.pushState = function (state) {
-    const result = originalPush.apply(history, arguments);
+    const result = restoring ? history.replaceState.apply(history, arguments) : originalPush.apply(history, arguments);
     const page = state && state.page;
     setTimeout(() => syncNavForPage(page), 0);
     return result;
   };
-  window.addEventListener('popstate', e => syncNavForPage(e.state && e.state.page));
+  // The phone's back (and forward) gesture: open the page of that entry.
+  // Before, only the bottom tab changed and the old screen stayed.
+  const RESTORE = {
+    learn: () => goToLearn(), lessons: () => { currentLesson = null; goToLessons(); }, simulator: () => goToSimulator(),
+    challenges: () => goToChallenges(), market: () => goToMarket(), portfolio: () => goToPortfolio(),
+    calc: () => goToCalculator(), budget: () => goToBudget(), community: () => goToCommunity(), competition: () => goToCompetition(),
+    profile: () => goToProfile(), settings: () => goToSettings()
+  };
+  window.addEventListener('popstate', e => {
+    const page = e.state && e.state.page;
+    const go = RESTORE[page];
+    if (go) { restoring = true; try { go(); } catch (err) { console.warn('restore', page, err); } finally { restoring = false; } }
+    syncNavForPage(page);
+  });
 
   // goToDashboard doesn't push a page: clear sub-tabs when it runs
   const originalDashboard = window.goToDashboard;
