@@ -18078,7 +18078,7 @@ function renderHomeNote(up) {
     const pts = vals.map((v, i) => [W - 10 - i / (n - 1) * (W - 34), max > min ? 10 + (1 - (v - min) / (max - min)) * (H - 20) : H / 2]);
     const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
     sp.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    sp.innerHTML = `<defs><linearGradient id="td-spark-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".35"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+    sp.innerHTML = `<defs><linearGradient id="td-spark-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".18"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
       <path d="${line}L${pts[n - 1][0].toFixed(1)} ${H}L${pts[0][0].toFixed(1)} ${H}Z" fill="url(#td-spark-g)"/><path d="${line}" class="ln"/>
       <circle cx="${pts[n - 1][0].toFixed(1)}" cy="${pts[n - 1][1].toFixed(1)}" r="4" class="pt"/>`;
     sp.classList.toggle('dn', !up);
@@ -30797,31 +30797,36 @@ body:has(.add-stocks-modal.open) .toast-container { z-index: 100002; }
 .td2-greet { display: block; font-size: 13px; color: var(--ba-ink-2); }
 .td2-name { display: block; font-family: var(--ba-serif); font-size: 25px; line-height: 1.15; color: var(--ba-ink); }
 .td2-date { font-size: 12.5px; color: var(--ba-ink-2); text-align: left; }
-.td2-note { --c1: #0f2740; --c2: #2b6aa3; --c3: #f2c94c; position: relative; isolation: isolate; overflow: hidden; padding: 14px 18px 0; border-radius: 22px; color: #f6f1e4;
-  background: radial-gradient(120% 90% at 92% 0%, color-mix(in srgb, var(--c2) 80%, transparent), transparent 60%),
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, .04) 0 1px, transparent 1px 7px), var(--c1);
-  box-shadow: 0 6px 0 color-mix(in srgb, var(--c1) 55%, #000), 0 22px 34px -22px rgba(0, 0, 0, .8), inset 0 0 0 1px rgba(255, 255, 255, .1),
-    inset 0 0 0 6px color-mix(in srgb, var(--c1) 70%, transparent), inset 0 0 0 7px rgba(255, 255, 255, .07);
-  animation: ar-in .45s cubic-bezier(.2, .8, .2, 1) both; }
-.td2-note .ar-rose { position: absolute; left: -90px; top: 46%; width: 290px; height: 290px; transform: translateY(-50%) rotate(14deg); stroke: var(--c3); opacity: .2; }
+/* the note sits on the paper: a cream banknote with a frame of ink and a
+   gold hairline, fine engraving lines, a gold rosette, a red serial */
+.td2-note, .mk-index { --gold: #b8892b; --nb: color-mix(in srgb, #f2c04a 5%, var(--ba-paper));
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 18px; color: var(--ba-ink);
+  border: 1px solid color-mix(in srgb, var(--ba-ink) 26%, transparent);
+  background: radial-gradient(80% 90% at 100% 0%, color-mix(in srgb, #f2c04a 12%, transparent), transparent 62%),
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--ba-ink) 4%, transparent) 0 1px, transparent 1px 6px), var(--nb);
+  box-shadow: inset 0 0 0 5px var(--nb), inset 0 0 0 6px color-mix(in srgb, var(--gold) 60%, transparent),
+    0 2px 0 color-mix(in srgb, var(--ba-ink) 9%, transparent), 0 24px 38px -28px color-mix(in srgb, var(--ba-ink) 75%, transparent); }
+.td2-note { padding: 16px 20px 0; animation: ar-in .45s cubic-bezier(.2, .8, .2, 1) both; }
+.td2-note .ar-rose { position: absolute; left: -84px; top: 48%; width: 270px; height: 270px; transform: translateY(-50%) rotate(14deg); stroke: var(--gold); stroke-width: .5; opacity: .26; }
 .td2-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 22px; }
-.td2-note .td-market { padding: 3px 10px; border-radius: 99px; background: rgba(0, 0, 0, .3); }
+.td2-note .td-market { padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--ba-ink) 6%, transparent); }
 .td2-note .td-market span { font-size: 11.5px !important; }
-.td2-note .td-market span:nth-child(n+3) { color: rgba(246, 241, 228, .72) !important; }
-.td2-note .ba-serial { margin: 0; font-size: 11px; letter-spacing: .22em; color: var(--c3); opacity: .9; }
-.td2-label { margin-top: 14px; font-size: 13px; color: rgba(246, 241, 228, .72); }
-.td2-note .td-big { margin-top: 0; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
-.td2-note .td-delta { display: inline-flex; margin-top: 8px; padding: 4px 12px !important; border-radius: 99px; background: rgba(95, 227, 161, .16) !important; color: #86f0bd; font-size: 14px; }
-.td2-note .td-delta.dn { background: rgba(255, 120, 110, .16) !important; color: #ffab9f; }
-.td2-spark { display: block; width: calc(100% + 36px); height: 64px; margin: 10px -18px 0; color: #5fe3a1; overflow: visible; }
-.td2-spark.dn { color: #ff8f84; }
-.td2-spark .ln { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
-.td2-spark .pt { fill: #fff; stroke: currentColor; stroke-width: 2.5; }
-.td2-foot { display: flex; align-items: center; gap: 16px; margin: 0 -18px; padding: 11px 18px 13px; background: rgba(0, 0, 0, .26); border-top: 1px solid rgba(255, 255, 255, .08);
-  font-size: 13px; color: rgba(246, 241, 228, .75); }
-.td2-foot b { font-weight: 700; color: #fff; }
-.td2-foot-go { margin-inline-start: auto; padding: 5px 14px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 99px; background: none; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.td2-foot-go:focus-visible { outline: 2px solid var(--c3); outline-offset: 2px; }
+.td2-note .td-market span:nth-child(n+3) { color: var(--ba-ink-2) !important; }
+.td2-note .ba-serial { margin: 0; font-size: 11px; letter-spacing: .22em; color: var(--ba-down); }
+.td2-label { margin-top: 14px; font-size: 13px; color: var(--ba-ink-2); }
+.td2-note .td-big { margin-top: 0; color: var(--ba-ink); }
+.td2-note .td-delta { display: inline-flex; margin-top: 8px; padding: 4px 12px !important; border-radius: 99px; background: color-mix(in srgb, var(--ba-up) 12%, transparent) !important; color: var(--ba-up); font-size: 14px; }
+.td2-note .td-delta.dn { background: color-mix(in srgb, var(--ba-down) 11%, transparent) !important; color: var(--ba-down); }
+.td2-spark { display: block; width: calc(100% + 26px); height: 64px; margin: 10px -13px 0; color: var(--ba-up); overflow: visible; }
+.td2-spark.dn { color: var(--ba-down); }
+.td2-spark .ln { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.td2-spark .pt { fill: var(--ba-paper); stroke: currentColor; stroke-width: 2.5; }
+.td2-foot { display: flex; align-items: center; gap: 16px; margin: 0 -13px 7px; padding: 11px 13px 12px; border-top: 1px solid color-mix(in srgb, var(--gold) 40%, var(--ba-rule));
+  font-size: 13px; color: var(--ba-ink-2); }
+.td2-foot b { font-weight: 700; color: var(--ba-ink); }
+.td2-foot-go { margin-inline-start: auto; padding: 5px 14px; border: 1px solid color-mix(in srgb, var(--ba-ink) 35%, transparent); border-radius: 99px; background: none; color: var(--ba-ink);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.td2-foot-go:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
 .td2-ix { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 0 4px; }
 .td2-ix:empty { display: none; }
 .td2-ixc { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 11px 10px; border: 1px solid var(--ba-rule); border-radius: 14px; background: var(--ba-paper);
@@ -30909,23 +30914,16 @@ body:has(.add-stocks-modal.open) .toast-container { z-index: 100002; }
 .pt-row > svg { width: 18px; height: 18px; color: var(--ba-ink-2); }
 /* the portfolio page wears the same note as "היום" */
 .pf-value.td2-note { margin: 12px 0 14px; padding-bottom: 0; border-bottom: 0; }
-.pf-value.td2-note .td-big small { color: rgba(246, 241, 228, .75); }
-.pf-mix { display: flex; height: 8px; margin: 14px 0 12px; border-radius: 99px; overflow: hidden; background: rgba(255, 255, 255, .2); }
-.pf-mix i { display: block; height: 100%; background: linear-gradient(90deg, #f2c04a, #ffe08a); border-radius: 99px; }
+.pf-value.td2-note .td-big small { color: var(--ba-ink-2); }
+.pf-mix { display: flex; height: 8px; margin: 14px 0 12px; border-radius: 99px; overflow: hidden; background: var(--ba-rule); }
+.pf-mix i { display: block; height: 100%; background: linear-gradient(90deg, #d9a632, #f2c94c); border-radius: 99px; }
 .pf-value.td2-note .td2-foot { justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; }
-/* the market's index as a note, with the share of rising stocks */
-.mk-index { --c1: #13283a; --c2: #2f6d8f; --c3: #9fd8c2; --i: 3; position: relative; isolation: isolate; overflow: hidden; margin: 12px 0 14px; padding: 16px 18px; border: 0; border-radius: 20px;
-  color: #f6f1e4; background: radial-gradient(120% 90% at 92% 0%, color-mix(in srgb, var(--c2) 80%, transparent), transparent 60%),
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, .04) 0 1px, transparent 1px 7px), var(--c1);
-  box-shadow: 0 5px 0 color-mix(in srgb, var(--c1) 55%, #000), inset 0 0 0 1px rgba(255, 255, 255, .1), inset 0 0 0 5px color-mix(in srgb, var(--c1) 70%, transparent), inset 0 0 0 6px rgba(255, 255, 255, .06); }
+/* the market's index on the same note, with the share of rising stocks */
+.mk-index { margin: 12px 0 14px; padding: 16px 20px; }
 .mk-index > div { position: relative; }
-.mk-index .ar-rose { left: -70px; top: 50%; width: 220px; height: 220px; transform: translateY(-50%); stroke: var(--c3); opacity: .2; }
-.mk-index .td-label { color: rgba(246, 241, 228, .72); }
-.mk-index .mk-avg.up, .mk-index .mk-ix2 b.up, .mk-index .mk-breadth .up { color: #86f0bd; }
-.mk-index .mk-avg.dn, .mk-index .mk-ix2 b.dn, .mk-index .mk-breadth .dn { color: #ffab9f; }
-.mk-index .mk-ix2, .mk-index .mk-breadth { color: rgba(246, 241, 228, .72); }
-.mk-bb { display: flex; width: 72px; height: 6px; margin-top: 6px; border-radius: 99px; overflow: hidden; background: #ff8f84; }
-.mk-bb i { display: block; height: 100%; background: #5fe3a1; }
+.mk-index .ar-rose { position: absolute; left: -70px; top: 50%; width: 220px; height: 220px; transform: translateY(-50%); stroke: var(--gold); stroke-width: .5; opacity: .26; }
+.mk-bb { display: flex; width: 72px; height: 6px; margin-top: 6px; border-radius: 99px; overflow: hidden; background: var(--ba-down); }
+.mk-bb i { display: block; height: 100%; background: var(--ba-up); }
 .pf-id .bn-av { box-shadow: 0 0 0 3px var(--ba-paper), 0 0 0 5px #f2c04a, 0 6px 14px -6px rgba(0, 0, 0, .5); }
 /* ---- Cocktailisimo, full screen on entering Learn: black marble and gold ---- */
 html.ctl-ad-open, html.ctl-ad-open body { overflow: hidden; }
