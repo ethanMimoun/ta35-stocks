@@ -1,10 +1,12 @@
-# Writes history.json (week / month / 3-month / year changes) to the "data"
-# branch, replacing it each run. The app reads it where the sheet has none.
+# The history feed: week / month / 3-month / year changes for every share
+# and index, kept on the "data" branch (history.json, read by the app, and
+# closes.json, the job's own record of daily prices). The branch holds one
+# commit, replaced on each run. See scripts/history-feed.mjs.
 name: history-feed
 on:
   schedule:
-    - cron: '20 16 * * 1-5'   # after the close in Tel Aviv
-    - cron: '50 5 * * *'      # and once in the morning, in case
+    - cron: '25 6-17/2 * * 1-5'   # every two hours around the trading day in Tel Aviv
+    - cron: '25 9 * * 0,6'        # once a day at the weekend
   workflow_dispatch:
   push:   # a test run from this branch; removed before merging
     branches: [claude/history-feed-job]
@@ -15,18 +17,19 @@ concurrency:
 jobs:
   feed:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: node scripts/history-feed.mjs out
+          node-version: 22
+      - name: Build the feed
+        run: node scripts/history-feed.mjs out
       - name: Publish to the data branch
         run: |
           cd out
           git init -q && git checkout -q -b data
           git config user.name "history-feed"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A && git commit -q -m "History feed $(date -u +%F)"
+          git add -A && git commit -q -m "History feed $(date -u +'%F %H:%M')"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" data
