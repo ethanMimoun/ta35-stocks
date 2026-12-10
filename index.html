@@ -6901,6 +6901,23 @@ img { transition: opacity 0.3s ease; }
 * { -webkit-overflow-scrolling: touch; }
 </style>
 
+<style id="load-css">
+/* The portfolio did not load: a note above the bottom bar until it does */
+.ul-bar { position: fixed; z-index: 9997; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;
+  background: var(--ba-paper, #f6f4ee); color: var(--ba-ink, #1d2b36); border: 1px solid var(--ba-ink, #1d2b36);
+  border-inline-start: 4px solid var(--ba-down, #b23a2e); box-shadow: 0 10px 28px rgba(0,0,0,.18); }
+.ul-bar[hidden] { display: none; }
+.ul-bar .ul-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; line-height: 1.45; }
+.ul-bar .ul-t b { font-size: 14px; }
+.ul-bar .ul-t span { color: var(--ba-ink-2, #4a5a66); }
+.ul-bar button { flex: none; border: 1px solid var(--ba-ink, #1d2b36); background: var(--ba-ink, #1d2b36); color: var(--ba-paper, #fff);
+  border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ul-bar button:disabled { opacity: .6; }
+html.signed-out .ul-bar { display: none; }
+html.ul-on:not(.signed-out) .toast-container { bottom: var(--ul-top, 190px); }
+.login-btn:disabled { opacity: .7; cursor: progress; }
+</style>
 </head>
 <body>
 <!-- Shared drawings: the guilloche rosette of the notes and coins, and a star -->
@@ -8272,7 +8289,9 @@ function scheduleRefresh() {
   clearTimeout(_refreshTimer);
   if (document.hidden) return;
   const c = taseClock();
-  const every = c.open || c.pre ? REFRESH_OPEN : REFRESH_CLOSED;
+  // (the login screen only shows a ticker: every 5 minutes is plenty)
+  const signedOut = document.documentElement.classList.contains('signed-out');
+  const every = (c.open || c.pre) && !signedOut ? REFRESH_OPEN : REFRESH_CLOSED;
   const wait = Math.max(1000, every - (Date.now() - _lastFetchAt));
   _refreshTimer = setTimeout(() => { fetchData().catch(() => {}); }, wait);
 }
@@ -8537,6 +8556,9 @@ async function loadUserData(uid) {
 
     if (doc.exists) {
       const d = doc.data();
+      // Kept for the screens that read the same document right after sign-in
+      // (onboarding check, Trader Academy): one read instead of three
+      window._userDoc = { uid, at: Date.now(), data: d };
       favorites = d.favorites || [];
       alertsEnabled = d.alertsEnabled || false;
       lastPrices = d.lastPrices || {};
@@ -8581,9 +8603,11 @@ async function loadUserData(uid) {
       alerts = [];
       transactions = [];
       watchlists = [];
+      window._userDoc = { uid, at: Date.now(), data: {} };
       window._userDataLoading = false;  // allow save now that we know we're new
       await saveUserData();
     }
+    return true;
   } catch (error) {
     console.error('Error loading user data:', error.message, error.code);
     if (error.code === 'permission-denied') {
@@ -8593,7 +8617,91 @@ async function loadUserData(uid) {
     // and overwrite the user's real data when there was an error
     // The user will see a stale state, but their DB data is safe
     window._userDataLoading = true;
+    return false;
   }
+}
+
+// The user document as read at sign-in, when it is this user's and recent
+function signInDoc() {
+  const u = window._userDoc;
+  return u && u.uid === currentUser && Date.now() - u.at < 10 * 60 * 1000 ? u.data : null;
+}
+
+// ---- When the portfolio does not load ----
+// Firebase busy, its free daily quota used up, or no connection: the screen
+// would show a fresh ₪30,000 account, as if the portfolio were gone. Say so
+// plainly, keep saves and trades blocked (the guard in saveUserData), and try
+// again by itself: after 15 s, 30 s, 1 min, then every 2 min.
+let _ulTimer = null, _ulTries = 0, _ulBusy = false;
+function userLoadFailed() {
+  window._userLoadFailed = true;
+  try { if (typeof Track !== 'undefined') Track.once('sys', 'user_load_fail'); } catch (e) {}
+  let bar = document.getElementById('ul-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'ul-bar';
+    bar.className = 'ul-bar';
+    bar.setAttribute('role', 'alert');
+    bar.innerHTML = '<div class="ul-t"><b>התיק שלך עוד לא נטען</b><span>השרת עמוס כרגע. הנתונים שלך שמורים, ומה שמוצג עכשיו הוא לא התיק שלך. מנסים שוב לבד.</span></div>'
+      + '<button type="button" onclick="retryUserData()">לנסות עכשיו</button>';
+    document.body.appendChild(bar);
+  }
+  bar.hidden = false;
+  document.documentElement.classList.add('ul-on');
+  placeUlBar(); setTimeout(placeUlBar, 400);
+  clearTimeout(_ulTimer);
+  _ulTimer = setTimeout(retryUserData, [15, 30, 60, 120][Math.min(_ulTries, 3)] * 1000);
+}
+// Just above the bottom bar, whatever its height on this phone; toasts go
+// above the note instead of over it
+function placeUlBar() {
+  const bar = document.getElementById('ul-bar');
+  if (!bar || bar.hidden) return;
+  try {
+    const nav = document.querySelector('.bottom-nav'), h = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().height : 0;
+    if (h) bar.style.bottom = Math.round(h + 10) + 'px';
+    document.documentElement.style.setProperty('--ul-top', Math.round(innerHeight - bar.getBoundingClientRect().top + 10) + 'px');
+  } catch (e) {}
+}
+window.addEventListener('resize', () => placeUlBar());
+async function retryUserData() {
+  if (!currentUser || _ulBusy || !window._userLoadFailed) return;
+  _ulBusy = true; _ulTries++;
+  clearTimeout(_ulTimer);
+  const btn = document.querySelector('#ul-bar button');
+  if (btn) { btn.disabled = true; btn.textContent = 'טוען…'; }
+  let ok = false;
+  try { ok = await loadUserData(currentUser); } catch (e) {}
+  _ulBusy = false;
+  if (btn) { btn.disabled = false; btn.textContent = 'לנסות עכשיו'; }
+  if (!ok) { userLoadFailed(); return; }
+  window._userLoadFailed = false; _ulTries = 0;
+  const bar = document.getElementById('ul-bar');
+  if (bar) bar.hidden = true;
+  document.documentElement.classList.remove('ul-on');
+  afterUserData();
+  try { render(); } catch (e) {}
+  try { renderDashboard(); } catch (e) {}
+  showToast('התיק נטען', 'success');
+}
+// A trade while the portfolio isn't loaded could not be saved: stop it up front
+function userNotLoaded() {
+  if (!window._userLoadFailed) return false;
+  showToast('התיק עוד לא נטען, אז אי אפשר לקנות או למכור כרגע. מנסים שוב…', 'warning', 4000);
+  retryUserData();
+  return true;
+}
+
+// The steps that need the user's own data, after it has loaded
+function afterUserData() {
+  try { if (fixAverageCosts()) saveUserData(); } catch (e) { console.warn('average cost:', e); }
+  // orders whose level was crossed while the app was closed fill at the next price
+  try { checkPositionOrders(); } catch (e) {}
+  try { initializeWatchlists(); } catch(e) { console.error('initWatchlists error:', e); }
+  try { updateAlertButton(); } catch(e) {}
+  try { updateAlertsBadge(); } catch(e) {}
+  // Smart profile/tour trigger (after data loads so we know user state)
+  try { maybeTriggerOnboardingFlow(); } catch(e) { console.error('onboarding trigger error:', e); }
 }
 
 async function saveUserData() {
@@ -8661,30 +8769,39 @@ async function saveUserData() {
     // Using update() with the full object value REPLACES each top-level field entirely.
     // Falls back to set+merge if document doesn't exist yet (e.g., first save for new user).
     const docRef = db.collection('users').doc(currentUser);
-    try {
-      await docRef.update(dataToSave);
-    } catch (updateErr) {
-      if (updateErr.code === 'not-found') {
-        // Document doesn't exist - first save, use set. createdAt lets the
-        // admin page count sign-ups.
-        await docRef.set(Object.assign({ createdAt: firebase.firestore.FieldValue.serverTimestamp() }, dataToSave), { merge: true });
-      } else {
-        throw updateErr;
+    const write = (async () => {
+      try {
+        await docRef.update(dataToSave);
+      } catch (updateErr) {
+        if (updateErr.code === 'not-found') {
+          // Document doesn't exist - first save, use set. createdAt lets the
+          // admin page count sign-ups.
+          await docRef.set(Object.assign({ createdAt: firebase.firestore.FieldValue.serverTimestamp() }, dataToSave), { merge: true });
+        } else {
+          throw updateErr;
+        }
       }
-    }
+    })();
+    // A busy server can hold a save for a long while (Firebase keeps retrying it
+    // in the background). Screens wait at most 8 seconds, then go on and say so.
+    const slow = await Promise.race([write.then(() => false), new Promise(r => setTimeout(() => r(true), 8000))]);
+    if (slow) {
+      saveStatusNote('slow');
+      write.then(() => saveStatusNote('done'), e => saveStatusNote('fail', e));
+    } else saveStatusNote('done');
     
-    // Save public profile for friend search
+    // Save public profile for friend search (not waited for: nothing on screen needs it)
     if (user) {
       try {
         const stats = calculatePortfolioStats();
-        await db.collection('publicProfiles').doc(currentUser).set({
+        db.collection('publicProfiles').doc(currentUser).set({
           username: userName,
           portfolioCount: (portfolio || []).length,
           portfolioValue: stats.totalPortfolioWorth,
           profitPercent: stats.totalProfitPercent,
           favoritesCount: (favorites || []).length,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
+        }, { merge: true }).catch(e => console.warn('publicProfile save failed (non-critical):', e));
       } catch(e) {
         console.warn('publicProfile save failed (non-critical):', e);
       }
@@ -8696,8 +8813,22 @@ async function saveUserData() {
     if (error.code === 'permission-denied') {
       console.error('FIRESTORE RULES ERROR: Update rules at https://console.firebase.google.com/project/ta35-stocks/firestore/rules');
     }
+    saveStatusNote('fail', error);
     return false;
   }
+}
+
+// What the user hears about a save that is slow or failed (once per state,
+// so a burst of saves makes one message, not ten)
+let _saveState = '';
+function saveStatusNote(state, err) {
+  if (state === _saveState) return;
+  const was = _saveState;
+  _saveState = state === 'done' ? '' : state;
+  const T = k => { try { if (typeof Track !== 'undefined') Track.once('sys', k); } catch (e) {} };
+  if (state === 'slow') { T('save_slow'); showToast('השרת עמוס והשמירה מתעכבת. היא תושלם ברקע: כדאי להשאיר את האפליקציה פתוחה עוד רגע.', 'warning', 6000); }
+  else if (state === 'fail') { T('save_fail'); console.warn('save failed:', err && (err.code || err.message)); showToast('השמירה נכשלה. בדקו את החיבור לאינטרנט ונסו שוב.', 'error', 5000); }
+  else if (state === 'done' && was === 'slow') showToast('השינויים נשמרו', 'success');
 }
 
 function showLogin() {
@@ -8725,7 +8856,40 @@ function showError(msg) {
   errorEl.classList.add('show');
 }
 
+// Sign-in errors in Hebrew. Under load Firebase answers 'auth/too-many-requests':
+// for a sign-up that is its limit of 100 new accounts an hour from one network
+// (a whole campus Wi-Fi counts as one), for a sign-in too many tries in a row.
+// Each case is counted for the admin page.
+function authErrorText(error, mode) {
+  const c = error && error.code;
+  const T = k => { try { if (typeof Track !== 'undefined') Track.ev('sys', k); } catch (e) {} };
+  if (c === 'auth/too-many-requests') {
+    T(mode === 'register' ? 'signup_limited' : 'login_limited');
+    return mode === 'register'
+      ? 'הרבה חשבונות נפתחו מהרשת הזו בשעה האחרונה, ולכן ההרשמה ממנה נעצרה לזמן קצר. אפשר לכבות את ה‑Wi‑Fi ולהירשם דרך הגלישה הסלולרית, או לנסות שוב מאוחר יותר.'
+      : 'היו יותר מדי ניסיונות כניסה. כדאי לחכות כמה דקות ולנסות שוב.';
+  }
+  if (c === 'auth/network-request-failed' || c === 'auth/timeout' || c === 'auth/internal-error') {
+    T('auth_network');
+    return 'השרת לא ענה כרגע. בדקו את החיבור לאינטרנט ונסו שוב בעוד רגע.';
+  }
+  if (c === 'auth/user-disabled') return 'החשבון הזה הושבת.';
+  if (c === 'auth/operation-not-allowed' || c === 'auth/quota-exceeded') { T('auth_closed'); return 'ההרשמה סגורה זמנית. נסו שוב מאוחר יותר.'; }
+  return '';
+}
+// One request at a time: under load the answer can take a few seconds, and a
+// second tap would send it again (a second sign-up then fails as "name taken")
+let _authBusy = false;
+function authBusy(formId, on) {
+  _authBusy = on;
+  const btn = document.querySelector('#' + formId + ' .login-btn:not(.secondary)');
+  if (!btn) return;
+  if (on) { btn.dataset.label = btn.dataset.label || btn.textContent; btn.disabled = true; btn.textContent = 'רגע…'; }
+  else { btn.disabled = false; if (btn.dataset.label) btn.textContent = btn.dataset.label; }
+}
+
 async function handleLogin() {
+  if (_authBusy) return;
   let email = document.getElementById('login-username').value.trim();
   const password = document.getElementById('login-password').value;
   
@@ -8739,6 +8903,7 @@ async function handleLogin() {
     email = email.toLowerCase() + '@ta35-stocks.com';
   }
   
+  authBusy('login-form', true);
   try {
     // "Remember me" off: the session ends when the app/tab is closed
     const remember = document.getElementById('login-remember');
@@ -8766,12 +8931,15 @@ async function handleLogin() {
     } else if (error.code === 'auth/invalid-credential') {
       showError('שם משתמש או סיסמה שגויים');
     } else {
-      showError('שגיאה בהתחברות: ' + error.message);
+      showError(authErrorText(error, 'login') || `ההתחברות לא הצליחה (${error.code || 'שגיאה'}). נסו שוב בעוד רגע.`);
     }
+  } finally {
+    authBusy('login-form', false);
   }
 }
 
 async function handleRegister() {
+  if (_authBusy) return;
   let username = document.getElementById('register-username').value.trim().toLowerCase();
   const password = document.getElementById('register-password').value;
   const passwordConfirm = document.getElementById('register-password-confirm').value;
@@ -8806,6 +8974,7 @@ async function handleRegister() {
   
   const email = username + '@ta35-stocks.com';
   
+  authBusy('register-form', true);
   try {
     // יצירת חשבון חדש ב-Firebase Authentication
     const userCredential = await auth.createUserWithEmailAndPassword(email, password);
@@ -8840,8 +9009,10 @@ async function handleRegister() {
     } else if (error.code === 'auth/weak-password') {
       showError('הסיסמה חלשה מדי - לפחות 6 תווים');
     } else {
-      showError('שגיאה ביצירת חשבון: ' + error.message);
+      showError(authErrorText(error, 'register') || `יצירת החשבון לא הצליחה (${error.code || 'שגיאה'}). נסו שוב בעוד רגע.`);
     }
+  } finally {
+    authBusy('register-form', false);
   }
 }
 
@@ -8885,22 +9056,17 @@ auth.onAuthStateChanged(async (user) => {
       switchView();
       
       // === LOAD DATA IN BACKGROUND ===
-      try { await loadUserData(currentUser); } catch(e) { console.error('loadUserData error:', e); }
-      try { if (fixAverageCosts()) saveUserData(); } catch (e) { console.warn('average cost:', e); }
-      // orders whose level was crossed while the app was closed fill at the next price
-      try { checkPositionOrders(); } catch (e) {}
-      try { initializeWatchlists(); } catch(e) { console.error('initWatchlists error:', e); }
-      try { updateAlertButton(); } catch(e) {}
-      try { updateAlertsBadge(); } catch(e) {}
-
-      // Smart profile/tour trigger (after data loads so we know user state)
-      try { maybeTriggerOnboardingFlow(); } catch(e) { console.error('onboarding trigger error:', e); }
+      let loaded = false;
+      try { loaded = await loadUserData(currentUser); } catch(e) { console.error('loadUserData error:', e); }
+      if (loaded) afterUserData(); else userLoadFailed();
       
       // Render dashboard IMMEDIATELY (even without market data)
       try { renderDashboard(); } catch(e) { console.error('renderDashboard initial error:', e); }
       
-      // Fetch market data (non-blocking) - re-render when done
-      fetchData().then(() => {
+      // Fetch market data (non-blocking) - re-render when done. The login
+      // screen has usually just loaded the sheet: no second download for it.
+      const sheetFresh = window._sheetLive && Date.now() - _lastFetchAt < REFRESH_OPEN;
+      (_fetchInFlight || (sheetFresh ? Promise.resolve(scheduleRefresh()) : fetchData())).then(() => {
         try { renderDashboard(); } catch(e) { console.error('renderDashboard error:', e); }
         try { checkMonthlyBudgetInjection(); } catch(e) { console.error('Budget injection check:', e); }
       }).catch(e => console.error('fetchData error:', e));
@@ -9814,6 +9980,7 @@ function setBuyMode(mode) {
 }
 
 function openAddToPortfolio(id) {
+  if (userNotLoaded()) return;
   currentAddingStock = id;
   const company = companies.find(c => c.id === id);
   document.getElementById('popup-title').textContent = `קנה ${company.name}`;
@@ -9974,6 +10141,7 @@ async function confirmAddToPortfolio() {
 }
 
 function openSellPopup(id) {
+  if (userNotLoaded()) return;
   currentSellingStock = id;
   const holding = portfolio.find(p => p.id === id);
   if (!holding) return;
@@ -12999,9 +13167,9 @@ async function maybeTriggerOnboardingFlow() {
   if (!currentUser || !db) return;
 
   try {
-    // Check user's onboarding state from Firestore
-    const doc = await db.collection('users').doc(currentUser).get();
-    const data = doc.exists ? doc.data() : {};
+    // Check user's onboarding state from Firestore (as read at sign-in)
+    let data = signInDoc();
+    if (!data) { const doc = await db.collection('users').doc(currentUser).get(); data = doc.exists ? doc.data() : {}; }
 
     // If user already completed profile + tour, don't show anything
     if (data.investorProfile && data.tourCompleted) {
@@ -15449,34 +15617,37 @@ async function checkAndUpdateCrown() {
     const topData = topDoc.data();
     const topUserId = topDoc.id;
 
-    // Get current crown holder state (who was #1 last time we checked)
-    const stateDoc = await db.collection('leaderboard_state').doc(SEASON_ID).get();
-    const state = stateDoc.exists ? stateDoc.data() : {};
-
     const now = new Date();
     const today = now.toISOString().split('T')[0]; // YYYY-MM-DD
 
-    if (state.topUserId === topUserId) {
-      // Same user is still #1 - possibly increment their day count
-      if (state.lastCheckDate !== today) {
-        // A new day has started - increment crown days
-        const newDays = (state.crownDays || 0) + 1;
-
-        // Update state
-        await db.collection('leaderboard_state').doc(SEASON_ID).set({
-          topUserId,
-          topDisplayName: topData.displayName,
-          crownDays: newDays,
-          crownStartDate: state.crownStartDate || today,
-          lastCheckDate: today
-        }, { merge: true });
-
-        // Update the user's record
-        await db.collection(LEADERBOARD).doc(topUserId).update({
-          crownDays: newDays,
-          currentMedal: getMedalLevel(newDays)
-        });
+    // Who held the crown when last checked, read and moved on in one
+    // transaction: many players open the app at once (the market opening, a
+    // class), and each used to see the change and record it again: the same
+    // "you lost the crown" notice and medal several times over. Now only the
+    // app whose transaction wins records it.
+    const stateRef = db.collection('leaderboard_state').doc(SEASON_ID);
+    const step = await db.runTransaction(async tx => {
+      const cur = await tx.get(stateRef);
+      const st = cur.exists ? cur.data() : {};
+      if (st.topUserId === topUserId) {
+        if (st.lastCheckDate === today) return null;
+        const newDays = (st.crownDays || 0) + 1;
+        tx.set(stateRef, { topUserId, topDisplayName: topData.displayName, crownDays: newDays,
+          crownStartDate: st.crownStartDate || today, lastCheckDate: today }, { merge: true });
+        return { kind: 'day', newDays };
       }
+      tx.set(stateRef, { topUserId, topDisplayName: topData.displayName, crownDays: 1, crownStartDate: today, lastCheckDate: today });
+      return { kind: 'change', state: st };
+    });
+    if (!step) return;
+    const state = step.state || {};
+
+    if (step.kind === 'day') {
+      // Same user is still #1 on a new day: their record follows the state
+      await db.collection(LEADERBOARD).doc(topUserId).update({
+        crownDays: step.newDays,
+        currentMedal: getMedalLevel(step.newDays)
+      });
     } else {
       // CROWN CHANGED! Previous #1 lost their throne
       if (state.topUserId && state.crownDays > 0) {
@@ -15521,15 +15692,7 @@ async function checkAndUpdateCrown() {
         }
       }
 
-      // New #1 starts with 1 day
-      await db.collection('leaderboard_state').doc(SEASON_ID).set({
-        topUserId,
-        topDisplayName: topData.displayName,
-        crownDays: 1,
-        crownStartDate: today,
-        lastCheckDate: today
-      });
-
+      // New #1 starts with 1 day (the state already says so, from the transaction)
       await db.collection(LEADERBOARD).doc(topUserId).update({
         crownDays: 1,
         currentMedal: getMedalLevel(1)
@@ -16277,6 +16440,7 @@ async function saveFieldToFirebase(fieldName, data) {
     const ref = db.collection('users').doc(currentUser);
     const updateObj = {};
     updateObj[fieldName] = data;
+    if (window._userDoc) (window._userDoc.dirty = window._userDoc.dirty || {})[fieldName] = true;
 
     try {
       await ref.update(updateObj);
@@ -16302,6 +16466,9 @@ async function loadFieldFromFirebase(fieldName) {
   }
   if (!currentUser) return null;
   
+  // (the document as read at sign-in, unless this visit saved the field since)
+  const d0 = signInDoc();
+  if (d0 && !(window._userDoc.dirty || {})[fieldName]) return d0[fieldName] || null;
   try {
     const doc = await db.collection('users').doc(currentUser).get();
     if (doc.exists && doc.data()[fieldName]) {
@@ -21632,6 +21799,8 @@ function admRender() {
   const clicks = admTotal(R, 'ctl', 'click_'), copies = admG(R, 'ctl', 'copy');
   // health
   const sheetFail = admG(R, 'sys', 'sheet_fail'), sheetProxy = admG(R, 'sys', 'sheet_proxy'), jsErr = admG(R, 'sys', 'js_error');
+  const signupLimited = admG(R, 'sys', 'signup_limited'), loginLimited = admG(R, 'sys', 'login_limited'), authNet = admG(R, 'sys', 'auth_network');
+  const userLoadFail = admG(R, 'sys', 'user_load_fail'), saveFail = admG(R, 'sys', 'save_fail'), saveSlow = admG(R, 'sys', 'save_slow');
   const visits = admG(R, 'k', 'ses');
   // Why the sheet failed, and this device's last attempt
   const WHY = { timeout: 'לא ענה בזמן', network: 'בעיית רשת', html: 'החזיר דף במקום נתונים', not_csv: 'החזיר תוכן לא צפוי' };
@@ -21762,6 +21931,10 @@ function admRender() {
         <li>${health(sheetFail, 'נתוני המניות נטענו בכל הביקורים', `נתוני המניות לא נטענו ${admNum(sheetFail)} פעמים`)}<small>${admNum(sheetProxy)} פעמים נטענו דרך שרת גיבוי, ${admNum(admG(R, 'sys', 'sheet_slow'))} פעמים Google ענה לאט (מעל 6 שניות), ${admNum(admG(R, 'sys', 'sheet_partial'))} פעמים חלק מהמניות עוד היו בטעינה בגיליון.${sheetWhy ? ` סיבות: ${sheetWhy}.` : ''}</small></li>
         <li><span class="adm-st ${devDiag && devDiag.ok ? 'ok' : 'warn'}"><i aria-hidden="true">${devDiag && devDiag.ok ? '✓' : '!'}</i>במכשיר הזה</span><small>${devDiagText}</small></li>
         <li>${health(jsErr, 'לא נרשמו שגיאות באפליקציה', `${admNum(jsErr)} שגיאות באפליקציה`)}<small>${visits ? `ב-${admNum(visits)} ביקורים` : ''}</small></li>
+        <li>${health(signupLimited + loginLimited, 'אף כניסה או הרשמה לא נחסמה', `${admNum(signupLimited)} הרשמות ו-${admNum(loginLimited)} כניסות נחסמו זמנית`)}<small>${signupLimited
+          ? 'זו מגבלה של Firebase: עד 100 הרשמות בשעה מאותה רשת, וכל ה‑Wi‑Fi של הקמפוס נחשב לרשת אחת. לפני אירוע אפשר לתזמן הגדלה זמנית במסוף של Firebase, בהגדרות של Authentication.'
+          : 'זו מגבלה של Firebase: עד 100 הרשמות בשעה מאותה רשת.'}${authNet ? ` ${admNum(authNet)} פעמים שרת ההתחברות לא ענה.` : ''}</small></li>
+        <li>${health(userLoadFail + saveFail, 'התיקים נטענו ונשמרו בכל הביקורים', `${admNum(userLoadFail)} פעמים תיק לא נטען, ${saveFail === 1 ? 'שמירה אחת נכשלה' : admNum(saveFail) + ' שמירות נכשלו'}`)}<small>${admNum(saveSlow)} פעמים שמירה התעכבה יותר מ-8 שניות. כשהמספרים עולים יחד, בדרך כלל נגמרה המכסה היומית החינמית של Firebase: 50 אלף קריאות ו-20 אלף כתיבות ביום. היא מתאפסת בסביבות 10:00 בבוקר.</small></li>
       </ul>
     </section>
 
@@ -27020,8 +27193,9 @@ async function taLoadStats() {
   try { local = JSON.parse(localStorage.getItem('ta_stats_' + taUid()) || 'null'); } catch (e) {}
   if (typeof db === 'undefined' || !db || taUid() === 'guest') { taStats = taFix(local); return taStats; }
   try {
-    const doc = await db.collection('users').doc(currentUser).get();
-    const remote = doc.exists ? doc.data().traderAcademyStats : null;
+    let d = signInDoc();
+    if (!d) { const doc = await db.collection('users').doc(currentUser).get(); d = doc.exists ? doc.data() : {}; }
+    const remote = d.traderAcademyStats || null;
     taStats = taFix(remote && (remote.career || remote.reads || remote.live) ? remote : (local || remote));
   } catch (e) {
     console.warn('Trader Academy stats not loaded:', e && e.message);
@@ -27032,6 +27206,8 @@ async function taLoadStats() {
 async function taSaveStats() {
   if (!taStats) return;
   try { localStorage.setItem('ta_stats_' + taUid(), JSON.stringify(taStats)); } catch (e) {}
+  // the sign-in copy of the user document follows, so a later load reads these
+  try { const u = window._userDoc; if (u && u.uid === currentUser) u.data.traderAcademyStats = JSON.parse(JSON.stringify(taStats)); } catch (e) {}
   if (typeof db === 'undefined' || !db || taUid() === 'guest') return;
   try {
     await db.collection('users').doc(currentUser).set({
