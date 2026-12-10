@@ -7690,36 +7690,65 @@ setTimeout(() => {
   <div class="modal" id="modal-box"></div>
 </div>
 
+<!-- The trade ticket: what is bought, how many, and what it costs, live -->
 <div class="simple-popup" id="add-portfolio-popup">
-  <div class="simple-popup-box">
-    <h3 id="popup-title">הוסף לתיק הדמה</h3>
-    <p id="portfolio-popup-info" style="margin-bottom:12px;color:var(--text-secondary);font-size:13px"></p>
-    <div style="display:flex;gap:4px;margin-bottom:10px">
-      <button class="sort-btn active" id="buy-mode-qty" onclick="setBuyMode('qty')" style="flex:1;font-size:12px;padding:6px">לפי כמות</button>
-      <button class="sort-btn" id="buy-mode-amount" onclick="setBuyMode('amount')" style="flex:1;font-size:12px;padding:6px">לפי סכום ₪</button>
+  <div class="simple-popup-box tk" role="dialog" aria-modal="true" aria-labelledby="popup-title">
+    <div class="tk-head">
+      <span class="tk-k">פקודת קנייה · תיק דמה</span>
+      <h3 id="popup-title">הוסף לתיק הדמה</h3>
+      <p id="portfolio-popup-info"></p>
+    </div>
+    <div class="tk-cut" aria-hidden="true"></div>
+    <div class="tk-mode" role="group" aria-label="איך לקנות">
+      <button class="sort-btn active" id="buy-mode-qty" onclick="setBuyMode('qty')">לפי כמות</button>
+      <button class="sort-btn" id="buy-mode-amount" onclick="setBuyMode('amount')">לפי סכום ₪</button>
     </div>
     <div id="buy-qty-input">
-      <input type="number" class="simple-popup-input" id="portfolio-quantity" placeholder="כמות מניות" min="1" step="1">
+      <div class="tk-step">
+        <button type="button" onclick="tkStep('portfolio-quantity', 1)" aria-label="עוד מניה">+</button>
+        <input type="number" class="simple-popup-input" id="portfolio-quantity" placeholder="כמות מניות" min="1" step="1" inputmode="numeric" oninput="buyTicket()">
+        <button type="button" onclick="tkStep('portfolio-quantity', -1)" aria-label="מניה אחת פחות">−</button>
+      </div>
     </div>
     <div id="buy-amount-input" style="display:none">
-      <input type="number" class="simple-popup-input" id="portfolio-amount" placeholder="סכום להשקעה (₪)" min="1" step="1">
-      <div id="buy-amount-calc" style="font-size:12px;color:var(--text-tertiary);margin-top:4px;margin-bottom:8px;text-align:center"></div>
+      <input type="number" class="simple-popup-input" id="portfolio-amount" placeholder="סכום להשקעה (₪)" min="1" step="1" inputmode="decimal">
+      <div id="buy-amount-calc" class="tk-calc"></div>
     </div>
+    <div class="tk-chips" role="group" aria-label="חלק מהמזומן">
+      <button type="button" onclick="tkBuyShare(.1)">10% מהמזומן</button>
+      <button type="button" onclick="tkBuyShare(.25)">25%</button>
+      <button type="button" onclick="tkBuyShare(.5)">50%</button>
+      <button type="button" onclick="tkBuyShare(1)">הכל</button>
+    </div>
+    <dl class="tk-sum" id="buy-ticket" aria-live="polite"></dl>
     <div class="simple-popup-btns">
-      <button class="simple-popup-btn primary" onclick="confirmAddToPortfolio()">הוסף</button>
+      <button class="simple-popup-btn primary" onclick="confirmAddToPortfolio()">קנייה</button>
       <button class="simple-popup-btn secondary" onclick="closeAddPortfolioPopup()">ביטול</button>
     </div>
   </div>
 </div>
 
 <div class="simple-popup" id="sell-popup">
-  <div class="simple-popup-box">
-    <h3 id="sell-popup-title">מכור מניות</h3>
-    <p id="sell-popup-info" style="margin-bottom:12px;color:var(--text-secondary);font-size:14px"></p>
-    <input type="number" class="simple-popup-input" id="sell-quantity" placeholder="כמות למכירה" min="1" step="1">
-    <button type="button" onclick="sellAllShares()" class="bn-btn ghost block sell-all">מכירת כל המניות</button>
+  <div class="simple-popup-box tk sell" role="dialog" aria-modal="true" aria-labelledby="sell-popup-title">
+    <div class="tk-head">
+      <span class="tk-k">פקודת מכירה · תיק דמה</span>
+      <h3 id="sell-popup-title">מכור מניות</h3>
+      <p id="sell-popup-info"></p>
+    </div>
+    <div class="tk-cut" aria-hidden="true"></div>
+    <div class="tk-step">
+      <button type="button" onclick="tkStep('sell-quantity', 1)" aria-label="עוד מניה">+</button>
+      <input type="number" class="simple-popup-input" id="sell-quantity" placeholder="כמות למכירה" min="1" step="1" inputmode="numeric" oninput="sellTicket()">
+      <button type="button" onclick="tkStep('sell-quantity', -1)" aria-label="מניה אחת פחות">−</button>
+    </div>
+    <div class="tk-chips" role="group" aria-label="חלק מההחזקה">
+      <button type="button" onclick="tkSellShare(.25)">רבע</button>
+      <button type="button" onclick="tkSellShare(.5)">חצי</button>
+      <button type="button" onclick="sellAllShares()" class="sell-all">הכל</button>
+    </div>
+    <dl class="tk-sum" id="sell-ticket" aria-live="polite"></dl>
     <div class="simple-popup-btns">
-      <button class="simple-popup-btn primary" onclick="confirmSell()" style="background:var(--danger)">מכור</button>
+      <button class="simple-popup-btn primary" onclick="confirmSell()" style="background:var(--danger)">מכירה</button>
       <button class="simple-popup-btn secondary" onclick="closeSellPopup()">ביטול</button>
     </div>
   </div>
@@ -9776,10 +9805,12 @@ function setBuyMode(mode) {
       if (calcEl) {
         calcEl.textContent = amt > 0 ? `= ${qty} מניות × ₪${company.price.toFixed(2)} = ₪${(qty * company.price).toFixed(0)}` : '';
       }
+      buyTicket();
     };
   } else {
     document.getElementById('portfolio-quantity').focus();
   }
+  try { buyTicket(); } catch (e) {}
 }
 
 function openAddToPortfolio(id) {
@@ -9798,7 +9829,55 @@ function openAddToPortfolio(id) {
   }
   
   setBuyMode('qty');
+  buyTicket();
   document.getElementById('add-portfolio-popup').classList.add('open');
+}
+
+// The ticket: + and −, a share of the cash or of the holding, and the sums, live
+const tkNis = n => '₪' + Math.round(n).toLocaleString('he-IL');
+function tkStep(id, d) {
+  const el = document.getElementById(id); if (!el) return;
+  el.value = Math.max(0, (parseInt(el.value) || 0) + d) || '';
+  (id === 'sell-quantity' ? sellTicket : buyTicket)();
+}
+function tkBuyShare(f) {
+  const c = companies.find(x => x.id === currentAddingStock); if (!c || !(c.price > 0)) return;
+  setBuyMode('qty');
+  document.getElementById('portfolio-quantity').value = Math.max(0, Math.floor(cash * f / c.price)) || '';
+  buyTicket();
+}
+function buyTicket() {
+  const box = document.getElementById('buy-ticket'), c = companies.find(x => x.id === currentAddingStock);
+  if (!box || !c) return;
+  let q;
+  if (buyMode === 'amount') q = Math.floor((parseFloat(document.getElementById('portfolio-amount').value) || 0) / c.price);
+  else q = parseInt(document.getElementById('portfolio-quantity').value) || 0;
+  if (!(q > 0)) { box.innerHTML = `<div><dt>מחיר למניה</dt><dd>₪${c.price.toFixed(2)}</dd></div><div><dt>במזומן</dt><dd>${tkNis(cash)}</dd></div>`; box.classList.remove('over'); return; }
+  const cost = q * c.price, left = cash - cost;
+  const worth = (typeof calculatePortfolioStats === 'function' ? calculatePortfolioStats().totalPortfolioWorth : 0) || (cash + cost);
+  box.classList.toggle('over', left < 0);
+  box.innerHTML = `
+    <div><dt>${q} × ₪${c.price.toFixed(2)}</dt><dd class="big">${tkNis(cost)}</dd></div>
+    <div><dt>נשאר במזומן</dt><dd>${left < 0 ? 'חסרים ' + tkNis(-left) : tkNis(left)}</dd></div>
+    <div><dt>מהתיק שלך</dt><dd>${(cost / worth * 100).toFixed(1)}%${cost / worth > 0.1 ? ' <small>יותר מ-10% במניה אחת</small>' : ''}</dd></div>`;
+}
+function tkSellShare(f) {
+  const h = portfolio.find(p => p.id === currentSellingStock); if (!h) return;
+  document.getElementById('sell-quantity').value = Math.max(1, Math.round(h.quantity * f));
+  sellTicket();
+}
+function sellTicket() {
+  const box = document.getElementById('sell-ticket'), h = portfolio.find(p => p.id === currentSellingStock);
+  const c = companies.find(x => x.id === currentSellingStock);
+  if (!box || !h || !c) return;
+  const q = Math.min(parseInt(document.getElementById('sell-quantity').value) || 0, h.quantity);
+  if (!(q > 0)) { box.innerHTML = `<div><dt>מחיר עכשיו</dt><dd>₪${c.price.toFixed(2)}</dd></div><div><dt>קנית בממוצע</dt><dd>₪${h.buyPrice.toFixed(2)}</dd></div>`; return; }
+  const gross = q * c.price, profit = (c.price - h.buyPrice) * q, tax = profit > 0 ? Math.round(profit * 0.25) : 0;
+  box.innerHTML = `
+    <div><dt>${q} × ₪${c.price.toFixed(2)}</dt><dd>${tkNis(gross)}</dd></div>
+    <div><dt>${profit >= 0 ? 'רווח' : 'הפסד'} מול הקנייה</dt><dd class="${profit >= 0 ? 'up' : 'dn'}">${profit >= 0 ? '+' : '−'}${tkNis(Math.abs(profit))}</dd></div>
+    ${tax ? `<div><dt>מס רווחי הון (25%)</dt><dd>−${tkNis(tax)}</dd></div>` : ''}
+    <div><dt>ייכנס למזומן</dt><dd class="big">${tkNis(gross - tax)}</dd></div>`;
 }
 
 function closeAddPortfolioPopup() {
@@ -9903,6 +9982,7 @@ function openSellPopup(id) {
   document.getElementById('sell-popup-info').textContent = `יש לך ${holding.quantity} מניות`;
   document.getElementById('sell-quantity').value = '';
   document.getElementById('sell-quantity').max = holding.quantity;
+  sellTicket();
   document.getElementById('sell-popup').classList.add('open');
   document.getElementById('sell-quantity').focus();
 }
@@ -9916,6 +9996,7 @@ function sellAllShares() {
   const holding = portfolio.find(p => p.id === currentSellingStock);
   if (!holding) return;
   document.getElementById('sell-quantity').value = holding.quantity;
+  sellTicket();
 }
 
 // One sale: the cash (after 25% capital gains tax on a profit), the position,
@@ -11116,13 +11197,14 @@ function openModal(id) {
   }
 
   spv.innerHTML = `
-    <div class="sp-hero ${up ? 'up' : 'down'}">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
-        <div class="sp-hero-badge">${c.id}</div>
-        <div class="sp-hero-sector">${c.sector}${c.index ? ' · ' + c.index : ''}${c.retired ? ' · יצאה מהמדד, מחיר אחרון ידוע' : ''}</div>
-      </div>
-      <div class="sp-hero-price">₪${c.price.toFixed(2)}</div>
-      <div class="sp-hero-change" style="color:${color}">${sign}${c.change.toFixed(2)} (${sign}${c.changePercent.toFixed(2)}%)</div>
+    <div class="td2-note sp-note ${up ? 'up' : 'down'}">
+      <svg class="ar-rose" aria-hidden="true"><use href="#x3-rose"/></svg>
+      <div class="td2-top"><span class="ba-serial">${escapeHtml(c.id)}</span><span class="sp-note-tag">${escapeHtml(c.sector)}${c.index ? ' · ' + c.index : ''}</span></div>
+      ${c.retired ? '<div class="sp-note-ret">יצאה מהמדד, מחיר אחרון ידוע</div>' : ''}
+      <div class="td2-label">מחיר אחרון</div>
+      <div class="td-big">₪${c.price.toFixed(2)}</div>
+      <div class="td-delta ${up ? '' : 'dn'}">${up ? '▲' : '▼'} ${sign}${c.change.toFixed(2)} · ${sign}${c.changePercent.toFixed(2)}% היום</div>
+      <div class="sp-note-per" id="sp-periods">${periodBoxesHTML(c)}</div>
     </div>
 
     <!-- Action bar - no duplicate "buy" button -->
@@ -11211,10 +11293,6 @@ function openModal(id) {
           </div>
         </div>
 
-        <div class="sp-section">
-          <div class="sp-section-title"><i data-lucide="pie-chart" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-left:4px"></i> ביצועים לפי תקופה</div>
-          <div id="sp-periods" style="display:flex;gap:6px;margin-bottom:12px">${periodBoxesHTML(c)}</div>
-        </div>
 
         ${c.description ? `
         <div class="sp-section">
@@ -19866,7 +19944,7 @@ function renderCompare() {
           <span class="cmp-slot-hint">בחירת מניה</span>
         `}
       </div>
-      <div class="cmp-vs">מול</div>
+      <span class="cmp-vs x3c x3m-dark" aria-hidden="true">מול</span>
       <div class="cmp-slot ${slot2 ? 'filled' : ''}" onclick="cmpOpenSelect(1)">
         ${slot2 ? `
           <div class="cmp-slot-name">${slot2.name}</div>
@@ -19950,7 +20028,16 @@ function renderCompare() {
       </div>` : ''}
     `;
   } else if (compareSelectingSlot < 0) {
-    html += `<p class="bn-empty">בחרו שתי מניות כדי להשוות ביניהן</p>`;
+    // pairs worth comparing: rivals in the same field
+    const PAIRS = [['LUMI', 'POLI', 'שני הבנקים הגדולים'], ['HARL', 'PHOE', 'ביטוח'], ['ESLT', 'NXSN', 'ביטחון וטכנולוגיה'],
+      ['AZRG', 'MLSR', 'נדל"ן מניב'], ['TEVA', 'NICE', 'ענקיות דו-רשומות'], ['ORA', 'ENLT', 'אנרגיה ירוקה']];
+    const nm = id => { const co = companies.find(x => x.id === id); return co ? co.name.trim() : ''; };
+    const pairs = PAIRS.filter(([a, b]) => nm(a) && nm(b));
+    html += `<p class="bn-empty">בחרו שתי מניות כדי להשוות ביניהן${pairs.length ? ', או התחילו מזוג:' : ''}</p>
+      ${pairs.length ? `<div class="cmp-sug"><div class="cmp-pairs">${pairs.map(([a, b, why]) => `
+        <button type="button" class="cmp-pair" onclick="compareSlots=['${a}','${b}']; compareSelectingSlot=-1; renderCompare()">
+          <b>${escapeHtml(nm(a))}</b><em>מול</em><b>${escapeHtml(nm(b))}</b><span class="cmp-pair-k">${why}</span>
+        </button>`).join('')}</div></div>` : ''}`;
   }
 
   c.innerHTML = html;
@@ -24406,7 +24493,8 @@ async function loadTopInvestors() {
       return;
     }
 
-    target.innerHTML = investors.map(inv => renderInvestorCard(inv, 'leaderboard')).join('');
+    const metal = ['', 'silver', 'bronze'];
+    target.innerHTML = investors.map((inv, i) => `<div class="dv-rank">${i < 3 ? x3Coin(i + 1, metal[i]) : `<span class="dv-n">${i + 1}</span>`}${renderInvestorCard(inv, 'leaderboard')}</div>`).join('');
   } catch(e) {
     console.error('Top investors failed:', e);
     target.innerHTML = `<div style="text-align:center;padding:20px;color:var(--text-tertiary);font-size:12px">שגיאה בטעינה</div>`;
@@ -31109,6 +31197,73 @@ body:has(.add-stocks-modal.open) .toast-container { z-index: 100002; }
 .pd-col.vacant { cursor: default; opacity: .55; }
 .pd-col.vacant b { font-family: inherit; font-size: 13.5px; font-weight: 500; color: var(--ba-ink-2); }
 .pd-col.vacant .pd-r { font-weight: 400; color: var(--ba-ink-2); }
+/* the stock page: the same note, with the periods along its foot */
+.sp-note { margin: 12px 0 10px; }
+.sp-note .td-big { font-size: clamp(44px, 13vw, 58px); }
+.sp-note-tag { font-size: 12px; color: var(--ba-ink-2); padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--ba-ink) 6%, transparent); }
+.sp-note-ret { margin-top: 8px; font-size: 12.5px; color: var(--ba-down); }
+.sp-note-per { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 14px -13px 7px; padding: 10px 0 12px; border-top: 1px solid color-mix(in srgb, var(--gold) 40%, var(--ba-rule)); }
+.sp-note-per .sp-per { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 0 2px; }
+.sp-note-per .sp-per + .sp-per { border-inline-start: 1px solid var(--ba-rule); }
+.sp-note-per .sp-per span { font-size: 11.5px; white-space: nowrap; }
+.sp-note-per .sp-per b { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ba-ink-2); white-space: nowrap; }
+.sp-note-per .sp-per b.up { color: var(--ba-up); } .sp-note-per .sp-per b.dn { color: var(--ba-down); }
+
+/* the trade ticket */
+.simple-popup-box.tk { max-width: 380px; padding: 0; overflow: hidden; border-radius: 20px; background: var(--ba-paper); color: var(--ba-ink);
+  border: 1px solid color-mix(in srgb, var(--ba-ink) 20%, transparent); box-shadow: 0 30px 60px -24px rgba(0, 0, 0, .6); }
+.tk-head { padding: 18px 20px 14px;
+  background: radial-gradient(80% 100% at 100% 0%, color-mix(in srgb, var(--ba-up) 16%, transparent), transparent 64%),
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--ba-ink) 4%, transparent) 0 1px, transparent 1px 6px); }
+.tk.sell .tk-head { background: radial-gradient(80% 100% at 100% 0%, color-mix(in srgb, var(--ba-down) 15%, transparent), transparent 64%),
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--ba-ink) 4%, transparent) 0 1px, transparent 1px 6px); }
+.tk-k { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .12em; color: var(--ba-up); }
+.tk.sell .tk-k { color: var(--ba-down); }
+.tk-head h3 { margin: 4px 0 2px; font-family: var(--ba-serif); font-size: 22px; line-height: 1.2; color: var(--ba-ink); }
+.tk-head p { margin: 0; font-size: 13.5px; color: var(--ba-ink-2); }
+.tk-cut { height: 0; margin: 0 12px 14px; border-top: 2px dashed var(--ba-rule); }
+.tk-mode, .tk #buy-qty-input, .tk #buy-amount-input, .tk > .tk-step, .tk-chips, .tk-sum, .tk .simple-popup-btns { margin-inline: 18px; }
+.tk-mode { display: flex; gap: 6px; margin-bottom: 10px; }
+.tk-mode .sort-btn { flex: 1; min-height: 38px; padding: 6px; border-radius: 99px; font-size: 13px; }
+.tk-step { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 8px; }
+.tk-step button { height: 48px; border: 1.5px solid var(--ba-rule); border-radius: 50%; background: var(--ba-paper); color: var(--ba-ink); font: inherit; font-size: 24px; line-height: 1; cursor: pointer;
+  box-shadow: 0 3px 0 var(--ba-rule); }
+.tk-step button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ba-rule); }
+.tk .simple-popup-input { margin: 0; text-align: center; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tk-calc { margin-top: 6px; font-size: 12.5px; color: var(--ba-ink-2); text-align: center; }
+.tk-chips { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+.tk-chips button { flex: none; min-height: 34px; margin: 0; padding: 4px 12px; border: 1px solid var(--ba-rule); border-radius: 99px; background: none; color: var(--ba-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.tk-chips button:active { background: color-mix(in srgb, var(--ba-ink) 8%, transparent); }
+.tk-sum { margin-top: 14px; margin-bottom: 0; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--ba-ink) 5%, transparent); }
+.tk-sum > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0; }
+.tk-sum > div + div { border-top: 1px dashed var(--ba-rule); }
+.tk-sum dt { font-size: 13.5px; color: var(--ba-ink-2); }
+.tk-sum dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: left; }
+.tk-sum dd.big { font-family: var(--ba-serif); font-size: 21px; }
+.tk-sum dd.up { color: var(--ba-up); } .tk-sum dd.dn { color: var(--ba-down); }
+.tk-sum dd small { display: block; font-size: 11.5px; font-weight: 500; color: var(--ba-down); }
+.tk-sum.over > div:nth-child(2) dd { color: var(--ba-down); }
+.tk .simple-popup-btns { margin-top: 14px; margin-bottom: 18px; }
+.tk .simple-popup-btn.primary { background: var(--ba-up) !important; color: #fff !important; }
+.tk.sell .simple-popup-btn.primary { background: var(--ba-down) !important; }
+.tk input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.tk input[type=number]::-webkit-inner-spin-button, .tk input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+/* compare: a coin between the two, and pairs to start from */
+.cmp-vs.x3c { --s: 46px; align-self: center; font-size: 21px; }
+.cmp-sug { margin-top: 18px; }
+.cmp-pairs { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.cmp-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 1px solid var(--ba-rule); border-radius: 14px;
+  background: var(--ba-paper); box-shadow: 0 3px 0 var(--ba-rule); color: var(--ba-ink); font: inherit; cursor: pointer; }
+.cmp-pair:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ba-rule); }
+.cmp-pair b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--ba-serif); font-size: 16px; }
+.cmp-pair b:first-child { text-align: right; } .cmp-pair b:last-child { text-align: left; }
+.cmp-pair em { font-style: normal; font-size: 12px; color: var(--ba-ink-2); }
+.cmp-pair-k { display: block; grid-column: 1 / -1; font-size: 12px; color: var(--ba-ink-2); text-align: center; }
+/* discover: the first three investors with their medal */
+.dv-rank { display: flex; align-items: center; gap: 10px; }
+.dv-rank > .investor-card { flex: 1; min-width: 0; }
+.dv-rank .x3c { --s: 34px; font-size: 19px; }
+.dv-n { flex: none; width: 34px; text-align: center; font-weight: 700; color: var(--ba-ink-2); font-variant-numeric: tabular-nums; }
 /* ---- Cocktailisimo, full screen on entering Learn: black marble and gold ---- */
 html.ctl-ad-open, html.ctl-ad-open body { overflow: hidden; }
 html.ctl-ad-open .toast-container { z-index: 100006; }
