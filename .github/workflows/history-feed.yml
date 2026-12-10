@@ -8,8 +8,6 @@ on:
     - cron: '25 6-17/2 * * 1-5'   # every two hours around the trading day in Tel Aviv
     - cron: '25 9 * * 0,6'        # once a day at the weekend
   workflow_dispatch:
-  push:   # a test run from this branch; removed before merging
-    branches: [claude/history-feed-job]
 permissions:
   contents: write
 concurrency:
