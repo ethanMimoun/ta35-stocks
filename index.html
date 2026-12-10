@@ -9320,6 +9320,8 @@ function applySheet(text, at, live) {
   companies.push(...parsed, ...kept);
   syncRetiredHoldings();
   try { mergeHistoricalCache(); } catch (e) {}
+  try { applyHistoryFeed(); } catch (e) {}
+  try { keepPeriods(); } catch (e) { console.warn('periods:', e); }
   try { parseGlobalDataFromCSV(text); } catch (e) { console.log('Global data parse:', e); }
   try { parseIndexPeriods(text); } catch (e) {}
   window._rawCSV = text;
@@ -9363,6 +9365,7 @@ async function fetchSheetData() {
 
   const got = await loadSheetText();
   const applied = got.text ? applySheet(got.text, Date.now(), true) : { ok: false, rows: 0 };
+  setTimeout(() => { loadHistoryFeed().then(() => { try { if (window.currentModalStock) refreshPeriodBoxes(window.currentModalStock.id); } catch (e) {} }); }, 1500);
   sheetNote({ ok: applied.ok, via: got.via, ms: got.ms, rows: applied.rows, kept: applied.kept, errors: got.errors,
     reason: applied.ok ? '' : got.text ? 'rows_' + applied.rows : 'no_answer' });
   if (btn) btn.classList.remove('spinning');
@@ -10848,8 +10851,96 @@ function openNews(companyName) {
 // The sheet may leave these columns empty, so they are also computed from the
 // price samples stored in Firestore, then from Yahoo, and cached for 6 hours.
 // The cache is merged back after every sheet refresh (which rebuilds companies).
+// ===== Period changes (week / month / 3 months / year) that stay =====
+// The sheet computes them with GOOGLEFINANCE's historical form, and Google
+// often withholds historical data from the published sheet: the cell comes
+// out empty or "#N/A", now and then or for hours. So:
+//   * every good value is kept on the device, per share and per index, and a
+//     missing one is filled from the last good value (up to 10 days old);
+//     once a device has seen the periods it no longer falls back to "—"
+//   * the history feed (history.json on the repository's "data" branch,
+//     written once or twice a day from daily closes) fills what the sheet
+//     doesn't have, on a device that has never seen it
+//   * on a share's page, the price history kept in Firestore is a last resort
+const PERIODS_KEY = 'periods_good_v1';
+const PERIODS_MAX_AGE = 10 * 864e5;
+function _perLoad() { try { return JSON.parse(localStorage.getItem(PERIODS_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function _perSave(s) { try { localStorage.setItem(PERIODS_KEY, JSON.stringify(s)); } catch (e) {} }
+const _perOk = v => typeof v === 'number' && isFinite(v);
+function keepPeriods(list) {
+  const store = _perLoad(), now = Date.now();
+  let filled = 0, missing = 0;
+  (list || companies).forEach(c => {
+    if (!c || !c.id || c.retired) return;
+    const e = store[c.id] || (store[c.id] = {});
+    PERIOD_KEYS.forEach(k => {
+      if (_perOk(c[k])) { e[k] = c[k]; e[k + 'At'] = now; }
+      else if (_perOk(e[k]) && now - (e[k + 'At'] || 0) < PERIODS_MAX_AGE) { c[k] = e[k]; filled++; }
+      else missing++;
+    });
+  });
+  _perSave(store);
+  const T = k => { try { if (typeof Track !== 'undefined') Track.ev('sys', k); } catch (e) {} };
+  if (filled) T('periods_kept');
+  if (missing > (list || companies).length) T('periods_missing');   // more than a quarter of the cells
+  return { filled, missing };
+}
+// The indices' periods, in percent, kept the same way
+function keepIndexPeriods(out) {
+  const store = _perLoad(), ix = store._ix || (store._ix = {}), now = Date.now();
+  ['35', 'all', '90'].forEach(k => {
+    const o = out[k] || (out[k] = {}), e = ix[k] || (ix[k] = {});
+    ['week', 'month', 'quarter', 'year'].forEach(n => {
+      if (_perOk(o[n])) { e[n] = o[n]; e[n + 'At'] = now; }
+      else if (_perOk(e[n]) && now - (e[n + 'At'] || 0) < PERIODS_MAX_AGE) o[n] = e[n];
+    });
+  });
+  _perSave(store);
+  return out;
+}
+
+// The history feed, read at most every 3 hours (kept on the device)
+const HISTORY_FEED_URL = 'https://raw.githubusercontent.com/ethanMimoun/ta35-stocks/data/history.json';
+const HISTORY_FEED_KEY = 'history_feed_v1';
+function _feedLoad() { try { return JSON.parse(localStorage.getItem(HISTORY_FEED_KEY) || 'null'); } catch (e) { return null; } }
+function applyHistoryFeed() {
+  const f = _feedLoad(), d = f && f.data;
+  if (!d || !d.stocks) return 0;
+  let n = 0;
+  const map = { weekChange: 'w', monthChange: 'm', quarterChange: 'q', yearChange: 'y' };
+  companies.forEach(c => {
+    const s = d.stocks[c.id]; if (!s) return;
+    PERIOD_KEYS.forEach(k => { if (!_perOk(c[k]) && _perOk(s[map[k]])) { c[k] = s[map[k]]; n++; } });
+  });
+  if (d.indices) {
+    window._ixPeriods = window._ixPeriods || {};
+    const names = { w: 'week', m: 'month', q: 'quarter', y: 'year' };
+    Object.entries(d.indices).forEach(([k, v]) => {
+      const o = window._ixPeriods[k] || (window._ixPeriods[k] = {});
+      Object.entries(names).forEach(([a, b]) => { if (!_perOk(o[b]) && _perOk(v[a])) o[b] = v[a] * 100; });
+    });
+  }
+  return n;
+}
+async function loadHistoryFeed(force) {
+  const f = _feedLoad();
+  if (!force && f && Date.now() - (f.tried || 0) < 3 * 3600e3) return;
+  try { localStorage.setItem(HISTORY_FEED_KEY, JSON.stringify(Object.assign({}, f || {}, { tried: Date.now() }))); } catch (e) {}
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
+    const res = await fetch(HISTORY_FEED_URL + '?h=' + Math.floor(Date.now() / 3600e3), { signal: ctl.signal, cache: 'no-store' });
+    clearTimeout(t);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || !data.stocks) return;
+    localStorage.setItem(HISTORY_FEED_KEY, JSON.stringify({ tried: Date.now(), at: Date.now(), data }));
+    if (applyHistoryFeed()) { keepPeriods(); try { render(); } catch (e) {} try { if (document.body.dataset.page === 'market') renderMarketView(); } catch (e) {} }
+  } catch (e) { /* the feed is extra; the sheet and the kept values still work */ }
+}
+
 const HIST_CACHE_KEY = 'hist_changes_v1';
 const HIST_TTL = 6 * 60 * 60 * 1000;
+const HIST_RETRY = 15 * 60 * 1000;   // a period not found is tried again after this
 function _histLoad() { try { return JSON.parse(localStorage.getItem(HIST_CACHE_KEY) || '{}'); } catch (e) { return {}; } }
 function _histSave(c) { try { localStorage.setItem(HIST_CACHE_KEY, JSON.stringify(c)); } catch (e) {} }
 const PERIOD_KEYS = ['weekChange', 'monthChange', 'quarterChange', 'yearChange'];
@@ -10907,7 +10998,8 @@ async function ensureHistoricalChanges(stockId) {
   if (!c || _histInFlight[stockId]) return;
   if (PERIOD_KEYS.every(k => c[k] !== null && c[k] !== undefined)) return;
   const cache = _histLoad();
-  if (cache[stockId] && Date.now() - cache[stockId].at < HIST_TTL) { mergeHistoricalCache([c]); refreshPeriodBoxes(stockId); return; }
+  const hc = cache[stockId];
+  if (hc && Date.now() - hc.at < (PERIOD_KEYS.every(k => _perOk(hc[k])) ? HIST_TTL : HIST_RETRY)) { mergeHistoricalCache([c]); refreshPeriodBoxes(stockId); return; }
   _histInFlight[stockId] = true;
   try {
     const result = {};
@@ -10919,9 +11011,13 @@ async function ensureHistoricalChanges(stockId) {
         if (yh) PERIOD_KEYS.forEach(k => { if (result[k] === null && yh[k] !== null && yh[k] !== undefined) result[k] = yh[k]; });
       } catch (e) { /* proxies unavailable */ }
     }
+    // keep what was found (a value already known is not replaced by "not found")
+    const prev = cache[stockId] || {};
+    PERIOD_KEYS.forEach(k => { if (!_perOk(result[k]) && _perOk(prev[k])) result[k] = prev[k]; });
     cache[stockId] = { ...result, at: Date.now() };
     _histSave(cache);
     mergeHistoricalCache([c]);
+    keepPeriods([c]);
     refreshPeriodBoxes(stockId);
   } finally {
     delete _histInFlight[stockId];
@@ -16751,7 +16847,7 @@ function updatePeriodBadge(stockId, period) {
   
   const val = info.value;
   if (val === null || val === undefined || isNaN(val)) {
-    badge.innerHTML = `<span class="sp-pchg-wait">הנתון לתקופה הזו עוד לא הגיע מהגיליון. נסו שוב בעוד רגע.</span>`;
+    badge.innerHTML = `<span class="sp-pchg-wait">אין עדיין נתון לתקופה הזו. הוא יופיע כשיגיע.</span>`;
     return;
   }
   
@@ -17381,7 +17477,7 @@ function parseIndexPeriods(text) {
     ['week', 'month', 'quarter', 'year'].forEach((n, i) => { const v = parsePeriodChange(c[16 + i]); if (v != null) p[n] = v * 100; });
     out[k] = p;
   });
-  window._ixPeriods = out;
+  window._ixPeriods = keepIndexPeriods(out);
 }
 // An estimate when there is no official figure: the shares' changes weighted
 // by market cap, no share above 10% (as the exchange caps index weights).
