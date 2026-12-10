@@ -15101,10 +15101,14 @@ async function loadTopPortfolios(top) {
 const ISRAELI_CAPITAL_GAINS_TAX = 0.25; // 25% tax on profits
 
 let _calcState = {
+  market: 'TASE',   // 'TASE' (shares from the sheet, ₪) or 'US' (by symbol, $)
   stockId: null,
+  us: null,         // the US share found: { symbol, name, price, changePercent, logo }
+  usDraft: '', usMsg: '',
   investAmount: '',
   buyPrice: '',
-  sellPrice: ''
+  sellPrice: '',
+  fxSell: ''        // dollar rate at sale (US); empty = today's
 };
 
 function goToCalculator() {
@@ -15133,21 +15137,105 @@ function goToCalculator() {
   renderCalculator();
 }
 
+// ---- Market: Tel Aviv shares from the sheet, or US shares by symbol ----
+// US quotes come from Finnhub, as in "real holding". Prices are in dollars;
+// the amount, the profit and the tax are in shekels, at the dollar rate from
+// the sheet (USD/ILS). Israeli tax is on the gain in shekels, so a change in
+// the dollar between buying and selling moves the profit too: the "dollar at
+// sale" field lets the user try that.
+const CALC_US_POPULAR = ['AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'GOOGL'];
+function calcFx() {
+  const t = typeof TICKER_SYMBOLS !== 'undefined' && TICKER_SYMBOLS.find(x => x.symbol === 'USDILS');
+  if (t && t.price > 2 && t.price < 7) return { rate: t.price, live: true };
+  try { const c = getTaseCache(); if (c && c.usdIls > 2 && c.usdIls < 7 && c.fetchedAt) return { rate: c.usdIls, live: true }; } catch (e) {}
+  return { rate: 3.7, live: false };
+}
+function calcIsUS() { return _calcState.market === 'US'; }
+function calcFmt(n, d = 2) { return n.toLocaleString('he-IL', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+
+function setCalcMarket(m) {
+  const us = m === 'US';
+  if (us === calcIsUS()) return;
+  _calcState.market = us ? 'US' : 'TASE';
+  // prices are in another currency now: start them again from the share chosen
+  const q = us ? _calcState.us : (_calcState.stockId ? companies.find(s => s.id === _calcState.stockId) : null);
+  _calcState.buyPrice = q ? q.price.toFixed(2) : '';
+  _calcState.sellPrice = q ? (q.price * 1.1).toFixed(2) : '';
+  renderCalculator();
+  if (us) setTimeout(() => { const i = document.getElementById('calc-us-sym'); if (i && !_calcState.us) i.focus({ preventScroll: true }); }, 60);
+}
+
+async function calcUsLookup(sym) {
+  const input = document.getElementById('calc-us-sym');
+  sym = String(sym || (input && input.value) || '').toUpperCase().replace(/[^A-Z.\-]/g, '').slice(0, 12);
+  if (!sym) { _calcState.usMsg = 'הקלידו סימול של מניה, למשל AAPL'; renderCalculator(); return; }
+  _calcState.usDraft = sym;
+  const box = document.getElementById('calc-us-result');
+  if (box) box.innerHTML = '<p class="calc-us-msg">מחפש את ' + escapeHtml(sym) + '…</p>';
+  let q = null;
+  try { q = await fetchFinnhubQuote(sym); } catch (e) {}
+  if (!q || !(q.price > 0)) {
+    _calcState.us = null;
+    _calcState.usMsg = `לא מצאנו מניה בשם ${sym} בבורסה האמריקאית. כדאי לבדוק את הסימול, למשל AAPL של אפל.`;
+    renderCalculator();
+    return;
+  }
+  const changed = !_calcState.us || _calcState.us.symbol !== q.symbol;
+  _calcState.us = { symbol: q.symbol, name: q.name || q.symbol, price: q.price, changePercent: q.changePercent || 0, logo: q.logo || '' };
+  _calcState.usMsg = '';
+  if (changed || !_calcState.buyPrice) _calcState.buyPrice = q.price.toFixed(2);
+  if (changed || !_calcState.sellPrice) _calcState.sellPrice = (q.price * 1.1).toFixed(2);
+  renderCalculator();
+  calculateInvestment();
+}
+
+function setCalcFxScenario(mult) {
+  const fx = calcFx().rate;
+  _calcState.fxSell = mult === 1 ? '' : (fx * mult).toFixed(3);
+  const input = document.getElementById('calc-fx');
+  if (input) input.value = _calcState.fxSell;
+  calculateInvestment();
+}
+
+// One calculation for the screen and for saving
+function calcNumbers() {
+  const us = calcIsUS();
+  const invest = parseFloat(_calcState.investAmount) || 0;
+  const buyPrice = parseFloat(_calcState.buyPrice) || 0;
+  const sellPrice = parseFloat(_calcState.sellPrice) || 0;
+  if (invest <= 0 || buyPrice <= 0 || sellPrice <= 0) return null;
+  const fxBuy = us ? calcFx().rate : 1;
+  const fxSell = us ? (parseFloat(_calcState.fxSell) > 0 ? parseFloat(_calcState.fxSell) : fxBuy) : 1;
+  const shares = Math.floor(invest / (buyPrice * fxBuy)); // whole shares only
+  const invested = shares * buyPrice * fxBuy;              // in ₪
+  const leftover = invest - invested;
+  const grossValue = shares * sellPrice * fxSell;          // in ₪
+  const grossProfit = grossValue - invested;
+  const isProfit = grossProfit > 0;
+  const tax = isProfit ? grossProfit * ISRAELI_CAPITAL_GAINS_TAX : 0;
+  const netProfit = grossProfit - tax;
+  return {
+    us, invest, buyPrice, sellPrice, fxBuy, fxSell, shares, invested, leftover, grossValue, grossProfit, isProfit, tax, netProfit,
+    netValue: grossValue - tax,
+    returnPercent: invested > 0 ? (netProfit / invested) * 100 : 0,
+    investedUsd: shares * buyPrice, grossUsd: shares * sellPrice,
+    fxEffect: us ? shares * sellPrice * (fxSell - fxBuy) : 0
+  };
+}
+
 function renderCalculator() {
   const c = document.getElementById('calc-content');
   if (!c) return;
 
-  const selectedStock = _calcState.stockId ? companies.find(s => s.id === _calcState.stockId) : null;
+  const us = calcIsUS();
+  const selectedStock = !us && _calcState.stockId ? companies.find(s => s.id === _calcState.stockId) : null;
+  const q = us ? _calcState.us : null;
+  const cur = us ? '$' : '₪';
+  const curPrice = us ? (q ? q.price : 0) : (selectedStock ? selectedStock.price : 0);
+  const fx = calcFx();
+  const invest = parseFloat(_calcState.investAmount) || 0;
 
-  c.innerHTML = `
-    <div class="calc-hero">
-      <div class="calc-hero-title">מחשבון השקעה</div>
-      <div class="calc-hero-sub">חשב את הרווח הצפוי עם מס רווח הון 25%</div>
-    </div>
-
-    <!-- Stock picker -->
-    <div class="calc-card">
-      <div class="calc-card-title">1. בחירת מניה</div>
+  const tasePicker = `
       <div class="calc-stock-picker">
         <div class="calc-stock-select" onclick="toggleCalcStockDropdown()">
           <span>${selectedStock ? `${selectedStock.name} · ₪${selectedStock.price.toFixed(2)}` : 'בחירת מניה'}</span>
@@ -15161,7 +15249,40 @@ function renderCalculator() {
             ${renderCalcStockOptions('')}
           </div>
         </div>
+      </div>`;
+
+  const usCard = q ? `
+        <div class="calc-us-card">
+          ${q.logo ? `<img class="calc-us-logo" src="${escapeAttr(q.logo)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="calc-us-logo calc-us-mono" aria-hidden="true">${escapeHtml(q.symbol.slice(0, 1))}</span>`}
+          <div class="calc-us-id"><b>${escapeHtml(q.name)}</b><span dir="ltr">${escapeHtml(q.symbol)} · NYSE / NASDAQ</span></div>
+          <div class="calc-us-px"><b dir="ltr">$${q.price.toFixed(2)}</b><span class="${q.changePercent >= 0 ? 'up' : 'dn'}" dir="ltr">${q.changePercent >= 0 ? '+' : ''}${q.changePercent.toFixed(2)}%</span></div>
+        </div>
+        <p class="calc-us-msg">מניה אחת ≈ ₪${calcFmt(q.price * fx.rate)} · דולר ${fx.rate.toFixed(3)} ₪${fx.live ? '' : ' (משוער)'}</p>`
+    : `<p class="calc-us-msg${_calcState.usMsg ? ' err' : ''}">${escapeHtml(_calcState.usMsg || 'הקלידו את הסימול של מניה אמריקאית באותיות לטיניות, למשל AAPL של אפל')}</p>`;
+
+  const usPicker = `
+      <form class="calc-us-form" onsubmit="event.preventDefault(); calcUsLookup()">
+        <input id="calc-us-sym" class="calc-input calc-us-in" type="text" dir="ltr" placeholder="AAPL, NVDA, TSLA" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="search"
+          value="${escapeAttr(q ? q.symbol : (_calcState.usDraft || ''))}" oninput="this.value = this.value.toUpperCase().replace(/[^A-Z.\\-]/g, ''); _calcState.usDraft = this.value" aria-label="סימול מניה">
+        <button type="submit" class="bn-btn calc-us-go">חיפוש</button>
+      </form>
+      <div class="calc-us-pop" aria-label="מניות מוכרות">${CALC_US_POPULAR.map(s => `<button type="button" class="calc-scenario-btn${q && q.symbol === s ? ' on' : ''}" onclick="calcUsLookup('${s}')" dir="ltr">${s}</button>`).join('')}</div>
+      <div id="calc-us-result">${usCard}</div>`;
+
+  c.innerHTML = `
+    <div class="calc-hero">
+      <div class="calc-hero-title">מחשבון השקעה</div>
+      <div class="calc-hero-sub">חשב את הרווח הצפוי עם מס רווח הון 25%</div>
+    </div>
+
+    <!-- Stock picker -->
+    <div class="calc-card">
+      <div class="calc-card-title">1. בחירת מניה</div>
+      <div class="bn-seg calc-mkt" role="group" aria-label="שוק">
+        <button type="button" aria-pressed="${!us}" onclick="setCalcMarket('TASE')">תל אביב (₪)</button>
+        <button type="button" aria-pressed="${us}" onclick="setCalcMarket('US')">ארה״ב ($)</button>
       </div>
+      ${us ? usPicker : tasePicker}
     </div>
 
     <!-- Inputs -->
@@ -15170,8 +15291,8 @@ function renderCalculator() {
 
       <div class="calc-input-row">
         <div class="calc-input-label">
-          <span>סכום השקעה</span>
-          <span class="calc-input-hint">כמה כסף אתה מתכנן להשקיע</span>
+          <span>סכום השקעה${us ? ' (₪)' : ''}</span>
+          <span class="calc-input-hint" id="calc-invest-hint">${us && invest > 0 ? `שהם כ־$${calcFmt(invest / fx.rate, 0)}` : 'כמה כסף אתה מתכנן להשקיע'}</span>
         </div>
         <div class="calc-input-wrap">
           <span class="calc-currency">₪</span>
@@ -15181,27 +15302,27 @@ function renderCalculator() {
 
       <div class="calc-input-row">
         <div class="calc-input-label">
-          <span>מחיר קנייה למניה</span>
-          ${selectedStock ? `<button class="calc-use-current-btn" onclick="useCurrentPriceForBuy()">השתמש במחיר נוכחי (₪${selectedStock.price.toFixed(2)})</button>` : '<span class="calc-input-hint">מחיר למניה יחידה</span>'}
+          <span>מחיר קנייה למניה${us ? ' ($)' : ''}</span>
+          ${curPrice ? `<button class="calc-use-current-btn" onclick="useCurrentPriceForBuy()">השתמש במחיר נוכחי (${cur}${curPrice.toFixed(2)})</button>` : '<span class="calc-input-hint">מחיר למניה יחידה</span>'}
         </div>
         <div class="calc-input-wrap">
-          <span class="calc-currency">₪</span>
-          <input type="number" step="0.01" class="calc-input" id="calc-buy" placeholder="${selectedStock ? selectedStock.price.toFixed(2) : '50.00'}" value="${_calcState.buyPrice}" oninput="updateCalcState('buyPrice', this.value); calculateInvestment()">
+          <span class="calc-currency">${cur}</span>
+          <input type="number" step="0.01" class="calc-input" id="calc-buy" placeholder="${curPrice ? curPrice.toFixed(2) : (us ? '180.00' : '50.00')}" value="${_calcState.buyPrice}" oninput="updateCalcState('buyPrice', this.value); calculateInvestment()">
         </div>
       </div>
 
       <div class="calc-input-row">
         <div class="calc-input-label">
-          <span>מחיר מכירה יעד</span>
+          <span>מחיר מכירה יעד${us ? ' ($)' : ''}</span>
           <span class="calc-input-hint">באיזה מחיר תמכור</span>
         </div>
         <div class="calc-input-wrap">
-          <span class="calc-currency">₪</span>
-          <input type="number" step="0.01" class="calc-input" id="calc-sell" placeholder="${selectedStock ? (selectedStock.price * 1.1).toFixed(2) : '55.00'}" value="${_calcState.sellPrice}" oninput="updateCalcState('sellPrice', this.value); calculateInvestment()">
+          <span class="calc-currency">${cur}</span>
+          <input type="number" step="0.01" class="calc-input" id="calc-sell" placeholder="${curPrice ? (curPrice * 1.1).toFixed(2) : (us ? '200.00' : '55.00')}" value="${_calcState.sellPrice}" oninput="updateCalcState('sellPrice', this.value); calculateInvestment()">
         </div>
 
         <!-- Quick scenarios -->
-        ${selectedStock && _calcState.buyPrice ? `
+        ${curPrice && _calcState.buyPrice ? `
           <div class="calc-scenarios">
             <button class="calc-scenario-btn" onclick="setCalcSellScenario(1.05)">+5%</button>
             <button class="calc-scenario-btn" onclick="setCalcSellScenario(1.10)">+10%</button>
@@ -15209,6 +15330,23 @@ function renderCalculator() {
           </div>
         ` : ''}
       </div>
+
+      ${us ? `
+      <div class="calc-input-row">
+        <div class="calc-input-label">
+          <span>שער הדולר במכירה</span>
+          <span class="calc-input-hint">היום ${fx.rate.toFixed(3)} ₪${fx.live ? '' : ' (משוער)'}</span>
+        </div>
+        <div class="calc-input-wrap">
+          <span class="calc-currency">₪</span>
+          <input type="number" step="0.001" class="calc-input" id="calc-fx" placeholder="${fx.rate.toFixed(3)}" value="${_calcState.fxSell || ''}" oninput="updateCalcState('fxSell', this.value); calculateInvestment()">
+        </div>
+        <div class="calc-scenarios">
+          <button class="calc-scenario-btn" onclick="setCalcFxScenario(0.95)">דולר ‎−5%</button>
+          <button class="calc-scenario-btn" onclick="setCalcFxScenario(1)">בלי שינוי</button>
+          <button class="calc-scenario-btn" onclick="setCalcFxScenario(1.05)">דולר ‎+5%</button>
+        </div>
+      </div>` : ''}
     </div>
 
     <!-- Results -->
@@ -15219,7 +15357,9 @@ function renderCalculator() {
     <!-- Tax info -->
     <div class="calc-tax-info">
       <div>
-        <b>מס רווח הון בישראל:</b> 25% על הרווח הנומינלי ממכירת ניירות ערך למשקיעים פרטיים. בפועל המס גובה ישירות דרך ברוקר. חישוב זה לצרכי הערכה בלבד.
+        ${us
+          ? '<b>מס רווח הון על מניות בחו״ל:</b> גם כאן 25% על הרווח. בחישוב הזה הרווח נמדד בשקלים, ולכן גם שינוי בשער הדולר נכנס לרווח ולמס. במניות שנקובות במטבע חוץ יש כללים מיוחדים, ובפועל הברוקר מחשב את המס. חישוב זה לצרכי הערכה בלבד.'
+          : '<b>מס רווח הון בישראל:</b> 25% על הרווח הנומינלי ממכירת ניירות ערך למשקיעים פרטיים. בפועל המס גובה ישירות דרך ברוקר. חישוב זה לצרכי הערכה בלבד.'}
       </div>
     </div>
 
@@ -15267,14 +15407,15 @@ function filterCalcStocks() {
 }
 
 function selectCalcStock(stockId) {
+  const changed = _calcState.stockId !== stockId;
   _calcState.stockId = stockId;
+  _calcState.market = 'TASE';
   const stock = companies.find(s => s.id === stockId);
-  // Auto-fill buy price with current price if empty
-  if (stock && !_calcState.buyPrice) {
+  // Buy price: the current price; sell price: a +10% suggestion (again when the share changes)
+  if (stock && (changed || !_calcState.buyPrice)) {
     _calcState.buyPrice = stock.price.toFixed(2);
   }
-  // Auto-fill sell price with +10% suggestion if empty
-  if (stock && !_calcState.sellPrice) {
+  if (stock && (changed || !_calcState.sellPrice)) {
     _calcState.sellPrice = (stock.price * 1.1).toFixed(2);
   }
   renderCalculator();
@@ -15286,8 +15427,7 @@ function updateCalcState(field, value) {
 }
 
 function useCurrentPriceForBuy() {
-  if (!_calcState.stockId) return;
-  const stock = companies.find(s => s.id === _calcState.stockId);
+  const stock = calcIsUS() ? _calcState.us : (_calcState.stockId ? companies.find(s => s.id === _calcState.stockId) : null);
   if (!stock) return;
   _calcState.buyPrice = stock.price.toFixed(2);
   const input = document.getElementById('calc-buy');
@@ -15307,15 +15447,19 @@ function setCalcSellScenario(multiplier) {
 function calculateInvestment() {
   const container = document.getElementById('calc-results-container');
   if (container) container.innerHTML = renderCalcResults();
+  // the investment in dollars, under the amount
+  const hint = document.getElementById('calc-invest-hint');
+  if (hint && calcIsUS()) {
+    const invest = parseFloat(_calcState.investAmount) || 0;
+    hint.textContent = invest > 0 ? `שהם כ־$${calcFmt(invest / calcFx().rate, 0)}` : 'כמה כסף אתה מתכנן להשקיע';
+  }
 }
 
 function renderCalcResults() {
-  const invest = parseFloat(_calcState.investAmount) || 0;
-  const buyPrice = parseFloat(_calcState.buyPrice) || 0;
-  const sellPrice = parseFloat(_calcState.sellPrice) || 0;
+  const n = calcNumbers();
 
   // Not enough data
-  if (invest <= 0 || buyPrice <= 0 || sellPrice <= 0) {
+  if (!n) {
     return `
       <div class="calc-empty-results">
         <div class="calc-empty-title">מלא את כל השדות כדי לחשב</div>
@@ -15323,33 +15467,31 @@ function renderCalcResults() {
       </div>
     `;
   }
+  if (n.shares < 1) {
+    return `
+      <div class="calc-empty-results">
+        <div class="calc-empty-title">הסכום קטן ממחיר של מניה אחת</div>
+        <div class="calc-empty-sub">מניה אחת עולה ₪${calcFmt(n.buyPrice * n.fxBuy)}${n.us ? ` ($${n.buyPrice.toFixed(2)})` : ''}</div>
+      </div>
+    `;
+  }
 
-  // Calculations
-  const shares = Math.floor(invest / buyPrice); // Can't buy fractional shares
-  const actualInvested = shares * buyPrice;
-  const leftover = invest - actualInvested; // Change not invested (can't buy partial share)
-  const grossValue = shares * sellPrice;
-  const grossProfit = grossValue - actualInvested;
-  const isProfit = grossProfit > 0;
-  const tax = isProfit ? grossProfit * ISRAELI_CAPITAL_GAINS_TAX : 0; // Only tax profits
-  const netProfit = grossProfit - tax;
-  const netValue = grossValue - tax;
-  const returnPercent = actualInvested > 0 ? (netProfit / actualInvested) * 100 : 0;
+  const formatNum = calcFmt;
+  const formatPct = (v) => (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+  const sign = n.netProfit >= 0 ? '+' : '';
+  const usd = v => n.us ? ` <small class="calc-usd" dir="ltr">$${formatNum(v)}</small>` : '';
 
-  const formatNum = (n) => n.toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const formatPct = (n) => (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
-  const sign = netProfit >= 0 ? '+' : '';
-
-  const headerClass = netProfit >= 0 ? '' : 'negative';
-  const amountClass = netProfit >= 0 ? '' : 'negative';
-  const pctClass = returnPercent >= 0 ? 'positive' : 'negative';
+  const headerClass = n.netProfit >= 0 ? '' : 'negative';
+  const amountClass = n.netProfit >= 0 ? '' : 'negative';
+  const pctClass = n.returnPercent >= 0 ? 'positive' : 'negative';
+  const fxMoved = n.us && Math.abs(n.fxSell - n.fxBuy) > 0.0005;
 
   return `
     <!-- Big result -->
     <div class="calc-results-header ${headerClass}">
       <div class="calc-results-label">רווח נטו (אחרי מס)</div>
-      <div class="calc-profit-amount ${amountClass}">${sign}₪${formatNum(Math.abs(netProfit))}</div>
-      <div class="calc-profit-pct ${pctClass}">${formatPct(returnPercent)} תשואה</div>
+      <div class="calc-profit-amount ${amountClass}">${sign}₪${formatNum(Math.abs(n.netProfit))}</div>
+      <div class="calc-profit-pct ${pctClass}">${formatPct(n.returnPercent)} תשואה</div>
     </div>
 
     <!-- Breakdown -->
@@ -15358,30 +15500,36 @@ function renderCalcResults() {
       <div class="calc-breakdown">
         <div class="calc-breakdown-row">
           <div class="calc-breakdown-label">כמות מניות</div>
-          <div class="calc-breakdown-value">${shares.toLocaleString('he-IL')}</div>
+          <div class="calc-breakdown-value">${n.shares.toLocaleString('he-IL')}</div>
         </div>
         <div class="calc-breakdown-row">
           <div class="calc-breakdown-label">השקעה בפועל</div>
-          <div class="calc-breakdown-value">₪${formatNum(actualInvested)}</div>
+          <div class="calc-breakdown-value">₪${formatNum(n.invested)}${usd(n.investedUsd)}</div>
         </div>
-        ${leftover > 0.01 ? `
+        ${n.leftover > 0.01 ? `
           <div class="calc-breakdown-row">
             <div class="calc-breakdown-label">עודף (לא הושקע)</div>
-            <div class="calc-breakdown-value" style="color:var(--text-tertiary)">₪${formatNum(leftover)}</div>
+            <div class="calc-breakdown-value" style="color:var(--text-tertiary)">₪${formatNum(n.leftover)}</div>
           </div>
         ` : ''}
         <div class="calc-breakdown-row highlight">
           <div class="calc-breakdown-label">שווי בזמן מכירה</div>
-          <div class="calc-breakdown-value">₪${formatNum(grossValue)}</div>
+          <div class="calc-breakdown-value">₪${formatNum(n.grossValue)}${usd(n.grossUsd)}</div>
         </div>
+        ${fxMoved ? `
+          <div class="calc-breakdown-row">
+            <div class="calc-breakdown-label">מזה בגלל שער הדולר (${n.fxBuy.toFixed(3)} ← ${n.fxSell.toFixed(3)})</div>
+            <div class="calc-breakdown-value" style="color:${n.fxEffect >= 0 ? 'var(--success)' : 'var(--danger)'}">${n.fxEffect >= 0 ? '+' : '-'}₪${formatNum(Math.abs(n.fxEffect))}</div>
+          </div>
+        ` : ''}
         <div class="calc-breakdown-row">
           <div class="calc-breakdown-label">רווח/הפסד ברוטו</div>
-          <div class="calc-breakdown-value" style="color:${isProfit ? 'var(--success)' : 'var(--danger)'}">${isProfit ? '+' : ''}₪${formatNum(grossProfit)}</div>
+          <div class="calc-breakdown-value" style="color:${n.isProfit ? 'var(--success)' : 'var(--danger)'}">${n.isProfit ? '+' : ''}₪${formatNum(n.grossProfit)}</div>
         </div>
-        ${isProfit ? `
+        ${n.isProfit ? `
           <div class="calc-breakdown-row tax">
             <div class="calc-breakdown-label">מס רווח הון (25%)</div>
-            <div class="calc-breakdown-value" style="color:var(--danger)">-₪${formatNum(tax)}</div>
+            <div class="calc-breakdown-value" style="color:var(--danger)">-₪${formatNum(n.tax)}</div>
           </div>
         ` : `
           <div class="calc-breakdown-row">
@@ -15389,9 +15537,9 @@ function renderCalcResults() {
             <div class="calc-breakdown-value" style="color:var(--text-tertiary)">₪0.00</div>
           </div>
         `}
-        <div class="calc-breakdown-row final ${!isProfit ? 'negative' : ''}">
+        <div class="calc-breakdown-row final ${!n.isProfit ? 'negative' : ''}">
           <div class="calc-breakdown-label">סכום סופי לכיס</div>
-          <div class="calc-breakdown-value">₪${formatNum(netValue)}</div>
+          <div class="calc-breakdown-value">₪${formatNum(n.netValue)}</div>
         </div>
       </div>
     </div>
@@ -24884,23 +25032,18 @@ function saveCalcFromState() {
     if (typeof showToast === 'function') showToast('שגיאה: state לא טעון', 'error');
     return;
   }
-  const invest = parseFloat(_calcState.investAmount) || 0;
-  const buyPrice = parseFloat(_calcState.buyPrice) || 0;
-  const sellPrice = parseFloat(_calcState.sellPrice) || 0;
-  if (invest <= 0 || buyPrice <= 0 || sellPrice <= 0) {
+  // The same numbers as on screen
+  const n = calcNumbers();
+  if (!n || n.shares < 1) {
     if (typeof showToast === 'function') showToast('מלא את כל השדות תחילה', 'error');
     return;
   }
-  // Recompute (single source of truth)
-  const TAX = (typeof ISRAELI_CAPITAL_GAINS_TAX !== 'undefined') ? ISRAELI_CAPITAL_GAINS_TAX : 0.25;
-  const shares = Math.floor(invest / buyPrice);
-  const actualInvested = shares * buyPrice;
-  const grossValue = shares * sellPrice;
-  const grossProfit = grossValue - actualInvested;
-  const isProfit = grossProfit > 0;
-  const tax = isProfit ? grossProfit * TAX : 0;
-  const netProfit = grossProfit - tax;
-  const returnPercent = actualInvested > 0 ? (netProfit / actualInvested) * 100 : 0;
+  // US share: kept with its symbol, its prices in dollars and the dollar rates
+  if (n.us) {
+    const q = _calcState.us;
+    return saveCalculation(n.invest, n.buyPrice, n.sellPrice, n.netProfit, n.returnPercent, q ? q.name : '', '',
+      { market: 'US', currency: 'USD', symbol: q ? q.symbol : '', fxBuy: n.fxBuy, fxSell: n.fxSell });
+  }
   // Look up stock name
   let stockName = '';
   let stockId = _calcState.stockId || '';
@@ -24908,11 +25051,11 @@ function saveCalcFromState() {
     const s = companies.find(x => x.id === stockId);
     if (s) stockName = s.name || '';
   }
-  return saveCalculation(invest, buyPrice, sellPrice, netProfit, returnPercent, stockName, stockId);
+  return saveCalculation(n.invest, n.buyPrice, n.sellPrice, n.netProfit, n.returnPercent, stockName, stockId);
 }
 
 // ===== SAVE A CALCULATION FROM THE CALCULATOR =====
-async function saveCalculation(invest, buyPrice, sellPrice, netProfit, returnPct, stockName, stockId) {
+async function saveCalculation(invest, buyPrice, sellPrice, netProfit, returnPct, stockName, stockId, extra) {
   if (!currentUser || !db) {
     if (typeof showToast === 'function') showToast('יש להתחבר כדי לשמור חישוב', 'error');
     return;
@@ -24936,6 +25079,7 @@ async function saveCalculation(invest, buyPrice, sellPrice, netProfit, returnPct
       stockId: stockId || '',
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     };
+    if (extra) Object.assign(calcData, extra);
     console.log('[saveCalculation] Saving:', calcData);
     const docRef = await db.collection('users').doc(currentUser).collection('saved_calculations').add(calcData);
     console.log('[saveCalculation] Saved successfully, ID:', docRef.id);
@@ -24998,13 +25142,14 @@ async function loadSavedCalculationsForProfile() {
       const id = escapeAttr(doc.id);
       const isProfit = (c.netProfit || 0) >= 0;
       const sign = isProfit ? '+' : '-';
+      const cur = c.currency === 'USD' ? '$' : '₪';
       const dateStr = c.createdAt && c.createdAt.toDate ?
         c.createdAt.toDate().toLocaleDateString('he-IL', { day: 'numeric', month: 'short' }) : '';
       return `
         <div class="sc-row">
           <div class="sc-main">
-            <b>${c.stockName ? escapeHtml(c.stockName) : 'חישוב כללי'}</b>
-            <span>₪${(c.invest || 0).toLocaleString('he-IL')} · ₪${(c.buyPrice || 0).toFixed(2)} ← ₪${(c.sellPrice || 0).toFixed(2)}${dateStr ? ' · ' + dateStr : ''}</span>
+            <b>${c.stockName ? escapeHtml(c.stockName) : 'חישוב כללי'}${c.symbol ? ` <small dir="ltr">${escapeHtml(c.symbol)}</small>` : ''}</b>
+            <span>₪${(c.invest || 0).toLocaleString('he-IL')} · ${cur}${(c.buyPrice || 0).toFixed(2)} ← ${cur}${(c.sellPrice || 0).toFixed(2)}${dateStr ? ' · ' + dateStr : ''}</span>
             <span class="sc-acts">
               <button type="button" class="bn-link" onclick="shareCalculationToFeed('${id}')">שיתוף בקהילה</button>
               <button type="button" class="bn-link sc-del" onclick="deleteSavedCalculation('${id}')">מחיקה</button>
@@ -25059,8 +25204,9 @@ async function shareCalculationToFeed(calcId) {
       setTimeout(() => {
         const ta = document.getElementById('compose-textarea');
         if (ta) {
-          const stockTxt = c.stockName ? `${c.stockName} ` : '';
-          ta.value = `🧮 ${stockTxt}תרחיש: השקעה ₪${(c.invest||0).toLocaleString('he-IL')}\nקנייה ₪${(c.buyPrice||0).toFixed(2)} → מכירה ₪${(c.sellPrice||0).toFixed(2)}\nתשואה צפויה: ${sign}${(c.returnPct||0).toFixed(2)}% (${sign}₪${Math.abs(c.netProfit||0).toLocaleString('he-IL',{maximumFractionDigits:0})} נטו)`;
+          const stockTxt = c.stockName ? `${c.stockName}${c.symbol ? ` (${c.symbol})` : ''} ` : '';
+          const cur = c.currency === 'USD' ? '$' : '₪';
+          ta.value = `🧮 ${stockTxt}תרחיש: השקעה ₪${(c.invest||0).toLocaleString('he-IL')}\nקנייה ${cur}${(c.buyPrice||0).toFixed(2)} → מכירה ${cur}${(c.sellPrice||0).toFixed(2)}\nתשואה צפויה: ${sign}${(c.returnPct||0).toFixed(2)}% (${sign}₪${Math.abs(c.netProfit||0).toLocaleString('he-IL',{maximumFractionDigits:0})} נטו)`;
           // Trigger char counter update
           ta.dispatchEvent(new Event('input'));
         }
@@ -30431,6 +30577,29 @@ body:has(.add-stocks-modal.open) .toast-container { z-index: 100002; }
 .calc-empty-results { margin: 0; padding: 26px 8px; background: none; border: 0; border-bottom: 1px solid var(--ba-rule); border-radius: 0; }
 .calc-empty-title { font-family: var(--ba-serif); font-size: 18px; color: var(--ba-ink); }
 .calc-empty-sub { font-size: 13px; color: var(--ba-ink-2); }
+/* Market toggle and US shares in the calculator */
+.calc-mkt { margin: 10px 0 12px; }
+.calc-us-form { display: flex; gap: 8px; align-items: stretch; }
+.calc-us-in { flex: 1; min-width: 0; text-align: left; letter-spacing: .06em; font-weight: 600; text-transform: uppercase; border: 1px solid var(--ba-rule); border-radius: 6px; background: none; color: var(--ba-ink); padding: 0 12px; }
+.calc-us-in::placeholder { font-weight: 400; letter-spacing: .02em; color: var(--ba-ink-2); opacity: .7; }
+.calc-us-go { flex: none; min-height: 48px; padding: 0 18px; }
+.calc-us-pop { display: flex; gap: 5px; margin-top: 10px; }
+.calc-us-pop .calc-scenario-btn { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 0 2px; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; }
+.calc-us-pop .calc-scenario-btn.on { background: var(--ba-ink); border-color: var(--ba-ink); color: var(--ba-paper); }
+.calc-us-card { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--ba-ink); border-radius: 8px;
+  background: color-mix(in srgb, #f2c04a 5%, var(--ba-paper)); box-shadow: inset 0 0 0 3px var(--ba-paper), inset 0 0 0 4px color-mix(in srgb, #b8892b 45%, transparent); }
+.calc-us-logo { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: contain; background: #fff; border: 1px solid var(--ba-rule); }
+.calc-us-mono { display: grid; place-items: center; background: var(--ba-ink); color: var(--ba-paper); border: 0; font-family: var(--ba-serif); font-weight: 700; font-size: 17px; }
+.calc-us-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.calc-us-id b { font-size: 15px; color: var(--ba-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calc-us-id span { font-size: 11px; color: var(--ba-ink-2); letter-spacing: .04em; text-align: right; }
+.calc-us-px { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
+.calc-us-px b { font-family: var(--ba-serif); font-size: 20px; color: var(--ba-ink); }
+.calc-us-px span { font-size: 12px; font-weight: 600; }
+.calc-us-px .up { color: var(--ba-up); } .calc-us-px .dn { color: var(--ba-down); }
+.calc-us-msg { margin: 8px 2px 0; font-size: 12px; line-height: 1.5; color: var(--ba-ink-2); }
+.calc-us-msg.err { color: var(--ba-down); }
+.calc-usd { display: block; font-size: 11px; font-weight: 400; color: var(--ba-ink-2); }
 
 /* ---- Compare two stocks ---- */
 .cmp-picker { gap: 8px; margin: 14px 0 6px; }
