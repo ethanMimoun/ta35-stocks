@@ -1,0 +1,32 @@
+# Writes history.json (week / month / 3-month / year changes) to the "data"
+# branch, replacing it each run. The app reads it where the sheet has none.
+name: history-feed
+on:
+  schedule:
+    - cron: '20 16 * * 1-5'   # after the close in Tel Aviv
+    - cron: '50 5 * * *'      # and once in the morning, in case
+  workflow_dispatch:
+  push:   # a test run from this branch; removed before merging
+    branches: [claude/history-feed-job]
+permissions:
+  contents: write
+concurrency:
+  group: history-feed
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/history-feed.mjs out
+      - name: Publish to the data branch
+        run: |
+          cd out
+          git init -q && git checkout -q -b data
+          git config user.name "history-feed"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "History feed $(date -u +%F)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" data
