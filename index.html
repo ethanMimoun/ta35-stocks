@@ -10080,6 +10080,7 @@ async function confirmAddToPortfolio() {
     // The average price follows every purchase (it used to keep the first price,
     // so the profit of a position bought in parts was wrong)
     const q0 = existing.quantity, p0 = existing.buyPrice;
+    try { xpEndByHand(existing, 'קנית עוד מניות'); } catch (e) {}
     existing.quantity += quantity;
     existing.buyPrice = (q0 * p0 + quantity * company.price) / existing.quantity;
   } else {
@@ -10182,12 +10183,13 @@ async function executeSale(id, quantity, price, meta) {
   const buyPrice = holding.buyPrice;
 
   holding.quantity -= quantity;
+  if (!meta.order && holding.quantity > 0) try { xpEndByHand(holding, 'מכרת חלק מהמניות'); } catch (e) {}
   if (holding.quantity <= 0) portfolio = portfolio.filter(p => p.id !== id);
   cash += netSaleAmount;
 
   const tx = { id: Date.now().toString(), type: 'sell', stockId: id, stockName: company.name, quantity, price, buyPrice,
     total: netSaleAmount, profit: netProfit, tax, date: new Date().toISOString() };
-  if (meta.order) tx.order = meta.order;   // 'tp' | 'sl' | 'trail': sold by an order
+  if (meta.order) tx.order = meta.order;   // 'tp' | 'sl' | 'trail' | 'x1'..'x3' (exit plan stage): sold by an order
   transactions.push(tx);
 
   await saveUserData();
@@ -11356,7 +11358,7 @@ function openModal(id) {
           <div class="sp-stat"><div class="sp-stat-label">שווי נוכחי</div><div class="sp-stat-val">₪${cur.toLocaleString('he-IL', {maximumFractionDigits: 0})}</div></div>
           <div class="sp-stat"><div class="sp-stat-label">רווח/הפסד</div><div class="sp-stat-val ${prof >= 0 ? 'up' : 'dn'}">${prof >= 0 ? '+' : '−'}₪${Math.abs(prof).toFixed(0)} (${prof >= 0 ? '+' : ''}${profPct.toFixed(1)}%)</div></div>
         </div>
-        <button type="button" class="pos-open-btn" onclick="openPosition('${escapeAttr(id)}')">ניהול ההחזקה · יעד וסטופ לוס${holding.orders && (holding.orders.tp || holding.orders.sl) ? ` <span>${[holding.orders.tp ? 'יעד ₪' + holding.orders.tp.price : '', holding.orders.sl ? (holding.orders.sl.trail ? 'סטופ נגרר ' + holding.orders.sl.trail + '%' : 'סטופ ₪' + holding.orders.sl.price) : ''].filter(Boolean).join(' · ')}</span>` : ''}</button>
+        <button type="button" class="pos-open-btn" onclick="openPosition('${escapeAttr(id)}')">ניהול ההחזקה · יעד וסטופ לוס${holding.orders && (holding.orders.tp || holding.orders.sl || holding.orders.plan) ? ` <span>${[holding.orders.plan ? `יציאה בשלבים ${holding.orders.plan.done}/3` : '', holding.orders.tp ? 'יעד ₪' + holding.orders.tp.price : '', holding.orders.sl ? (holding.orders.sl.trail ? 'סטופ נגרר ' + holding.orders.sl.trail + '%' : 'סטופ ₪' + holding.orders.sl.price) : ''].filter(Boolean).join(' · ')}</span>` : ''}</button>
         <div style="display:flex;gap:8px;margin-top:12px">
           <button class="sp-btn green" onclick="openAddToPortfolio('${id}')">קנייה נוספת</button>
           <button class="sp-btn red" onclick="openSellPopup('${id}')">מכירה</button>
@@ -15108,7 +15110,9 @@ let _calcState = {
   investAmount: '',
   buyPrice: '',
   sellPrice: '',
-  fxSell: ''        // dollar rate at sale (US); empty = today's
+  fxSell: '',       // dollar rate at sale (US); empty = today's
+  exit: '1',        // '1' = sell everything at one price, '3' = the three-stage exit
+  t3: ''            // three-stage exit: the last level
 };
 
 function goToCalculator() {
@@ -15189,6 +15193,21 @@ async function calcUsLookup(sym) {
   calculateInvestment();
 }
 
+function setCalcExit(m) {
+  _calcState.exit = m === '3' ? '3' : '1';
+  const sell = parseFloat(_calcState.sellPrice) || 0;
+  if (_calcState.exit === '3' && !(parseFloat(_calcState.t3) > sell) && sell > 0) _calcState.t3 = (sell * 1.15).toFixed(2);
+  renderCalculator();
+}
+function setCalcT3(pct) {
+  const sell = parseFloat(_calcState.sellPrice) || 0;
+  if (!(sell > 0)) return;
+  _calcState.t3 = (sell * (1 + pct / 100)).toFixed(2);
+  const input = document.getElementById('calc-t3');
+  if (input) input.value = _calcState.t3;
+  calculateInvestment();
+}
+
 function setCalcFxScenario(mult) {
   const fx = calcFx().rate;
   _calcState.fxSell = mult === 1 ? '' : (fx * mult).toFixed(3);
@@ -15209,7 +15228,11 @@ function calcNumbers() {
   const shares = Math.floor(invest / (buyPrice * fxBuy)); // whole shares only
   const invested = shares * buyPrice * fxBuy;              // in ₪
   const leftover = invest - invested;
-  const grossValue = shares * sellPrice * fxSell;          // in ₪
+  // three stages: what all of them bring in, at the prices of the plan
+  const three = _calcState.exit === '3';
+  const plan = three ? exitPlan(shares, buyPrice, sellPrice, parseFloat(_calcState.t3) || 0) : null;
+  const soldFor = plan ? plan.stages[2].cum : shares * sellPrice;   // in the share's currency
+  const grossValue = soldFor * fxSell;                      // in ₪
   const grossProfit = grossValue - invested;
   const isProfit = grossProfit > 0;
   const tax = isProfit ? grossProfit * ISRAELI_CAPITAL_GAINS_TAX : 0;
@@ -15218,8 +15241,12 @@ function calcNumbers() {
     us, invest, buyPrice, sellPrice, fxBuy, fxSell, shares, invested, leftover, grossValue, grossProfit, isProfit, tax, netProfit,
     netValue: grossValue - tax,
     returnPercent: invested > 0 ? (netProfit / invested) * 100 : 0,
-    investedUsd: shares * buyPrice, grossUsd: shares * sellPrice,
-    fxEffect: us ? shares * sellPrice * (fxSell - fxBuy) : 0
+    investedUsd: shares * buyPrice, grossUsd: soldFor,
+    fxEffect: us ? soldFor * (fxSell - fxBuy) : 0,
+    three, plan,
+    planErr: three && !plan ? (shares < 2 ? 'כדי לפרוס את המכירה צריך לפחות 2 מניות. אפשר להגדיל את הסכום.'
+      : !(sellPrice > buyPrice) ? 'היעד של שלב 1 צריך להיות מעל מחיר הקנייה.'
+      : 'הרמה של שלב 3 צריכה להיות מעל היעד של שלב 1.') : ''
   };
 }
 
@@ -15311,10 +15338,15 @@ function renderCalculator() {
         </div>
       </div>
 
+      <div class="bn-seg calc-exit-seg" role="group" aria-label="איך יוצאים">
+        <button type="button" aria-pressed="${_calcState.exit !== '3'}" onclick="setCalcExit('1')">מכירה במחיר אחד</button>
+        <button type="button" aria-pressed="${_calcState.exit === '3'}" onclick="setCalcExit('3')">יציאה בשלושה שלבים</button>
+      </div>
+
       <div class="calc-input-row">
         <div class="calc-input-label">
-          <span>מחיר מכירה יעד${us ? ' ($)' : ''}</span>
-          <span class="calc-input-hint">באיזה מחיר תמכור</span>
+          <span>${_calcState.exit === '3' ? 'יעד · שלב 1' : 'מחיר מכירה יעד'}${us ? ' ($)' : ''}</span>
+          <span class="calc-input-hint">${_calcState.exit === '3' ? 'שם נמכרת כמחצית מהמניות' : 'באיזה מחיר תמכור'}</span>
         </div>
         <div class="calc-input-wrap">
           <span class="calc-currency">${cur}</span>
@@ -15330,6 +15362,23 @@ function renderCalculator() {
           </div>
         ` : ''}
       </div>
+
+      ${_calcState.exit === '3' ? `
+      <div class="calc-input-row">
+        <div class="calc-input-label">
+          <span>רמה שכבר דחתה · שלב 3${us ? ' ($)' : ''}</span>
+          <span class="calc-input-hint">שיא קודם או יעד אנליסטים</span>
+        </div>
+        <div class="calc-input-wrap">
+          <span class="calc-currency">${cur}</span>
+          <input type="number" step="0.01" class="calc-input" id="calc-t3" placeholder="${_calcState.sellPrice ? (parseFloat(_calcState.sellPrice) * 1.15).toFixed(2) : ''}" value="${_calcState.t3}" oninput="updateCalcState('t3', this.value); calculateInvestment()">
+        </div>
+        <div class="calc-scenarios">
+          <button class="calc-scenario-btn" onclick="setCalcT3(10)">+10% מעל היעד</button>
+          <button class="calc-scenario-btn" onclick="setCalcT3(20)">+20%</button>
+          <button class="calc-scenario-btn" onclick="setCalcT3(30)">+30%</button>
+        </div>
+      </div>` : ''}
 
       ${us ? `
       <div class="calc-input-row">
@@ -15481,6 +15530,21 @@ function renderCalcResults() {
   const sign = n.netProfit >= 0 ? '+' : '';
   const usd = v => n.us ? ` <small class="calc-usd" dir="ltr">$${formatNum(v)}</small>` : '';
 
+  if (n.planErr) {
+    return `
+      <div class="calc-empty-results">
+        <div class="calc-empty-title">יציאה בשלושה שלבים</div>
+        <div class="calc-empty-sub">${n.planErr}</div>
+      </div>
+    `;
+  }
+  const xp = n.plan ? `
+    <div class="calc-card calc-xp">
+      <div class="calc-card-title">שלושת השלבים</div>
+      ${exitLadder(n.plan, { cur: n.us ? '$' : '₪', fx: n.fxSell, fxBuy: n.fxBuy })}
+      <details class="pos-learn xp-paths" open><summary>מה יוצא בכל תרחיש</summary>${exitScenarioTable(n.plan, n.fxSell, n.fxBuy)}</details>
+    </div>` : '';
+
   const headerClass = n.netProfit >= 0 ? '' : 'negative';
   const amountClass = n.netProfit >= 0 ? '' : 'negative';
   const pctClass = n.returnPercent >= 0 ? 'positive' : 'negative';
@@ -15491,8 +15555,9 @@ function renderCalcResults() {
     <div class="calc-results-header ${headerClass}">
       <div class="calc-results-label">רווח נטו (אחרי מס)</div>
       <div class="calc-profit-amount ${amountClass}">${sign}₪${formatNum(Math.abs(n.netProfit))}</div>
-      <div class="calc-profit-pct ${pctClass}">${formatPct(n.returnPercent)} תשואה</div>
+      <div class="calc-profit-pct ${pctClass}">${formatPct(n.returnPercent)} תשואה${n.plan ? ' · אם כל שלושת השלבים מתבצעים' : ''}</div>
     </div>
+    ${xp}
 
     <!-- Breakdown -->
     <div class="calc-card">
@@ -15513,7 +15578,7 @@ function renderCalcResults() {
           </div>
         ` : ''}
         <div class="calc-breakdown-row highlight">
-          <div class="calc-breakdown-label">שווי בזמן מכירה</div>
+          <div class="calc-breakdown-label">${n.plan ? 'תמורה משלושת השלבים' : 'שווי בזמן מכירה'}</div>
           <div class="calc-breakdown-value">₪${formatNum(n.grossValue)}${usd(n.grossUsd)}</div>
         </div>
         ${fxMoved ? `
@@ -18041,7 +18106,7 @@ function renderPortfolioView() {
     txs.forEach(t => {
       const name = escapeHtml(t.stockName || t.stockId || '');
       if (t.type === 'buy') stations.push({ when: _relDay(t.date), title: `קנית ${t.quantity} ${name}`, text: `${fmt(t.total)} · ${(Number(t.price) || 0).toFixed(2)} ₪ למניה`, action: t.stockId ? `openModal('${escapeAttr(t.stockId)}')` : '' });
-      else if (t.type === 'sell') stations.push({ when: _relDay(t.date), title: `${t.order ? ({ tp: 'יעד מכר', sl: 'סטופ לוס מכר', trail: 'סטופ נגרר מכר' }[t.order] || 'מכרת') : 'מכרת'} ${t.quantity} ${name}`,
+      else if (t.type === 'sell') stations.push({ when: _relDay(t.date), title: `${t.order ? ({ tp: 'יעד מכר', sl: 'סטופ לוס מכר', trail: 'סטופ נגרר מכר', x1: 'שלב 1 ביציאה מכר', x2: 'שלב 2 ביציאה מכר', x3: 'שלב 3 ביציאה מכר' }[t.order] || 'מכרת') : 'מכרת'} ${t.quantity} ${name}`,
         text: t.profit != null ? `${t.profit >= 0 ? 'רווח' : 'הפסד'} של ${fmt(Math.abs(t.profit))}` : fmt(t.total), tone: t.profit != null ? (t.profit >= 0 ? 'up' : 'dn') : '', action: t.stockId ? `openModal('${escapeAttr(t.stockId)}')` : '' });
       else stations.push({ when: _relDay(t.date), title: escapeHtml(t.note || 'הפקדה'), text: `+${fmt(t.amount ?? t.total)}` });
     });
@@ -18182,7 +18247,7 @@ async function checkPositionOrders() {
   try {
     for (const h of (portfolio || []).slice()) {
       const o = h.orders;
-      if (!o || (!o.tp && !o.sl)) continue;
+      if (!o || (!o.tp && !o.sl && !o.plan)) continue;
       const c = companies.find(x => x.id === h.id);
       if (!c || c.retired || !(c.price > 0)) continue;
       const px = c.price;
@@ -18193,6 +18258,12 @@ async function checkPositionOrders() {
       }
       const stop = slLevel(o.sl);
       if (stop && px <= stop) { await fireOrder(h, c, 'sl'); save = false; continue; }
+      // the exit plan: a jump past several stages sells them one after another
+      if (o.plan) {
+        let sold = false;
+        for (let k = 0; k < 3 && portfolio.includes(h) && h.orders && h.orders.plan && await runExitPlan(h, c); k++) sold = true;
+        if (sold) { save = false; continue; }
+      }
       if (o.tp && o.tp.price > 0 && px >= o.tp.price) { await fireOrder(h, c, 'tp'); save = false; }
     }
     if (save) await saveUserData();
@@ -18333,11 +18404,13 @@ function renderPosition() {
   if (!document.getElementById('pos-orders').dataset.for || document.getElementById('pos-orders').dataset.for !== d.id + ':' + posOrdersKey(d)) renderPosOrders();
   renderPosTrades();
 }
-function posOrdersKey(d) { return JSON.stringify([d.tp || null, d.sl ? Object.assign({}, d.sl, { high: undefined }) : null]); }
+function posOrdersKey(d) { const pl = d.h.orders && d.h.orders.plan; return JSON.stringify([d.tp || null, d.sl ? Object.assign({}, d.sl, { high: undefined }) : null, pl ? [pl.done, pl.t1, pl.t3] : null, d.qty]); }
 
 // One line from the stop to the target: where the price is, where it was bought
 function posLadder(d, stop) {
-  const tp = d.tp && d.tp.price;
+  const pl = d.h.orders && d.h.orders.plan, nx = pl && pl.done < 3 ? pl.stages.slice(pl.done).find(s => s.qty > 0) : null;
+  const tp = nx ? nx.price : d.tp && d.tp.price;
+  const tpLabel = nx ? 'שלב ' + (pl.stages.indexOf(nx) + 1) : 'יעד';
   const pts = [d.price, d.avg].concat(stop ? [stop] : [], tp ? [tp] : []);
   let lo = Math.min(...pts), hi = Math.max(...pts);
   const pad = (hi - lo) * 0.12 || d.price * 0.05;
@@ -18348,7 +18421,7 @@ function posLadder(d, stop) {
   const marks = [{ cls: 'now', v: d.price, label: 'עכשיו', sub: POS_PX(d.price), row: 'top' }];
   [{ cls: 'avg', v: d.avg, label: 'קנייה', sub: POS_PX(d.avg) }]
     .concat(stop ? [{ cls: 'sl', v: stop, label: d.sl.trail ? 'סטופ נגרר' : 'סטופ', sub: `${POS_PX(stop)} · ${dist(stop)}` }] : [])
-    .concat(tp ? [{ cls: 'tp', v: tp, label: 'יעד', sub: `${POS_PX(tp)} · ${dist(tp)}` }] : [])
+    .concat(tp ? [{ cls: 'tp', v: tp, label: tpLabel, sub: `${POS_PX(tp)} · ${dist(tp)}` }] : [])
     .forEach(m => {
       const free = row => marks.every(o => o.row !== row || Math.abs(at(o.v) - at(m.v)) > 26);
       m.row = free('bot') ? 'bot' : free('top') ? 'top' : 'bot';
@@ -18357,13 +18430,265 @@ function posLadder(d, stop) {
   // labels near an edge hang inward, so they stay on screen
   const mk = m => { const x = at(m.v); return `<span class="pos-mk ${m.cls} ${m.row}${x < 16 ? ' al' : x > 84 ? ' ar' : ''}" style="left:${x.toFixed(2)}%"><i aria-hidden="true"></i><b>${m.label}</b><em>${m.sub}</em></span>`; };
   return `
-    <div class="pos-ladder" dir="ltr" role="img" aria-label="מחיר ${POS_PX(d.price)}, מחיר קנייה ${POS_PX(d.avg)}${stop ? `, סטופ ${POS_PX(stop)}` : ''}${tp ? `, יעד ${POS_PX(tp)}` : ''}">
+    <div class="pos-ladder" dir="ltr" role="img" aria-label="מחיר ${POS_PX(d.price)}, מחיר קנייה ${POS_PX(d.avg)}${stop ? `, סטופ ${POS_PX(stop)}` : ''}${tp ? `, ${tpLabel} ${POS_PX(tp)}` : ''}">
       <div class="pos-rail">
         ${stop ? `<span class="pos-zone dn" style="left:0;width:${at(stop).toFixed(2)}%"></span>` : ''}
         ${tp ? `<span class="pos-zone up" style="left:${at(tp).toFixed(2)}%;right:0"></span>` : ''}
       </div>
       ${marks.filter(m => m.cls !== 'now').map(mk).join('')}${mk(marks[0])}
     </div>`;
+}
+
+
+// ===== The three-stage exit =====
+// Selling at one price means guessing where the top is. Three steps give up
+// the guess: if the move stops early, profit is already locked; if it goes on,
+// something is still in. The cost is giving up the best result either way, by
+// choice.
+//   1. At the target set in advance (not below it): about half the holding,
+//      which brings back about 60% of the money in. Then a stop for the rest
+//      just above the entry price: from here the rest can't turn into a loss.
+//   2. The release point: where everything sold adds up to the whole original
+//      investment. About a third of the holding. The stop goes up again (to the
+//      first target).
+//   3. The rest, where there is known supply: a previous high, a level that
+//      already turned the share back, the analysts' average target.
+// With a high target the release point for a third would fall below the
+// target: stage 2 then stays a little above the target and sells only what is
+// needed to get the investment back, and the rest moves on to stage 3.
+const EXIT_STOP_OVER_ENTRY = 0.01;
+function exitPlan(q0, c, t1, t3) {
+  q0 = Math.floor(q0);
+  if (!(q0 >= 2 && c > 0 && t1 > c && t3 > t1)) return null;
+  const invest = q0 * c;
+  const q1 = Math.max(1, Math.round(q0 / 2));
+  const left = q0 - q1;
+  const need = invest - q1 * t1;          // still to get back after stage 1
+  let p2 = 0, q2 = 0, note = '';
+  if (need > 0.005 && left > 0) {
+    q2 = Math.min(left, Math.max(1, Math.round(q0 / 3)));
+    p2 = need / q2;
+    const floor = Math.min(t1 * 1.05, (t1 + t3) / 2);
+    if (p2 < floor) { p2 = floor; q2 = Math.min(left, Math.ceil(need / p2)); note = 'high'; }
+    else if (p2 >= t3) { p2 = (t1 + t3) / 2; q2 = Math.min(left, Math.ceil(need / p2)); note = 'low'; }
+    p2 = Math.ceil(p2 * 100) / 100;
+  } else if (need <= 0.005) note = 'covered';
+  const q3 = q0 - q1 - q2;
+  const stages = [{ n: 1, price: t1, qty: q1 }, { n: 2, price: p2, qty: q2 }, { n: 3, price: t3, qty: q3 }];
+  let cum = 0;
+  stages.forEach(s => { s.proceeds = s.qty * s.price; cum += s.proceeds; s.cum = cum; s.back = cum / invest; s.pct = (s.price / c - 1) * 100; });
+  const stop1 = Math.round(c * (1 + EXIT_STOP_OVER_ENTRY) * 100) / 100, stop2 = t1;
+  return { q0, c, t1, t3, invest, stages, stop1, stop2, note, covered: stages[1].cum >= invest - 0.01 };
+}
+// What each path brings in (before tax): the move turns after stage 1 or 2
+// and the rest goes at the stop, or all three stages happen; and, for
+// comparison, everything at the target or everything at the last level
+function exitScenarios(p) {
+  const [s1, s2, s3] = p.stages;
+  return [
+    { k: 'after1', label: 'המהלך נעצר אחרי שלב 1', gross: s1.proceeds + (p.q0 - s1.qty) * p.stop1 },
+    ...(s2.qty > 0 ? [{ k: 'after2', label: 'נעצר אחרי שלב 2', gross: s1.proceeds + s2.proceeds + s3.qty * p.stop2 }] : []),
+    { k: 'all', label: 'כל שלושת השלבים', gross: s3.cum, main: true },
+    { k: 'allT1', label: 'להשוואה: הכל ביעד', gross: p.q0 * p.t1, cmp: true },
+    { k: 'allT3', label: 'להשוואה: הכל בשלב 3 (ניחוש מושלם של הפסגה)', gross: p.q0 * p.t3, cmp: true }
+  ].map(r => Object.assign(r, { profit: r.gross - p.invest }));
+}
+// The three stages as a ladder. opt: { cur: '₪' | '$', fx (₪ per unit, for the
+// amounts), done (stages sold), now (current price), live (a running plan) }
+function exitLadder(p, opt) {
+  opt = opt || {};
+  const cur = opt.cur || '₪', fx = opt.fx || 1, fxBuy = opt.fxBuy || fx, done = opt.done || 0;
+  const px = v => cur + (v >= 1000 ? Math.round(v).toLocaleString('he-IL') : v.toFixed(2));
+  const ils = v => '₪' + Math.round(v * fx).toLocaleString('he-IL');
+  const pct = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%';
+  const share = q => Math.round(q / p.q0 * 100) + '%';
+  const names = ['ביעד', 'נקודת ההשתחררות', 'ברמה שכבר דחתה'];
+  const why = [
+    s => `מחזיר ${Math.round(s.back * 100)}% מההשקעה ונועל רווח`,
+    s => s.back >= 0.9999 ? 'ההשקעה חזרה במלואה: מכאן היתרה רצה בלי כסף שלך בסיכון' : `התמורה מגיעה ל-${Math.round(s.back * 100)}% מההשקעה`,
+    s => `סך הכול ${ils(s.cum)} על השקעה של ₪${Math.round(p.invest * fxBuy).toLocaleString('he-IL')}`
+  ];
+  const stopAfter = [
+    `סטופ ליתרה ב-${px(p.stop1)}, מעל מחיר הכניסה: היתרה כבר לא יכולה להפוך להפסד`,
+    `הסטופ עולה ל-${px(p.stop2)}, מחיר שלב 1`
+  ];
+  const rows = [];
+  p.stages.forEach((s, i) => {
+    if (!(s.qty > 0)) {
+      if (i === 1 && p.note === 'covered') rows.push(`<li class="xp-st skip">${x3Coin('2', 'dark', 'xp-coin', 30)}<div class="xp-m"><b>שלב 2 · לא נחוץ</b><span>כבר שלב 1 מחזיר את כל ההשקעה</span></div></li>`);
+      return;
+    }
+    const state = i < done ? 'done' : i === done ? 'next' : '';
+    const metal = i < done ? '' : i === done && opt.live ? 'silver' : 'dark';
+    rows.push(`
+      <li class="xp-st ${state}">
+        ${x3Coin(i < done ? '✓' : String(s.n), metal, 'xp-coin', 30)}
+        <div class="xp-m">
+          <b>שלב ${s.n} · ${names[i]}${i < done ? ' · בוצע' : ''}</b>
+          <span><bdi>${s.qty.toLocaleString('he-IL')}</bdi> מניות (${i === 2 ? 'היתרה' : share(s.qty)}) ב-<bdi dir="ltr">${px(s.price)}</bdi> · <bdi dir="ltr">${pct(s.pct)}</bdi></span>
+          <span class="xp-why">${why[i](s)}</span>
+          <span class="xp-back" aria-hidden="true"><i style="width:${Math.min(100, s.back * 100).toFixed(1)}%"></i></span>
+        </div>
+        <b class="xp-v">${ils(s.proceeds)}</b>
+      </li>`);
+    if (i < 2 && p.stages.slice(i + 1).some(x => x.qty > 0)) rows.push(`<li class="xp-stop${i < done ? ' done' : ''}">${stopAfter[i]}</li>`);
+  });
+  const note = p.note === 'high' ? `היעד גבוה, אז שלב 2 קטן מהרגיל: מוכרים בו רק כמה שצריך כדי שההשקעה תחזור, והשאר עובר לשלב 3.`
+    : p.note === 'low' && !p.covered ? `היעד נמוך: גם כשנמכרת כל היתרה בשלב 2, ההשקעה לא חוזרת במלואה. כדאי לבדוק את היעד.`
+    : p.note === 'low' ? `היעד נמוך, אז שלב 2 גדול מהרגיל כדי שההשקעה תחזור לפני שלב 3.` : '';
+  return `<ol class="xp-ladder">${rows.join('')}</ol>${note ? `<p class="xp-note">${note}</p>` : ''}`;
+}
+// The paths, as a small table (net after 25% tax on a profit). fxSell / fxBuy:
+// shekels per unit of the share's currency at sale and at purchase
+function exitScenarioTable(p, fxSell, fxBuy) {
+  fxSell = fxSell || 1; fxBuy = fxBuy || fxSell;
+  const net = g => { const pr = g * fxSell - p.invest * fxBuy; return pr > 0 ? pr * 0.75 : pr; };
+  return `<table class="xp-sc"><tbody>${exitScenarios(p).map(r => {
+    const v = net(r.gross);
+    return `<tr class="${r.main ? 'main' : ''}${r.cmp ? ' cmp' : ''}"><th scope="row">${r.label}</th><td class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : '−'}₪${Math.round(Math.abs(v)).toLocaleString('he-IL')}</td></tr>`;
+  }).join('')}</tbody></table><p class="xp-fine">רווח נטו אחרי מס רווח הון של 25%.</p>`;
+}
+
+// ---- the exit plan in the holding window ----
+// h.orders.plan = { c, q0, t1, t3, stages: [{ price, qty }×3], stop1, stop2, done, at }
+// Runs in the virtual portfolio by itself: each stage sells its part when the
+// price reaches it (during trading hours), and the stop for the rest goes up
+// after stages 1 and 2. A manual buy or sale changes the quantities the plan
+// was built on, so it ends the plan.
+function xpDefaults(d) {
+  const dr = _posDraft[d.id] = _posDraft[d.id] || {};
+  if (dr.xt1 == null) dr.xt1 = (d.tp && d.tp.price > d.price ? d.tp.price : Math.max(d.avg * 1.2, d.price * 1.05)).toFixed(2);
+  if (dr.xt3 == null) dr.xt3 = (parseFloat(dr.xt1) * 1.15).toFixed(2);
+  return dr;
+}
+function xpCheck(d, t1, t3) {
+  if (!(t1 > 0)) return 'נא להזין מחיר יעד';
+  if (t1 <= d.avg) return `היעד צריך להיות מעל מחיר הקנייה (${POS_PX(d.avg)})`;
+  if (t1 <= d.price) return `היעד צריך להיות מעל המחיר הנוכחי (${POS_PX(d.price)})`;
+  if (!(t3 > t1)) return 'הרמה של שלב 3 צריכה להיות מעל היעד';
+  return '';
+}
+function xpCard(d) {
+  const plan = d.h.orders && d.h.orders.plan;
+  if (plan) {
+    const p = exitPlan(plan.q0, plan.c, plan.t1, plan.t3) || {};
+    p.stages = plan.stages.map((s, i) => Object.assign({}, (p.stages || [])[i] || {}, s));
+    const stop = slLevel(d.sl);
+    return `
+    <section class="xp on">
+      <div class="xp-head">
+        <span class="xp-coins" aria-hidden="true">${x3Coin('1', '', '', 18)}${x3Coin('2', 'silver', '', 18)}${x3Coin('3', 'bronze', '', 18)}</span>
+        <div><h3 class="pos-h3">יציאה בשלושה שלבים</h3><p>פעילה · ${plan.done ? `${plan.done} מתוך 3 שלבים בוצעו` : 'מחכה לשלב 1'}${stop ? ` · סטופ ליתרה ${POS_PX(stop)}` : ''}</p></div>
+      </div>
+      ${exitLadder(p, { done: plan.done, live: true })}
+      <p class="pos-hint">כל שלב נמכר אוטומטית בתיק הדמה כשהמחיר מגיע אליו, בשעות המסחר. קנייה או מכירה ידנית במניה מבטלות את התוכנית.</p>
+      <div class="pos-order-acts"><button type="button" class="pos-remove" onclick="xpCancel()">ביטול התוכנית</button></div>
+    </section>`;
+  }
+  if (d.qty < 2) return `
+    <section class="xp">
+      <div class="xp-head"><span class="xp-coins" aria-hidden="true">${x3Coin('1', '', '', 18)}${x3Coin('2', 'silver', '', 18)}${x3Coin('3', 'bronze', '', 18)}</span>
+        <div><h3 class="pos-h3">יציאה בשלושה שלבים</h3><p>צריך לפחות 2 מניות כדי לפרוס את המכירה על כמה נקודות.</p></div></div>
+    </section>`;
+  const dr = xpDefaults(d);
+  return `
+    <section class="xp">
+      <div class="xp-head">
+        <span class="xp-coins" aria-hidden="true">${x3Coin('1', '', '', 18)}${x3Coin('2', 'silver', '', 18)}${x3Coin('3', 'bronze', '', 18)}</span>
+        <div><h3 class="pos-h3">יציאה בשלושה שלבים</h3><p>במקום לנחש איפה הפסגה: חצי ביעד, השתחררות מההשקעה, והיתרה ברמה שכבר דחתה.</p></div>
+      </div>
+      <label class="pos-in"><span>יעד · שלב 1</span><input type="number" inputmode="decimal" step="0.01" id="xp-t1" value="${escapeAttr(dr.xt1)}" oninput="xpDraft('xt1', this.value)"><em>₪</em></label>
+      <div class="pos-chips xp-chips"><span>מהקנייה</span>${[10, 15, 20, 30].map(p => `<button type="button" onclick="xpQuick('xt1', ${p})">+${p}%</button>`).join('')}</div>
+      <label class="pos-in"><span>רמה שכבר דחתה · שלב 3</span><input type="number" inputmode="decimal" step="0.01" id="xp-t3" value="${escapeAttr(dr.xt3)}" oninput="xpDraft('xt3', this.value)"><em>₪</em></label>
+      <p class="pos-hint">שיא קודם, רמה שכבר דחתה את המניה, או ממוצע מחירי היעד של האנליסטים. שם סביר שיתעורר לחץ מכירות.</p>
+      <div class="pos-chips xp-chips"><span>מעל היעד</span>${[10, 15, 20, 30].map(p => `<button type="button" onclick="xpQuick('xt3', ${p})">+${p}%</button>`).join('')}</div>
+      <div id="xp-prev">${xpPreview(d)}</div>
+      <div class="pos-order-acts"><button type="button" class="pos-save" onclick="xpSave()">הפעלת התוכנית</button></div>
+    </section>`;
+}
+function xpPreview(d) {
+  const dr = xpDefaults(d);
+  const t1 = parseFloat(dr.xt1), t3 = parseFloat(dr.xt3);
+  const err = xpCheck(d, t1, t3);
+  if (err) return `<p class="xp-note err">${escapeHtml(err)}</p>`;
+  const p = exitPlan(d.qty, d.avg, t1, t3);
+  if (!p) return '';
+  return exitLadder(p, {}) + `<details class="pos-learn xp-paths"><summary>מה יוצא בכל תרחיש</summary>${exitScenarioTable(p)}</details>`;
+}
+function xpDraft(k, v) {
+  const d = posData(_posId); if (!d) return;
+  xpDefaults(d)[k] = v;
+  const el = document.getElementById('xp-prev');
+  if (el) el.innerHTML = xpPreview(d);
+}
+function xpQuick(k, pct) {
+  const d = posData(_posId); if (!d) return;
+  const dr = xpDefaults(d);
+  dr[k] = (k === 'xt1' ? d.avg * (1 + pct / 100) : (parseFloat(dr.xt1) || d.avg) * (1 + pct / 100)).toFixed(2);
+  renderPosOrders();
+}
+async function xpSave() {
+  const d = posData(_posId); if (!d) return;
+  if (userNotLoaded()) return;
+  const dr = xpDefaults(d);
+  const t1 = Math.round(parseFloat(dr.xt1) * 100) / 100, t3 = Math.round(parseFloat(dr.xt3) * 100) / 100;
+  const err = xpCheck(d, t1, t3);
+  if (err) { showToast(err, 'error'); return; }
+  const p = exitPlan(d.qty, d.avg, t1, t3);
+  if (!p) { showToast('לא ניתן לבנות תוכנית לכמות הזו', 'error'); return; }
+  const h = d.h;
+  h.orders = h.orders || {};
+  delete h.orders.tp;   // the plan's first stage is the target
+  h.orders.plan = { c: p.c, q0: p.q0, t1, t3, stages: p.stages.map(s => ({ price: s.price, qty: s.qty })), stop1: p.stop1, stop2: p.stop2, done: 0, at: new Date().toISOString() };
+  delete _posDraft[d.id];
+  await saveUserData();
+  showToast('🪜 תוכנית היציאה הופעלה: שלב 1 ב-' + POS_PX(t1), 'success');
+  try { if (typeof Track !== 'undefined') Track.ev('act', 'set_plan'); } catch (e) {}
+  renderPosOrders(); renderPosition(); try { render(); } catch (e) {}
+}
+async function xpCancel() {
+  const d = posData(_posId); if (!d || !d.h.orders || !d.h.orders.plan) return;
+  delete d.h.orders.plan;
+  if (d.h.orders.sl && d.h.orders.sl.plan) delete d.h.orders.sl.plan;   // the stop stays, as an ordinary stop
+  await saveUserData();
+  showToast('תוכנית היציאה בוטלה. הסטופ, אם הוגדר, נשאר.', 'info');
+  renderPosOrders(); renderPosition(); try { render(); } catch (e) {}
+}
+// A manual buy or sale: the plan's quantities no longer hold
+function xpEndByHand(h, why) {
+  if (!h || !h.orders || !h.orders.plan) return;
+  delete h.orders.plan;
+  if (h.orders.sl && h.orders.sl.plan) delete h.orders.sl.plan;
+  setTimeout(() => showToast(`תוכנית היציאה ב-${h.name || h.id} בוטלה כי ${why}. אפשר לבנות אותה מחדש בחלון ההחזקה.`, 'info', 6000), 600);
+}
+// The engine's part: the next stage, when the price reached it. True = sold.
+async function runExitPlan(h, c) {
+  const plan = h.orders && h.orders.plan;
+  if (!plan) return false;
+  while (plan.done < 3 && !(plan.stages[plan.done].qty > 0)) plan.done++;   // a stage with nothing to sell
+  if (plan.done >= 3) { delete h.orders.plan; return false; }
+  const i = plan.done, s = plan.stages[i];
+  if (!(c.price >= s.price)) return false;
+  const last = plan.stages.slice(i + 1).every(x => !(x.qty > 0));
+  const qty = last ? h.quantity : Math.min(s.qty, h.quantity);
+  // the plan moves on before the sale, so the save inside the sale keeps it
+  plan.done = i + 1;
+  const before = h.orders.sl ? Object.assign({}, h.orders.sl) : null;
+  if (!last && i < 2) {
+    const level = i === 0 ? plan.stop1 : plan.stop2, cur = slLevel(h.orders.sl);
+    if (!cur || cur < level) h.orders.sl = { price: level, auto: true, plan: true, at: new Date().toISOString() };
+  }
+  const r = await executeSale(h.id, qty, c.price, { order: 'x' + (i + 1) });
+  if (!r) { plan.done = i; if (before) h.orders.sl = before; else delete h.orders.sl; return false; }
+  const name = c.hebrewName || c.name;
+  const msg = `שלב ${i + 1} מתוך 3 בוצע: נמכרו ${r.quantity} מניות ${name} ב-${POS_PX(r.price)} · ${r.netProfit >= 0 ? 'רווח' : 'הפסד'} ${POS_FMT(Math.abs(r.netProfit))}`
+    + (last ? '. התוכנית הושלמה.' : i === 0 ? `. סטופ ליתרה: ${POS_PX(plan.stop1)}.` : `. ההשקעה חזרה, הסטופ עלה ל-${POS_PX(plan.stop2)}.`);
+  showToast('🪜 ' + msg, 'success', 8000);
+  try { if (r.netProfit > 0) triggerConfetti(); } catch (e) {}
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification(`🪜 יציאה בשלבים · ${name}`, { body: msg, icon: 'icons/icon-192x192.png' }); } catch (e) {}
+  try { render(); } catch (e) {}
+  try { if (document.getElementById('pos-sheet')) renderPosition(); } catch (e) {}
+  return true;
 }
 
 // ---- the order forms ----
@@ -18386,8 +18711,11 @@ function renderPosOrders() {
     </div>`;
   const tpAuto = dr.tpAuto !== undefined ? dr.tpAuto : (d.tp ? !!d.tp.auto : true);
   const slAuto = dr.slAuto !== undefined ? dr.slAuto : (d.sl ? !!d.sl.auto : true);
+  const planOn = !!(d.h.orders && d.h.orders.plan);
   box.innerHTML = `
+    ${xpCard(d)}
     <h3 class="pos-h3">הוראות</h3>
+    ${planOn ? `<p class="pos-hint xp-tp-off">היעד מנוהל בתוכנית היציאה: שלב 1 הוא היעד.</p>` : `
     <div class="pos-order ${tpOn ? 'on' : ''}">
       <div class="pos-order-top">
         <span class="pos-tag up">יעד · Take profit</span>
@@ -18400,12 +18728,12 @@ function renderPosOrders() {
         <button type="button" class="pos-save" onclick="posSave('tp')">${tpOn ? 'עדכון יעד' : 'הגדרת יעד'}</button>
         ${tpOn ? `<button type="button" class="pos-remove" onclick="posRemove('tp')">ביטול</button>` : ''}
       </div>
-    </div>
+    </div>`}
 
     <div class="pos-order ${slOn ? 'on' : ''}">
       <div class="pos-order-top">
         <span class="pos-tag dn">סטופ לוס · Stop loss</span>
-        <span class="pos-state">${slOn ? `${POS_PX(stop)}${d.sl.trail ? ` (${d.sl.trail}% מתחת לשיא ${POS_PX(d.sl.high)})` : ''} · ${d.sl.auto ? 'מכירה אוטומטית' : 'התראה'} · ${slLoss >= 0 ? 'רווח מובטח' : 'הפסד מקסימלי'} ${POS_FMT(Math.abs(slLoss))}` : 'לא הוגדר'}</span>
+        <span class="pos-state">${slOn ? `${POS_PX(stop)}${d.sl.trail ? ` (${d.sl.trail}% מתחת לשיא ${POS_PX(d.sl.high)})` : ''}${d.sl.plan ? ' · נקבע בתוכנית היציאה' : ''} · ${d.sl.auto ? 'מכירה אוטומטית' : 'התראה'} · ${slLoss >= 0 ? 'רווח מובטח' : 'הפסד מקסימלי'} ${POS_FMT(Math.abs(slLoss))}` : 'לא הוגדר'}</span>
       </div>
       <div class="pos-seg" role="group" aria-label="סוג הסטופ">
         <button type="button" aria-pressed="${dr.slMode === 'fixed'}" onclick="posDraft('sl','mode','fixed')">מחיר קבוע</button>
@@ -18475,7 +18803,7 @@ async function posSave(kind) {
 async function posRemove(kind) {
   const d = posData(_posId); if (!d || !d.h.orders) return;
   delete d.h.orders[kind];
-  if (!d.h.orders.tp && !d.h.orders.sl) delete d.h.orders;
+  if (!d.h.orders.tp && !d.h.orders.sl && !d.h.orders.plan) delete d.h.orders;
   delete _posDraft[d.id];
   await saveUserData();
   showToast(kind === 'tp' ? 'היעד בוטל' : 'הסטופ בוטל', 'info');
@@ -18488,7 +18816,7 @@ function renderPosTrades() {
   if (!box) return;
   const txs = (transactions || []).filter(t => t.stockId === _posId && (t.type === 'buy' || t.type === 'sell'))
     .sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 12);
-  const how = { tp: 'יעד', sl: 'סטופ לוס', trail: 'סטופ נגרר' };
+  const how = { tp: 'יעד', sl: 'סטופ לוס', trail: 'סטופ נגרר', x1: 'יציאה, שלב 1', x2: 'יציאה, שלב 2', x3: 'יציאה, שלב 3' };
   box.innerHTML = txs.length ? `
     <h3 class="pos-h3">העסקאות שלך במניה</h3>
     <ul class="pos-trades">${txs.map(t => `
@@ -25042,7 +25370,7 @@ function saveCalcFromState() {
   if (n.us) {
     const q = _calcState.us;
     return saveCalculation(n.invest, n.buyPrice, n.sellPrice, n.netProfit, n.returnPercent, q ? q.name : '', '',
-      { market: 'US', currency: 'USD', symbol: q ? q.symbol : '', fxBuy: n.fxBuy, fxSell: n.fxSell });
+      Object.assign({ market: 'US', currency: 'USD', symbol: q ? q.symbol : '', fxBuy: n.fxBuy, fxSell: n.fxSell }, n.plan ? { exitMode: '3', t3: n.plan.t3 } : {}));
   }
   // Look up stock name
   let stockName = '';
@@ -25051,7 +25379,7 @@ function saveCalcFromState() {
     const s = companies.find(x => x.id === stockId);
     if (s) stockName = s.name || '';
   }
-  return saveCalculation(n.invest, n.buyPrice, n.sellPrice, n.netProfit, n.returnPercent, stockName, stockId);
+  return saveCalculation(n.invest, n.buyPrice, n.sellPrice, n.netProfit, n.returnPercent, stockName, stockId, n.plan ? { exitMode: '3', t3: n.plan.t3 } : undefined);
 }
 
 // ===== SAVE A CALCULATION FROM THE CALCULATOR =====
@@ -25149,7 +25477,7 @@ async function loadSavedCalculationsForProfile() {
         <div class="sc-row">
           <div class="sc-main">
             <b>${c.stockName ? escapeHtml(c.stockName) : 'חישוב כללי'}${c.symbol ? ` <small dir="ltr">${escapeHtml(c.symbol)}</small>` : ''}</b>
-            <span>₪${(c.invest || 0).toLocaleString('he-IL')} · ${cur}${(c.buyPrice || 0).toFixed(2)} ← ${cur}${(c.sellPrice || 0).toFixed(2)}${dateStr ? ' · ' + dateStr : ''}</span>
+            <span>₪${(c.invest || 0).toLocaleString('he-IL')} · ${cur}${(c.buyPrice || 0).toFixed(2)} ← ${cur}${(c.sellPrice || 0).toFixed(2)}${c.exitMode === '3' && c.t3 ? ` … ${cur}${Number(c.t3).toFixed(2)} · 3 שלבים` : ''}${dateStr ? ' · ' + dateStr : ''}</span>
             <span class="sc-acts">
               <button type="button" class="bn-link" onclick="shareCalculationToFeed('${id}')">שיתוף בקהילה</button>
               <button type="button" class="bn-link sc-del" onclick="deleteSavedCalculation('${id}')">מחיקה</button>
@@ -25206,7 +25534,7 @@ async function shareCalculationToFeed(calcId) {
         if (ta) {
           const stockTxt = c.stockName ? `${c.stockName}${c.symbol ? ` (${c.symbol})` : ''} ` : '';
           const cur = c.currency === 'USD' ? '$' : '₪';
-          ta.value = `🧮 ${stockTxt}תרחיש: השקעה ₪${(c.invest||0).toLocaleString('he-IL')}\nקנייה ${cur}${(c.buyPrice||0).toFixed(2)} → מכירה ${cur}${(c.sellPrice||0).toFixed(2)}\nתשואה צפויה: ${sign}${(c.returnPct||0).toFixed(2)}% (${sign}₪${Math.abs(c.netProfit||0).toLocaleString('he-IL',{maximumFractionDigits:0})} נטו)`;
+          ta.value = `🧮 ${stockTxt}תרחיש: השקעה ₪${(c.invest||0).toLocaleString('he-IL')}\nקנייה ${cur}${(c.buyPrice||0).toFixed(2)} → ${c.exitMode === '3' && c.t3 ? `יציאה בשלושה שלבים: ${cur}${(c.sellPrice||0).toFixed(2)} עד ${cur}${Number(c.t3).toFixed(2)}` : `מכירה ${cur}${(c.sellPrice||0).toFixed(2)}`}\nתשואה צפויה: ${sign}${(c.returnPct||0).toFixed(2)}% (${sign}₪${Math.abs(c.netProfit||0).toLocaleString('he-IL',{maximumFractionDigits:0})} נטו)`;
           // Trigger char counter update
           ta.dispatchEvent(new Event('input'));
         }
@@ -29485,6 +29813,55 @@ html.pos-open .simple-popup { z-index: 100001; }   /* buy / sell open above the 
 .pos-foot button:focus-visible, .pos-x:focus-visible, .pos-save:focus-visible, .pos-chips button:focus-visible, .pos-seg button:focus-visible { outline: 2px solid var(--ba-ink); outline-offset: 2px; }
 .pos-open-btn { display: block; width: 100%; margin-top: 12px; padding: 12px; border: 1px solid var(--ba-ink); border-radius: 6px; background: none; color: var(--ba-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .pos-open-btn span { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--ba-ink-2); }
+
+/* The three-stage exit: a ladder of stages on a rail, in the banknote style */
+.xp { margin: 14px 0 4px; padding: 14px 14px 12px; border: 1px solid var(--ba-ink); border-radius: 10px;
+  background: color-mix(in srgb, #f2c04a 5%, var(--ba-paper));
+  box-shadow: inset 0 0 0 3px var(--ba-paper), inset 0 0 0 4px color-mix(in srgb, #b8892b 45%, transparent); }
+.xp .pos-h3 { margin: 0; }
+.xp-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.xp-head p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ba-ink-2); }
+.xp-coins { flex: none; display: flex; padding-top: 3px; }
+.xp-coins .x3c + .x3c { margin-inline-start: -6px; }
+.xp-chips { flex-wrap: nowrap; align-items: center; }
+.xp-chips span { flex: none; font-size: 12px; color: var(--ba-ink-2); margin-inline-end: 2px; }
+.xp-chips button { flex: 1 1 0; min-width: 0; padding: 4px 2px; }
+.xp .pos-in { background: var(--ba-paper); }
+.xp .pos-chips button { background: var(--ba-paper); }
+.xp-ladder { position: relative; list-style: none; margin: 12px 0 4px; padding: 0; }
+.xp-ladder::before { content: ''; position: absolute; top: 18px; bottom: 18px; inset-inline-start: 14px; width: 2px; border-radius: 2px;
+  background: repeating-linear-gradient(to bottom, color-mix(in srgb, #b8892b 60%, transparent) 0 6px, transparent 6px 10px); }
+.xp-st { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 0; }
+.xp-coin { position: relative; z-index: 1; margin-top: 1px; }
+.xp-m { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.xp-m b { font-size: 14px; color: var(--ba-ink); }
+.xp-m span { font-size: 12.5px; color: var(--ba-ink); font-variant-numeric: tabular-nums; }
+.xp-m .xp-why { color: var(--ba-ink-2); font-size: 12px; line-height: 1.45; }
+.xp-back { display: block; position: relative; height: 4px; margin-top: 5px; border-radius: 4px; background: color-mix(in srgb, var(--ba-ink) 10%, transparent); overflow: hidden; }
+.xp-back i { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 4px; background: var(--ba-up); }
+.xp-v { font-family: var(--ba-serif); font-size: 16px; color: var(--ba-ink); font-variant-numeric: tabular-nums; padding-top: 1px; }
+.xp-st.done .xp-m b { color: var(--ba-up); }
+.xp-st.done .xp-v { color: var(--ba-up); }
+.xp-st.skip { opacity: .6; }
+.xp-stop { position: relative; margin: 0 0 2px; padding: 4px 0 4px 0; padding-inline-start: 40px; font-size: 11.5px; line-height: 1.45; color: var(--ba-ink-2); }
+.xp-stop::before { content: '🛡'; position: absolute; inset-inline-start: 7px; top: 3px; font-size: 12px; filter: grayscale(.2); }
+.xp-stop.done { color: var(--ba-ink); }
+.xp-note { margin: 6px 0 2px; font-size: 12px; line-height: 1.5; color: var(--ba-ink-2); border-inline-start: 3px solid #b8892b; padding-inline-start: 8px; }
+.xp-note.err { color: var(--ba-down); border-color: var(--ba-down); }
+.xp-paths { margin-top: 6px; }
+.xp-sc { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.xp-sc th { text-align: start; font-weight: 400; color: var(--ba-ink); padding: 6px 0; border-bottom: 1px solid var(--ba-rule); }
+.xp-sc td { text-align: end; padding: 6px 0; padding-inline-start: 8px; border-bottom: 1px solid var(--ba-rule); white-space: nowrap; font-weight: 600; }
+.xp-sc tr.main th, .xp-sc tr.main td { font-weight: 700; }
+.xp-sc tr.cmp th, .xp-sc tr.cmp td { color: var(--ba-ink-2); font-weight: 400; }
+.xp-sc .up { color: var(--ba-up); } .xp-sc .dn { color: var(--ba-down); }
+.xp-sc tr.cmp td.up, .xp-sc tr.cmp td.dn { color: var(--ba-ink-2); }
+.xp-fine { margin: 6px 0 0; font-size: 11px; color: var(--ba-ink-2); }
+.xp-tp-off { padding: 10px 0; border-top: 1px solid var(--ba-rule); margin: 0; }
+.xp.on { border-color: var(--ba-up); box-shadow: inset 0 0 0 3px var(--ba-paper), inset 0 0 0 4px color-mix(in srgb, var(--ba-up) 40%, transparent); }
+/* the calculator's version: same ladder inside the results */
+.calc-exit-seg { margin: 4px 0 10px; }
+.calc-xp { margin-top: 12px; }
 
 /* ============================================================
    Admin: traffic page (#admin)
