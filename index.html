@@ -15110,9 +15110,7 @@ let _calcState = {
   investAmount: '',
   buyPrice: '',
   sellPrice: '',
-  fxSell: '',       // dollar rate at sale (US); empty = today's
-  exit: '1',        // '1' = sell everything at one price, '3' = the three-stage exit
-  t3: ''            // three-stage exit: the last level
+  fxSell: ''        // dollar rate at sale (US); empty = today's
 };
 
 function goToCalculator() {
@@ -15193,21 +15191,6 @@ async function calcUsLookup(sym) {
   calculateInvestment();
 }
 
-function setCalcExit(m) {
-  _calcState.exit = m === '3' ? '3' : '1';
-  const sell = parseFloat(_calcState.sellPrice) || 0;
-  if (_calcState.exit === '3' && !(parseFloat(_calcState.t3) > sell) && sell > 0) _calcState.t3 = (sell * 1.15).toFixed(2);
-  renderCalculator();
-}
-function setCalcT3(pct) {
-  const sell = parseFloat(_calcState.sellPrice) || 0;
-  if (!(sell > 0)) return;
-  _calcState.t3 = (sell * (1 + pct / 100)).toFixed(2);
-  const input = document.getElementById('calc-t3');
-  if (input) input.value = _calcState.t3;
-  calculateInvestment();
-}
-
 function setCalcFxScenario(mult) {
   const fx = calcFx().rate;
   _calcState.fxSell = mult === 1 ? '' : (fx * mult).toFixed(3);
@@ -15228,11 +15211,7 @@ function calcNumbers() {
   const shares = Math.floor(invest / (buyPrice * fxBuy)); // whole shares only
   const invested = shares * buyPrice * fxBuy;              // in ₪
   const leftover = invest - invested;
-  // three stages: what all of them bring in, at the prices of the plan
-  const three = _calcState.exit === '3';
-  const plan = three ? exitPlan(shares, buyPrice, sellPrice, parseFloat(_calcState.t3) || 0) : null;
-  const soldFor = plan ? plan.stages[2].cum : shares * sellPrice;   // in the share's currency
-  const grossValue = soldFor * fxSell;                      // in ₪
+  const grossValue = shares * sellPrice * fxSell;          // in ₪
   const grossProfit = grossValue - invested;
   const isProfit = grossProfit > 0;
   const tax = isProfit ? grossProfit * ISRAELI_CAPITAL_GAINS_TAX : 0;
@@ -15241,12 +15220,8 @@ function calcNumbers() {
     us, invest, buyPrice, sellPrice, fxBuy, fxSell, shares, invested, leftover, grossValue, grossProfit, isProfit, tax, netProfit,
     netValue: grossValue - tax,
     returnPercent: invested > 0 ? (netProfit / invested) * 100 : 0,
-    investedUsd: shares * buyPrice, grossUsd: soldFor,
-    fxEffect: us ? soldFor * (fxSell - fxBuy) : 0,
-    three, plan,
-    planErr: three && !plan ? (shares < 2 ? 'כדי לפרוס את המכירה צריך לפחות 2 מניות. אפשר להגדיל את הסכום.'
-      : !(sellPrice > buyPrice) ? 'היעד של שלב 1 צריך להיות מעל מחיר הקנייה.'
-      : 'הרמה של שלב 3 צריכה להיות מעל היעד של שלב 1.') : ''
+    investedUsd: shares * buyPrice, grossUsd: shares * sellPrice,
+    fxEffect: us ? shares * sellPrice * (fxSell - fxBuy) : 0
   };
 }
 
@@ -15338,15 +15313,10 @@ function renderCalculator() {
         </div>
       </div>
 
-      <div class="bn-seg calc-exit-seg" role="group" aria-label="איך יוצאים">
-        <button type="button" aria-pressed="${_calcState.exit !== '3'}" onclick="setCalcExit('1')">מכירה במחיר אחד</button>
-        <button type="button" aria-pressed="${_calcState.exit === '3'}" onclick="setCalcExit('3')">יציאה בשלושה שלבים</button>
-      </div>
-
       <div class="calc-input-row">
         <div class="calc-input-label">
-          <span>${_calcState.exit === '3' ? 'יעד · שלב 1' : 'מחיר מכירה יעד'}${us ? ' ($)' : ''}</span>
-          <span class="calc-input-hint">${_calcState.exit === '3' ? 'שם נמכרת כמחצית מהמניות' : 'באיזה מחיר תמכור'}</span>
+          <span>מחיר מכירה יעד${us ? ' ($)' : ''}</span>
+          <span class="calc-input-hint">באיזה מחיר תמכור</span>
         </div>
         <div class="calc-input-wrap">
           <span class="calc-currency">${cur}</span>
@@ -15362,23 +15332,6 @@ function renderCalculator() {
           </div>
         ` : ''}
       </div>
-
-      ${_calcState.exit === '3' ? `
-      <div class="calc-input-row">
-        <div class="calc-input-label">
-          <span>רמה שכבר דחתה · שלב 3${us ? ' ($)' : ''}</span>
-          <span class="calc-input-hint">שיא קודם או יעד אנליסטים</span>
-        </div>
-        <div class="calc-input-wrap">
-          <span class="calc-currency">${cur}</span>
-          <input type="number" step="0.01" class="calc-input" id="calc-t3" placeholder="${_calcState.sellPrice ? (parseFloat(_calcState.sellPrice) * 1.15).toFixed(2) : ''}" value="${_calcState.t3}" oninput="updateCalcState('t3', this.value); calculateInvestment()">
-        </div>
-        <div class="calc-scenarios">
-          <button class="calc-scenario-btn" onclick="setCalcT3(10)">+10% מעל היעד</button>
-          <button class="calc-scenario-btn" onclick="setCalcT3(20)">+20%</button>
-          <button class="calc-scenario-btn" onclick="setCalcT3(30)">+30%</button>
-        </div>
-      </div>` : ''}
 
       ${us ? `
       <div class="calc-input-row">
@@ -15530,21 +15483,6 @@ function renderCalcResults() {
   const sign = n.netProfit >= 0 ? '+' : '';
   const usd = v => n.us ? ` <small class="calc-usd" dir="ltr">$${formatNum(v)}</small>` : '';
 
-  if (n.planErr) {
-    return `
-      <div class="calc-empty-results">
-        <div class="calc-empty-title">יציאה בשלושה שלבים</div>
-        <div class="calc-empty-sub">${n.planErr}</div>
-      </div>
-    `;
-  }
-  const xp = n.plan ? `
-    <div class="calc-card calc-xp">
-      <div class="calc-card-title">שלושת השלבים</div>
-      ${exitLadder(n.plan, { cur: n.us ? '$' : '₪', fx: n.fxSell, fxBuy: n.fxBuy })}
-      <details class="pos-learn xp-paths" open><summary>מה יוצא בכל תרחיש</summary>${exitScenarioTable(n.plan, n.fxSell, n.fxBuy)}</details>
-    </div>` : '';
-
   const headerClass = n.netProfit >= 0 ? '' : 'negative';
   const amountClass = n.netProfit >= 0 ? '' : 'negative';
   const pctClass = n.returnPercent >= 0 ? 'positive' : 'negative';
@@ -15555,9 +15493,8 @@ function renderCalcResults() {
     <div class="calc-results-header ${headerClass}">
       <div class="calc-results-label">רווח נטו (אחרי מס)</div>
       <div class="calc-profit-amount ${amountClass}">${sign}₪${formatNum(Math.abs(n.netProfit))}</div>
-      <div class="calc-profit-pct ${pctClass}">${formatPct(n.returnPercent)} תשואה${n.plan ? ' · אם כל שלושת השלבים מתבצעים' : ''}</div>
+      <div class="calc-profit-pct ${pctClass}">${formatPct(n.returnPercent)} תשואה</div>
     </div>
-    ${xp}
 
     <!-- Breakdown -->
     <div class="calc-card">
@@ -15578,7 +15515,7 @@ function renderCalcResults() {
           </div>
         ` : ''}
         <div class="calc-breakdown-row highlight">
-          <div class="calc-breakdown-label">${n.plan ? 'תמורה משלושת השלבים' : 'שווי בזמן מכירה'}</div>
+          <div class="calc-breakdown-label">שווי בזמן מכירה</div>
           <div class="calc-breakdown-value">₪${formatNum(n.grossValue)}${usd(n.grossUsd)}</div>
         </div>
         ${fxMoved ? `
@@ -25370,7 +25307,7 @@ function saveCalcFromState() {
   if (n.us) {
     const q = _calcState.us;
     return saveCalculation(n.invest, n.buyPrice, n.sellPrice, n.netProfit, n.returnPercent, q ? q.name : '', '',
-      Object.assign({ market: 'US', currency: 'USD', symbol: q ? q.symbol : '', fxBuy: n.fxBuy, fxSell: n.fxSell }, n.plan ? { exitMode: '3', t3: n.plan.t3 } : {}));
+      { market: 'US', currency: 'USD', symbol: q ? q.symbol : '', fxBuy: n.fxBuy, fxSell: n.fxSell });
   }
   // Look up stock name
   let stockName = '';
@@ -25379,7 +25316,7 @@ function saveCalcFromState() {
     const s = companies.find(x => x.id === stockId);
     if (s) stockName = s.name || '';
   }
-  return saveCalculation(n.invest, n.buyPrice, n.sellPrice, n.netProfit, n.returnPercent, stockName, stockId, n.plan ? { exitMode: '3', t3: n.plan.t3 } : undefined);
+  return saveCalculation(n.invest, n.buyPrice, n.sellPrice, n.netProfit, n.returnPercent, stockName, stockId);
 }
 
 // ===== SAVE A CALCULATION FROM THE CALCULATOR =====
@@ -29859,9 +29796,6 @@ html.pos-open .simple-popup { z-index: 100001; }   /* buy / sell open above the 
 .xp-fine { margin: 6px 0 0; font-size: 11px; color: var(--ba-ink-2); }
 .xp-tp-off { padding: 10px 0; border-top: 1px solid var(--ba-rule); margin: 0; }
 .xp.on { border-color: var(--ba-up); box-shadow: inset 0 0 0 3px var(--ba-paper), inset 0 0 0 4px color-mix(in srgb, var(--ba-up) 40%, transparent); }
-/* the calculator's version: same ladder inside the results */
-.calc-exit-seg { margin: 4px 0 10px; }
-.calc-xp { margin-top: 12px; }
 
 /* ============================================================
    Admin: traffic page (#admin)
