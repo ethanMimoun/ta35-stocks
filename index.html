@@ -7296,7 +7296,14 @@ setTimeout(() => {
           <button type="button" class="td2-foot-go" onclick="goToPortfolio()">לתיק</button>
         </div>
       </div>
+      <div class="cl-h" id="td-ix-h" hidden><div><h3>מדדים</h3><span class="cl-sub" id="td-ix-asof"></span></div>
+        <button type="button" class="cl-all" onclick="goToMarket()">הצג הכל</button></div>
       <div class="td2-ix" id="td-ix" role="group" aria-label="המדדים היום"></div>
+      <section class="cl-sec" id="td-movers" aria-labelledby="td-movers-t" hidden>
+        <div class="cl-h"><div><h3 id="td-movers-t">תנודות בולטות</h3><span class="cl-sub" id="td-movers-asof"></span></div>
+          <button type="button" class="cl-all" onclick="goToMarket(); setTimeout(() => { try { setMkFilter('up'); } catch (e) {} }, 60)">הצג הכל</button></div>
+        <div class="cl-movers" id="td-movers-box"></div>
+      </section>
 
       <section id="ctl-sponsor" class="ctl-sp" aria-label="בחסות Cocktailisimo" hidden></section>
       <h3 class="td2-h">מה מחכה לך היום</h3>
@@ -18890,7 +18897,55 @@ function renderHomeNote(up) {
       return `<button type="button" class="td2-ixc ${upk ? 'up' : 'dn'}" onclick="goToMarket(); setTimeout(() => { try { setMkIndex('${k}'); } catch (e) {} }, 60)">
         <span>${name}</span><b>${upk ? '▲' : '▼'} ${Math.abs(m.v).toFixed(2)}%</b></button>`;
     }).join('');
+    const ih = document.getElementById('td-ix-h'); if (ih) ih.hidden = false;
+    const ia = document.getElementById('td-ix-asof'); if (ia) ia.textContent = clAsOf();
   }
+  try { renderHomeMovers(); } catch (e) { console.warn('movers:', e); }
+}
+
+// "נכון ל-": the day of the last session (today once the market has opened)
+function clAsOf() {
+  const c = taseClock();
+  const d = new Date(c.il);
+  if (!(c.tradingDay && c.mins >= 600)) {
+    for (let i = 0; i < 10; i++) {
+      d.setDate(d.getDate() - 1);
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (d.getDay() >= 1 && d.getDay() <= 5 && !TASE_HOLIDAYS[k]) break;
+    }
+  }
+  return `נכון ל-${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+// "תנודות בולטות": the day's biggest riser and faller in ת"א 125, and the
+// share of the user's own that moved the most (else the index's heaviest)
+function renderHomeMovers() {
+  const sec = document.getElementById('td-movers'), box = document.getElementById('td-movers-box');
+  if (!sec || !box) return;
+  const uni = (typeof mkMembers === 'function' ? mkMembers('all') : []).filter(c => !c.retired && c.price > 0 && isFinite(c.changePercent));
+  const moved = uni.filter(c => c.changePercent);
+  if (moved.length < 3) { sec.hidden = true; return; }
+  const byCh = [...moved].sort((a, b) => b.changePercent - a.changePercent);
+  const upC = byCh[0].changePercent > 0 ? byCh[0] : null;
+  const dnC = byCh[byCh.length - 1].changePercent < 0 ? byCh[byCh.length - 1] : null;
+  const held = new Set((portfolio || []).map(h => h.id));
+  const mineAll = companies.filter(c => held.has(c.id) && c.price > 0 && isFinite(c.changePercent)).sort((a, b) => Math.abs(b.changePercent) - Math.abs(a.changePercent));
+  const mine = mineAll.find(c => c !== upC && c !== dnC) || mineAll[0];
+  const third = mine ? ['briefcase', 'מהתיק שלך', mine] : ['landmark', 'הכבדה במדד', [...uni].sort((a, b) => (b.marketCap || 0) - (a.marketCap || 0))[0]];
+  const cell = (icon, label, c, tone) => {
+    if (!c) return `<div class="cl-mv"><i data-lucide="${icon}" class="${tone}"></i><span class="cl-mv-l">${label}</span><b>—</b><span class="cl-mv-p">אין היום</span></div>`;
+    const up = c.changePercent >= 0;
+    return `<button type="button" class="cl-mv" onclick="openModal('${escapeAttr(c.id)}')">
+      <i data-lucide="${icon}" class="${tone || (up ? 'up' : 'dn')}"></i><span class="cl-mv-l">${label}</span>
+      <b>${escapeHtml(c.hebrewName || c.name)}</b>
+      <span class="cl-chip ${up ? 'up' : 'dn'}">${up ? '+' : '−'}${Math.abs(c.changePercent).toFixed(2)}%</span>
+      <span class="cl-mv-p">${c.price >= 100 ? Math.round(c.price).toLocaleString('he-IL') : c.price.toFixed(2)}</span></button>`;
+  };
+  box.innerHTML = cell('arrow-up-right', 'עולה', upC, 'up') + cell('arrow-down-right', 'יורדת', dnC, 'dn') + cell(third[0], third[1], third[2], '');
+  const asof = clAsOf();
+  const a = document.getElementById('td-movers-asof'); if (a) a.textContent = `מדד ת"א-125 | ${asof}`;
+  sec.hidden = false;
+  x3Icons();
 }
 
 function renderHomeStations() {
@@ -31967,6 +32022,102 @@ html.ctl-ad-open .toast-container { z-index: 100006; }
   .ctl-ad-off span { font-size: 38px; }
   .ctl-ad-cta { min-height: 48px; font-size: 18px; }
 }
+</style>
+
+<style id="design-calm-layer">
+/* ============================================================
+   CALM — a quieter skin over the banknote layer.
+   Filled surfaces instead of frames and 3D edges, large headings
+   with a small "נכון ל-" line and a "הצג הכל" link, outlined pills
+   for the choice in a group, and changes as tinted chips.
+   Loaded last; touches look only, never layout logic.
+   ============================================================ */
+:root {
+  --cl-surface: color-mix(in srgb, #ffffff 58%, var(--ba-paper));
+  --cl-surface-2: color-mix(in srgb, #ffffff 30%, var(--ba-paper));
+  --cl-accent: #2f6fd6;
+  --cl-up-bg: color-mix(in srgb, var(--ba-up) 13%, transparent);
+  --cl-dn-bg: color-mix(in srgb, var(--ba-down) 12%, transparent);
+  --cl-r: 16px;
+}
+:root[data-theme="dark"] {
+  --cl-surface: #172f3f;
+  --cl-surface-2: #1c3748;
+  --cl-accent: #6e9bf0;
+  --cl-up-bg: color-mix(in srgb, var(--ba-up) 16%, transparent);
+  --cl-dn-bg: color-mix(in srgb, var(--ba-down) 15%, transparent);
+}
+
+/* ---- Section heading: title, "נכון ל-" line, "הצג הכל" ---- */
+.cl-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin: 26px 0 12px; }
+.cl-h[hidden] { display: none; }
+.cl-h h3 { margin: 0; font-family: var(--ba-sans); font-size: 21px; font-weight: 700; line-height: 1.2; color: var(--ba-ink); }
+.cl-sub { display: block; margin-top: 3px; font-size: 12.5px; color: var(--ba-ink-2); font-variant-numeric: tabular-nums; }
+.cl-all { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 2px; border: 0; background: none; color: var(--cl-accent);
+  font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.cl-all::after { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 0 1.6px 1.6px; transform: rotate(45deg); margin-inline-start: 2px; }
+.cl-all:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 2px; border-radius: 6px; }
+.td2-h { margin: 28px 0 12px; font-size: 21px; font-weight: 700; letter-spacing: 0; color: var(--ba-ink); }
+.cl-sec[hidden] { display: none; }
+
+/* ---- Change chips ---- */
+.cl-chip { display: inline-block; padding: 3px 9px; border-radius: 8px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; direction: ltr; }
+.cl-chip.up { color: var(--ba-up); background: var(--cl-up-bg); }
+.cl-chip.dn { color: var(--ba-down); background: var(--cl-dn-bg); }
+
+/* ---- "תנודות בולטות": three columns on one surface ---- */
+.cl-movers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px 4px; border-radius: var(--cl-r); background: var(--cl-surface); }
+.cl-mv { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 4px 8px; border: 0; background: none; color: var(--ba-ink);
+  font: inherit; text-align: center; cursor: pointer; }
+.cl-mv + .cl-mv { border-inline-start: 1px solid var(--ba-rule); }
+.cl-mv svg { width: 20px; height: 20px; color: var(--ba-ink-2); }
+.cl-mv svg.up { color: var(--ba-up); } .cl-mv svg.dn { color: var(--ba-down); }
+.cl-mv-l { font-size: 15px; font-weight: 700; }
+.cl-mv b { max-width: 100%; font-size: 14px; font-weight: 400; color: var(--ba-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-mv-p { font-size: 13px; color: var(--ba-ink-2); font-variant-numeric: tabular-nums; }
+.cl-mv:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: -2px; border-radius: 12px; }
+button.cl-mv:active { opacity: .7; }
+
+/* ---- Home: the note keeps its engraving, loses the heavy drop ---- */
+.td2-note, .mk-index { box-shadow: inset 0 0 0 5px var(--nb), inset 0 0 0 6px color-mix(in srgb, var(--gold) 45%, transparent); border-color: color-mix(in srgb, var(--ba-ink) 14%, transparent); }
+.td2-note .ar-rose, .mk-index .ar-rose { opacity: .16; }
+/* index tiles and stations: filled surfaces, no frame, no 3D edge */
+.td2-ix { margin-top: 0; }
+.td2-ixc { padding: 12px 14px; border: 0; border-radius: var(--cl-r); background: var(--cl-surface); box-shadow: none; gap: 4px; }
+.td2-ixc:active { transform: none; box-shadow: none; opacity: .75; }
+.td2-ixc span { font-size: 13px; font-weight: 600; color: var(--ba-ink); }
+.td2-ixc b { font-size: 15px; font-weight: 600; }
+.td2-body { border: 0; background: var(--cl-surface); box-shadow: none; }
+.td2-st.tip .td2-body { border: 0; box-shadow: none; background: color-mix(in srgb, #f2c04a 10%, var(--cl-surface)); }
+.td2-cta.first { box-shadow: none; }
+
+/* ---- Market ---- */
+.mk-search input { padding: 12px 44px 12px 16px; border: 1px solid var(--ba-rule); border-radius: 99px; background: var(--cl-surface)
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%232f6fd6' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat right 16px center; }
+.mk-search input:focus { outline: none; border-color: var(--cl-accent); }
+/* index and period: plain words, the chosen one in an outlined pill */
+.mk-ixf { gap: 4px; margin: 14px 0 4px; }
+.mk-ixf button, .mk-per button { flex: 0 1 auto; min-height: 36px; padding: 6px 16px; border: 1.5px solid transparent; border-radius: 99px; background: none; color: var(--ba-ink-2); font-size: 14.5px; box-shadow: none; }
+.mk-ixf button.on, .mk-per button.on { border-color: var(--cl-accent); background: none; color: var(--cl-accent); font-weight: 600; box-shadow: none; }
+.mk-per { gap: 2px; margin: 2px 0 6px; padding: 0; background: none; overflow-x: auto; scrollbar-width: none; }
+.mk-per::-webkit-scrollbar { display: none; }
+.mk-per button { padding: 5px 13px; font-size: 13.5px; }
+/* the list sits on one surface, rows split by soft lines */
+.mk-rows { margin-top: 10px; padding: 0 12px; border-radius: var(--cl-r); background: var(--cl-surface); }
+.mk-rows:empty { display: none; }
+.mk-rows > .pf-empty { padding: 16px 4px; }
+.mk-row:last-child { border-bottom: 0; }
+.mk-ch { justify-self: end; direction: ltr; padding: 3px 8px; border-radius: 8px; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mk-ch.up { background: var(--cl-up-bg); }
+.mk-ch.dn { background: var(--cl-dn-bg); }
+.mk-main { grid-template-columns: minmax(0, 1fr) auto 76px; align-items: center; }
+
+/* ---- Bottom bar: the chosen tab in full ink, no marker line ---- */
+.bottom-nav-item.active::after { display: none !important; }
+.bottom-nav-item.active { font-weight: 700; }
+.bottom-nav-item:not(.active) { opacity: .78; }
+
+@media (prefers-reduced-motion: reduce) { .cl-mv, .td2-ixc { transition: none; } }
 </style>
 
 </body>
